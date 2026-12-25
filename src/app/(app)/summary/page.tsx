@@ -45,7 +45,7 @@ export default async function MedicalSummaryPage() {
             <p className="mt-1 font-mono text-sm text-slate-600">Patient ID: {profile.patient_id}</p>
           </div>
           <div className="text-left text-sm text-slate-600 sm:text-right">
-            <p>Generated: {new Date().toLocaleDateString('en-IN', { dateStyle: 'long' })}</p>
+            <p>Generated: {new Date().toLocaleDateString('en-IN', { timeZone: auth.timezone, dateStyle: 'long' })} ({auth.timezone})</p>
             <p className="font-semibold text-slate-900">
               Blood Group: {profile.blood_group === 'unknown' ? 'Not specified' : profile.blood_group}
             </p>

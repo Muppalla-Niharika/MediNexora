@@ -209,7 +209,7 @@ test('G11: AES-256-GCM backup encryption decrypts cleanly & rejects wrong key', 
       { env: { ...process.env, BACKUP_ENCRYPTION_KEY: pass }, encoding: 'utf8' },
     );
     assert.equal(okRun.status, 0, okRun.stderr);
-    assert.match(okRun.stdout, /VERIFIED:/);
+    assert.match(okRun.stdout, /VERIFIED DB:/);
 
     const badRun = spawnSync(
       process.execPath,

@@ -98,15 +98,19 @@ export async function getActiveAuthContext(): Promise<ActiveAuthContext | null> 
   }
 
   // G6 fix: actually AWAIT the update, throttled to at most once per hour so
-  // daily active users smoothly slide their 30-day idle expiry without DB churn!
+  // daily active users smoothly slide their 30-day idle expiry, AND log failures!
   const lastActiveMs = ds.last_active_at ? new Date(ds.last_active_at).getTime() : 0;
   if (Date.now() - lastActiveMs >= 60 * 60_000) {
     const newExpiry = new Date(Date.now() + 30 * 86_400_000).toISOString();
-    await admin
+    const { error: slideErr } = await admin
       .from('device_sessions')
       .update({ last_active_at: nowIso, expires_at: newExpiry })
       .eq('id', ds.id)
       .is('revoked_at', null);
+    if (slideErr) {
+      // Scrubbed log — no user ID, token, or PHI
+      console.error('[Medinexora] Failed to refresh device session expiry:', slideErr.code ?? 'unknown');
+    }
   }
 
   const { data: account } = await admin

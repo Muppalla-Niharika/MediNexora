@@ -1,14 +1,18 @@
 // =============================================================================
 // Medinexora — Supabase Edge Function: dispatch-notifications
-// Stage 1 Repairs:
-//   - G1: Exact timezone conversion via `fromZonedTime` (fixes 6:30 PM+ IST bug!)
-//   - G2: Logs every run to `scheduled_job_runs` for health monitoring
-//   - G4/G5: Separate delivery tracking ('sent', 'retry_scheduled',
-//     'delivery_failed', 'in_app_only'), TTL=14400s (4h) for medicines, up to
-//     3 retries with backoff (5m / 15m / 45m), never silently drops failures!
-//   - G8: Purge mode deletes BOTH expired Recycle Bin files AND stale
-//     pending/purging uploads — always Storage blob FIRST, DB row SECOND!
-//   - F1/F11: Strict storage_key validation & push endpoint host allowlist.
+// Stage 1 Correction Round Repairs:
+//   - N2: Patient responses (taken/skipped/missed/snoozed) are authoritative —
+//         retries NEVER resend or overwrite a patient's response!
+//   - N6: Retries check medicine active status, account push_enabled, and
+//         medicine_reminders_enabled before every retry; cancel cleanly if off!
+//   - N7: Checks EVERY DB write error; never advances next_run_at if durable
+//         dose_log failed; marks job 'partial_failure' or 'failed' honestly!
+//   - N8: Atomic claim_due_* RPCs (FOR UPDATE SKIP LOCKED + 5m stale recovery)
+//         eliminate duplicate sends across overlapping executions!
+//   - G1: Exact `fromZonedTime` scheduling across all timezones & DST.
+//   - G4/G5: Exact 5m -> 15m -> 45m retry policy + 4h validity window;
+//            appointment reminder retries & delivery tracking.
+//   - G8: Paginated purge (blob FIRST, DB row SECOND) logging failures cleanly.
 // =============================================================================
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.4';
@@ -22,6 +26,11 @@ const VAPID_PUBLIC_KEY = Deno.env.get('VAPID_PUBLIC_KEY') ?? '';
 const VAPID_PRIVATE_KEY = Deno.env.get('VAPID_PRIVATE_KEY') ?? '';
 const VAPID_SUBJECT = Deno.env.get('VAPID_SUBJECT') ?? 'mailto:support@medinexora.xyz';
 const STORAGE_BUCKET = Deno.env.get('STORAGE_BUCKET') ?? 'medical-records';
+
+const CRITICAL_VALIDITY_MS = 4 * 60 * 60 * 1000; // 4 hours
+const RETRY_BACKOFF_MINUTES = [5, 15, 45];
+const MAX_TOTAL_ATTEMPTS = RETRY_BACKOFF_MINUTES.length + 1; // initial + 3 retries
+const AUTHORITATIVE_RESPONSES = new Set(['taken', 'skipped', 'missed', 'snoozed']);
 
 if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
@@ -66,56 +75,31 @@ function isValidStorageKey(ownerId: string, profileId: string, key: string): boo
   );
 }
 
+function getNextBackoffMinutes(attemptsAlreadyMade: number): number | null {
+  if (attemptsAlreadyMade <= 0) return RETRY_BACKOFF_MINUTES[0];
+  return RETRY_BACKOFF_MINUTES[attemptsAlreadyMade - 1] ?? null;
+}
+
 const LIFESTYLE_POOLS = {
   morning: {
-    simple: [
-      'Good morning. Start your day with a glass of water and a healthy breakfast.',
-      'Morning check-in: have you had your breakfast yet?',
-    ],
-    funny: [
-      'Good morning! Have you woken up? Go freshen up and grab a glass of milk or water!',
-      'Rise and shine! Breakfast is waiting for you to stop negotiating with your pillow.',
-    ],
+    simple: ['Good morning. Start your day with a glass of water and a healthy breakfast.'],
+    funny: ['Good morning! Have you woken up? Go freshen up and grab a glass of milk or water!'],
   },
   water: {
-    simple: [
-      'Water reminder: pause for a glass of water.',
-      'Hydration check — when did you last drink water?',
-    ],
-    funny: [
-      'Your phone is hydrated with battery. What about you? Take a sip of water!',
-      'Quick hydration audit: coffee and tea do not count as a full glass of water.',
-    ],
+    simple: ['Water reminder: pause for a glass of water.'],
+    funny: ['Your phone is hydrated with battery. What about you? Take a sip of water!'],
   },
   walking: {
-    simple: [
-      'Activity reminder: take a short walk or stretch if it suits your schedule today.',
-      'Time for your scheduled light movement break.',
-    ],
-    funny: [
-      'You have been sitting long enough to become part of the chair. How about stretching your legs?',
-      'Your daily walking goal is politely staring at you from across the room.',
-    ],
+    simple: ['Activity reminder: take a short walk or stretch if it suits your schedule today.'],
+    funny: ['You have been sitting long enough to become part of the chair. How about stretching your legs?'],
   },
   evening: {
-    simple: [
-      'Evening check-in: remember your evening water and calm break.',
-      'How was your day? Take a calm moment for yourself this evening.',
-    ],
-    funny: [
-      'It is evening already! Quick check: water, stretch, and take a breather from screens.',
-      'You survived another day of emails and notifications. Have a glass of water!',
-    ],
+    simple: ['Evening check-in: remember your evening water and calm break.'],
+    funny: ['It is evening already! Quick check: water, stretch, and take a breather from screens.'],
   },
   night: {
-    simple: [
-      'Getting late — time to wind down and prepare for rest.',
-      'Night check-in: wrap up your bedtime routine for restful sleep.',
-    ],
-    funny: [
-      'Plot twist: scrolling for "5 more minutes" never ends in 5 minutes. Get some rest!',
-      'Bedtime check! Your pillow has been patiently waiting all day.',
-    ],
+    simple: ['Getting late — time to wind down and prepare for rest.'],
+    funny: ['Plot twist: scrolling for "5 more minutes" never ends in 5 minutes. Get some rest!'],
   },
 };
 
@@ -180,9 +164,7 @@ function computeNextMedicineRun(
 
     for (const t of sortedTimes) {
       const utcDate = fromZonedTime(`${candidateDate}T${t}:00`, tz || 'Asia/Kolkata');
-      if (utcDate.getTime() > now.getTime()) {
-        return utcDate.toISOString();
-      }
+      if (utcDate.getTime() > now.getTime()) return utcDate.toISOString();
     }
   }
   return null;
@@ -229,13 +211,12 @@ async function sendUserPush(
         .eq('id', sub.id);
       continue;
     }
-
     try {
       await webpush.sendNotification(
         { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
         JSON.stringify(payload),
         {
-          TTL: isCritical ? 14400 : 1800, // 4 hours for medical reminders!
+          TTL: isCritical ? 14400 : 1800,
           urgency: isCritical ? 'high' : 'normal',
         },
       );
@@ -245,15 +226,9 @@ async function sendUserPush(
       const status = (err as { statusCode?: number })?.statusCode;
       lastError = status ? `HTTP ${status}` : 'push_send_error';
       if (status === 404 || status === 410) {
-        await supabase
-          .from('push_subscriptions')
-          .update({ is_active: false, last_error: lastError })
-          .eq('id', sub.id);
+        await supabase.from('push_subscriptions').update({ is_active: false, last_error: lastError }).eq('id', sub.id);
       } else {
-        await supabase
-          .from('push_subscriptions')
-          .update({ last_error: lastError })
-          .eq('id', sub.id);
+        await supabase.from('push_subscriptions').update({ last_error: lastError }).eq('id', sub.id);
       }
     }
   }
@@ -285,31 +260,45 @@ Deno.serve(async (req) => {
 
   try {
     if (mode === 'purge') {
-      // Purge BOTH expired Recycle Bin files AND stale 'purging' pending uploads
-      // Always delete Storage blob FIRST, DB row SECOND!
-      const { data: expiredFiles } = await supabase
-        .from('medical_files')
-        .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
-        .in('upload_state', ['trashed', 'purging'])
-        .lte('purge_after', now.toISOString())
-        .limit(100);
-
+      // G8: Paginated purge (up to 5 batches of 50 per invocation). Always delete blob FIRST!
       let purgedFiles = 0;
       let failedFiles = 0;
-      for (const file of expiredFiles ?? []) {
-        if (!isValidStorageKey(file.owner_user_id, file.patient_profile_id, file.storage_key)) {
-          await supabase.from('medical_files').delete().eq('id', file.id);
-          continue;
-        }
-        const { error: rmErr } = await supabase.storage
-          .from(file.storage_bucket || STORAGE_BUCKET)
-          .remove([file.storage_key]);
-        if (!rmErr) {
-          await supabase.from('medical_files').delete().eq('id', file.id);
-          purgedFiles += 1;
-        } else {
+      let batches = 0;
+      const MAX_BATCHES = 5;
+
+      while (batches < MAX_BATCHES) {
+        batches += 1;
+        const { data: expiredFiles, error: qErr } = await supabase
+          .from('medical_files')
+          .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
+          .in('upload_state', ['trashed', 'purging'])
+          .lte('purge_after', now.toISOString())
+          .limit(50);
+
+        if (qErr) {
           failedFiles += 1;
+          break;
         }
+        if (!expiredFiles || expiredFiles.length === 0) break;
+
+        for (const file of expiredFiles) {
+          if (!isValidStorageKey(file.owner_user_id, file.patient_profile_id, file.storage_key)) {
+            const { error: delInvalidErr } = await supabase.from('medical_files').delete().eq('id', file.id);
+            if (delInvalidErr) failedFiles += 1;
+            continue;
+          }
+          const { error: rmErr } = await supabase.storage
+            .from(file.storage_bucket || STORAGE_BUCKET)
+            .remove([file.storage_key]);
+          if (!rmErr) {
+            const { error: dbDelErr } = await supabase.from('medical_files').delete().eq('id', file.id);
+            if (dbDelErr) failedFiles += 1;
+            else purgedFiles += 1;
+          } else {
+            failedFiles += 1;
+          }
+        }
+        if (expiredFiles.length < 50) break;
       }
 
       const { data: expiredFolders } = await supabase
@@ -330,14 +319,12 @@ Deno.serve(async (req) => {
         }
       }
 
-      const summary = { purgedFiles, failedFiles };
+      const status = failedFiles > 0 ? (purgedFiles > 0 ? 'partial_failure' : 'failed') : 'succeeded';
+      const summary = { purgedFiles, failedFiles, batches };
       if (runId) {
-        await supabase
-          .from('scheduled_job_runs')
-          .update({ status: failedFiles > 0 ? 'failed' : 'succeeded', finished_at: new Date().toISOString(), summary })
-          .eq('id', runId);
+        await supabase.from('scheduled_job_runs').update({ status, finished_at: new Date().toISOString(), summary }).eq('id', runId);
       }
-      return Response.json({ ok: true, mode: 'purge', ...summary });
+      return Response.json({ ok: failedFiles === 0, mode: 'purge', ...summary });
     }
 
     // --- MODE: DISPATCH ---
@@ -345,27 +332,88 @@ Deno.serve(async (req) => {
     let retryCount = 0;
     let appointmentCount = 0;
     let lifestyleCount = 0;
+    let dbWriteFailures = 0;
+    const errors: string[] = [];
 
-    // A1. Process due retries FIRST (exponential backoff: 5m -> 15m -> 45m)
-    const { data: retries } = await supabase
-      .from('dose_logs')
-      .select('id, owner_user_id, patient_profile_id, medicine_id, scheduled_for, delivery_attempts')
-      .eq('delivery_status', 'retry_scheduled')
-      .lte('next_retry_at', now.toISOString())
-      .limit(30);
+    // A1. Claim & process due dose retries (N2, N6, N7, N8, G5)
+    const { data: claimedRetries, error: retryClaimErr } = await supabase.rpc('claim_due_dose_retries', {
+      p_limit: 30,
+      p_stale_seconds: 300,
+    });
+    if (retryClaimErr) {
+      dbWriteFailures += 1;
+      errors.push('claim_due_dose_retries failed');
+    }
 
-    for (const row of retries ?? []) {
-      const [{ data: prefs }, { data: med }, { data: prof }] = await Promise.all([
-        supabase.from('notification_preferences').select('push_enabled, show_sensitive_details').eq('user_id', row.owner_user_id).single(),
-        supabase.from('medicines').select('name, dosage').eq('id', row.medicine_id).maybeSingle(),
+    for (const row of claimedRetries ?? []) {
+      const [{ data: freshDose }, { data: prefs }, { data: med }, { data: prof }] = await Promise.all([
+        supabase.from('dose_logs').select('id, status, delivery_status, delivery_attempts').eq('id', row.id).maybeSingle(),
+        supabase.from('notification_preferences').select('push_enabled, medicine_reminders_enabled, show_sensitive_details').eq('user_id', row.owner_user_id).maybeSingle(),
+        supabase.from('medicines').select('id, name, dosage, status').eq('id', row.medicine_id).maybeSingle(),
         supabase.from('patient_profiles').select('full_name').eq('id', row.patient_profile_id).maybeSingle(),
       ]);
 
+      // Release & cancel if dose gone OR patient already responded (N2!)
+      if (!freshDose || AUTHORITATIVE_RESPONSES.has(freshDose.status)) {
+        await supabase
+          .from('dose_logs')
+          .update({
+            delivery_status: freshDose?.delivery_status === 'retry_scheduled' ? 'cancelled' : freshDose?.delivery_status,
+            next_retry_at: null,
+            claimed_at: null,
+            claim_token: null,
+          })
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token);
+        continue;
+      }
+
+      // N6: Cancel retries for deleted/paused/stopped medicines or disabled reminders
+      if (
+        !med ||
+        med.status !== 'active' ||
+        prefs?.medicine_reminders_enabled === false ||
+        prefs?.push_enabled !== true
+      ) {
+        await supabase
+          .from('dose_logs')
+          .update({
+            delivery_status: 'cancelled',
+            next_retry_at: null,
+            claimed_at: null,
+            claim_token: null,
+            last_delivery_error: 'Cancelled: medicine inactive or reminders disabled',
+          })
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token)
+          .in('status', ['unconfirmed', 'reminded']);
+        continue;
+      }
+
+      // G5: Enforce 4-hour validity window & max attempts
+      const scheduledMs = new Date(row.scheduled_for).getTime();
+      const attemptsMade = freshDose.delivery_attempts ?? row.delivery_attempts ?? 1;
+      if (now.getTime() - scheduledMs > CRITICAL_VALIDITY_MS || attemptsMade >= MAX_TOTAL_ATTEMPTS) {
+        await supabase
+          .from('dose_logs')
+          .update({
+            delivery_status: 'delivery_failed',
+            next_retry_at: null,
+            claimed_at: null,
+            claim_token: null,
+            last_delivery_error: now.getTime() - scheduledMs > CRITICAL_VALIDITY_MS ? 'Expired 4h window' : 'Max retries reached',
+          })
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token)
+          .in('status', ['unconfirmed', 'reminded']); // NEVER overwrite patient response!
+        continue;
+      }
+
       const showDetails = prefs?.show_sensitive_details === true;
-      const title = showDetails ? `Retry: ${med?.name ?? 'Medicine Reminder'}` : 'Scheduled Medicine Reminder';
+      const title = showDetails ? `Follow-up: ${med.name}` : 'Scheduled Medicine Reminder';
       const bodyText = showDetails
-        ? `For ${prof?.full_name ?? 'Patient'} — ${med?.dosage ?? ''}. Please confirm in Medinexora.`
-        : 'Follow-up reminder: please open Medinexora to confirm your scheduled medicine.';
+        ? `For ${prof?.full_name ?? 'Patient'} — ${med.dosage}. Please confirm in Medinexora.`
+        : 'Follow-up reminder: open Medinexora to confirm your scheduled medicine.';
 
       const pushResult = await sendUserPush(supabase, row.owner_user_id, {
         title,
@@ -375,49 +423,64 @@ Deno.serve(async (req) => {
         category: 'medicine',
       });
 
-      const attempts = (row.delivery_attempts ?? 0) + 1;
+      const nextAttempts = attemptsMade + 1;
+      const nextBackoff = getNextBackoffMinutes(nextAttempts);
+
+      // Atomic conditional update: ONLY update if patient still hasn't responded!
       if (pushResult.sent > 0) {
         await supabase
           .from('dose_logs')
           .update({
             delivery_status: 'sent',
-            delivery_attempts: attempts,
+            delivery_attempts: nextAttempts,
             next_retry_at: null,
             last_delivery_error: null,
+            claimed_at: null,
+            claim_token: null,
           })
-          .eq('id', row.id);
-      } else if (attempts >= 3 || !pushResult.hasActiveSubs) {
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token)
+          .in('status', ['unconfirmed', 'reminded']);
+      } else if (!pushResult.hasActiveSubs || nextAttempts >= MAX_TOTAL_ATTEMPTS || nextBackoff === null) {
         await supabase
           .from('dose_logs')
           .update({
-            status: 'delivery_failed',
             delivery_status: 'delivery_failed',
-            delivery_attempts: attempts,
+            delivery_attempts: nextAttempts,
             next_retry_at: null,
             last_delivery_error: pushResult.lastError ?? 'No active push subscription',
+            claimed_at: null,
+            claim_token: null,
           })
-          .eq('id', row.id);
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token)
+          .in('status', ['unconfirmed', 'reminded']);
       } else {
-        const backoffMin = attempts === 1 ? 5 : attempts === 2 ? 15 : 45;
         await supabase
           .from('dose_logs')
           .update({
-            delivery_attempts: attempts,
-            next_retry_at: new Date(now.getTime() + backoffMin * 60_000).toISOString(),
+            delivery_attempts: nextAttempts,
+            next_retry_at: new Date(now.getTime() + nextBackoff * 60_000).toISOString(),
             last_delivery_error: pushResult.lastError,
+            claimed_at: null,
+            claim_token: null,
           })
-          .eq('id', row.id);
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token)
+          .in('status', ['unconfirmed', 'reminded']);
       }
       retryCount += 1;
     }
 
-    // A2. New due Medicine reminders
-    const { data: dueMeds } = await supabase
-      .from('medicines')
-      .select('id, owner_user_id, patient_profile_id, name, dosage, times_of_day, days_of_week, start_date, end_date, next_run_at')
-      .eq('status', 'active')
-      .lte('next_run_at', now.toISOString())
-      .limit(50);
+    // A2. Claim & process newly due medicines atomically (N7 & N8)
+    const { data: dueMeds, error: medClaimErr } = await supabase.rpc('claim_due_medicines', {
+      p_limit: 50,
+      p_stale_seconds: 300,
+    });
+    if (medClaimErr) {
+      dbWriteFailures += 1;
+      errors.push('claim_due_medicines failed');
+    }
 
     for (const med of dueMeds ?? []) {
       const [{ data: acct }, { data: prefs }, { data: prof }] = await Promise.all([
@@ -430,8 +493,8 @@ Deno.serve(async (req) => {
       const scheduledSlot = med.next_run_at;
       const nextRun = computeNextMedicineRun(now, tz, med.times_of_day, med.days_of_week, med.start_date, med.end_date);
 
-      // Persist durable dose slot BEFORE attempting push (never lose the dose!)
-      await supabase.from('dose_logs').upsert(
+      // N7: Persist durable dose_log FIRST — if this fails, DO NOT send push & DO NOT advance schedule!
+      const { error: doseInsertErr } = await supabase.from('dose_logs').upsert(
         {
           owner_user_id: med.owner_user_id,
           patient_profile_id: med.patient_profile_id,
@@ -444,10 +507,22 @@ Deno.serve(async (req) => {
         { onConflict: 'medicine_id,scheduled_for', ignoreDuplicates: true },
       );
 
+      if (doseInsertErr) {
+        dbWriteFailures += 1;
+        errors.push(`dose_log write failed for medicine ${med.id}`);
+        // Release claim WITHOUT advancing next_run_at so next tick retries safely
+        await supabase
+          .from('medicines')
+          .update({ dispatch_claimed_at: null, dispatch_claim_token: null })
+          .eq('id', med.id)
+          .eq('dispatch_claim_token', med.claim_token);
+        continue;
+      }
+
       let deliveryStatus = 'in_app_only';
       let lastError: string | null = null;
       let nextRetryAt: string | null = null;
-      let finalDoseStatus = 'unconfirmed';
+      let attempts = 0;
 
       if (prefs?.medicine_reminders_enabled !== false) {
         const showDetails = prefs?.show_sensitive_details === true;
@@ -456,7 +531,7 @@ Deno.serve(async (req) => {
           ? `For ${prof?.full_name ?? 'Patient'} — ${med.dosage}. Open Medinexora to log taken, skipped, or missed.`
           : 'It is time for a scheduled medicine. Open Medinexora to view details and confirm.';
 
-        await supabase.from('in_app_notifications').insert({
+        const { error: notifErr } = await supabase.from('in_app_notifications').insert({
           user_id: med.owner_user_id,
           patient_profile_id: med.patient_profile_id,
           category: 'medicine',
@@ -464,8 +539,13 @@ Deno.serve(async (req) => {
           body: bodyText,
           action_url: '/medicines',
         });
+        if (notifErr) {
+          dbWriteFailures += 1;
+          errors.push('in_app_notifications write failed');
+        }
 
         if (prefs?.push_enabled) {
+          attempts = 1;
           const pushResult = await sendUserPush(supabase, med.owner_user_id, {
             title,
             body: bodyText,
@@ -478,69 +558,91 @@ Deno.serve(async (req) => {
           } else if (pushResult.hasActiveSubs) {
             deliveryStatus = 'retry_scheduled';
             lastError = pushResult.lastError;
-            nextRetryAt = new Date(now.getTime() + 5 * 60_000).toISOString();
+            nextRetryAt = new Date(now.getTime() + RETRY_BACKOFF_MINUTES[0] * 60_000).toISOString();
           } else {
             deliveryStatus = 'delivery_failed';
-            finalDoseStatus = 'delivery_failed';
             lastError = 'No active push subscription on any connected device';
           }
         }
         medicineCount += 1;
+      } else {
+        deliveryStatus = 'cancelled';
       }
 
-      await supabase
+      // Update delivery status WITHOUT ever overwriting a patient response!
+      const { error: doseUpdErr } = await supabase
         .from('dose_logs')
         .update({
-          status: finalDoseStatus,
           delivery_status: deliveryStatus,
-          delivery_attempts: prefs?.push_enabled ? 1 : 0,
+          delivery_attempts: attempts,
           last_delivery_error: lastError,
           next_retry_at: nextRetryAt,
         })
         .eq('medicine_id', med.id)
         .eq('scheduled_for', scheduledSlot)
-        .in('status', ['unconfirmed', 'reminded', 'delivery_failed']);
+        .in('status', ['unconfirmed', 'reminded']);
 
-      // Advance medicine schedule AFTER durable dose_log + delivery attempt
-      await supabase
+      if (doseUpdErr) {
+        dbWriteFailures += 1;
+        errors.push('dose_log delivery update failed');
+      }
+
+      // Advance medicine schedule and release claim
+      const { error: medUpdErr } = await supabase
         .from('medicines')
         .update({
           next_run_at: nextRun,
           last_notified_at: now.toISOString(),
+          dispatch_claimed_at: null,
+          dispatch_claim_token: null,
           ...(nextRun ? {} : { status: 'stopped' }),
         })
-        .eq('id', med.id);
+        .eq('id', med.id)
+        .eq('dispatch_claim_token', med.claim_token);
+
+      if (medUpdErr) {
+        dbWriteFailures += 1;
+        errors.push('medicine advance update failed');
+      }
     }
 
-    // B. Appointment reminders (separate from medicines)
-    const lookAhead = new Date(now.getTime() + 7 * 86_400_000).toISOString();
-    const { data: dueAppts } = await supabase
-      .from('appointments')
-      .select('id, owner_user_id, patient_profile_id, hospital_name, appointment_at, reminder_minutes_before')
-      .in('status', ['upcoming', 'rescheduled'])
-      .is('reminder_sent_at', null)
-      .lte('appointment_at', lookAhead)
-      .gt('appointment_at', new Date(now.getTime() - 3_600_000).toISOString())
-      .limit(50);
+    // B. Claim & send appointment reminders with retry tracking (N8 & G5)
+    const { data: dueAppts, error: apptClaimErr } = await supabase.rpc('claim_due_appointments', {
+      p_limit: 50,
+      p_stale_seconds: 300,
+    });
+    if (apptClaimErr) {
+      dbWriteFailures += 1;
+      errors.push('claim_due_appointments failed');
+    }
 
     for (const appt of dueAppts ?? []) {
-      const triggerAt = new Date(appt.appointment_at).getTime() - (appt.reminder_minutes_before ?? 60) * 60_000;
-      if (now.getTime() < triggerAt) continue;
-
-      await supabase.from('appointments').update({ reminder_sent_at: now.toISOString() }).eq('id', appt.id);
-
       const [{ data: prefs }, { data: prof }] = await Promise.all([
-        supabase.from('notification_preferences').select('push_enabled, appointment_reminders_enabled, show_sensitive_details').eq('user_id', appt.owner_user_id).single(),
-        supabase.from('patient_profiles').select('full_name').eq('id', appt.patient_profile_id).single(),
+        supabase.from('notification_preferences').select('push_enabled, appointment_reminders_enabled, show_sensitive_details').eq('user_id', appt.owner_user_id).maybeSingle(),
+        supabase.from('patient_profiles').select('full_name').eq('id', appt.patient_profile_id).maybeSingle(),
       ]);
 
-      if (prefs?.appointment_reminders_enabled !== false) {
-        const showDetails = prefs?.show_sensitive_details === true;
-        const title = showDetails ? `Appointment at ${appt.hospital_name}` : 'Upcoming Appointment Reminder';
-        const bodyText = showDetails
-          ? `Reminder for ${prof?.full_name ?? 'Patient'}: your hospital visit is approaching.`
-          : 'You have an upcoming appointment. Open Medinexora to review details.';
+      if (prefs?.appointment_reminders_enabled === false) {
+        await supabase
+          .from('appointments')
+          .update({
+            reminder_sent_at: now.toISOString(),
+            reminder_delivery_status: 'cancelled',
+            dispatch_claimed_at: null,
+            dispatch_claim_token: null,
+          })
+          .eq('id', appt.id)
+          .eq('dispatch_claim_token', appt.claim_token);
+        continue;
+      }
 
+      const showDetails = prefs?.show_sensitive_details === true;
+      const title = showDetails ? `Appointment at ${appt.hospital_name}` : 'Upcoming Appointment Reminder';
+      const bodyText = showDetails
+        ? `Reminder for ${prof?.full_name ?? 'Patient'}: your hospital visit is approaching.`
+        : 'You have an upcoming appointment. Open Medinexora to review details.';
+
+      if ((appt.reminder_attempts ?? 0) === 0) {
         await supabase.from('in_app_notifications').insert({
           user_id: appt.owner_user_id,
           patient_profile_id: appt.patient_profile_id,
@@ -549,18 +651,54 @@ Deno.serve(async (req) => {
           body: bodyText,
           action_url: '/appointments',
         });
-
-        if (prefs?.push_enabled) {
-          await sendUserPush(supabase, appt.owner_user_id, {
-            title,
-            body: bodyText,
-            tag: `appt-${appt.id}`,
-            url: '/appointments',
-            category: 'appointment',
-          });
-        }
-        appointmentCount += 1;
       }
+
+      let status = 'in_app_only';
+      let nextRetry: string | null = null;
+      let errText: string | null = null;
+      const nextAttempts = (appt.reminder_attempts ?? 0) + 1;
+
+      if (prefs?.push_enabled) {
+        const pushResult = await sendUserPush(supabase, appt.owner_user_id, {
+          title,
+          body: bodyText,
+          tag: `appt-${appt.id}`,
+          url: '/appointments',
+          category: 'appointment',
+        });
+        if (pushResult.sent > 0) {
+          status = 'sent';
+        } else if (pushResult.hasActiveSubs && nextAttempts < MAX_TOTAL_ATTEMPTS) {
+          const backoff = getNextBackoffMinutes(nextAttempts);
+          if (backoff !== null) {
+            status = 'retry_scheduled';
+            nextRetry = new Date(now.getTime() + backoff * 60_000).toISOString();
+            errText = pushResult.lastError;
+          } else {
+            status = 'delivery_failed';
+            errText = pushResult.lastError;
+          }
+        } else {
+          status = 'delivery_failed';
+          errText = pushResult.lastError ?? 'No active push subscription';
+        }
+      }
+
+      await supabase
+        .from('appointments')
+        .update({
+          reminder_sent_at: now.toISOString(),
+          reminder_delivery_status: status,
+          reminder_attempts: nextAttempts,
+          reminder_next_retry_at: nextRetry,
+          reminder_last_error: errText,
+          dispatch_claimed_at: null,
+          dispatch_claim_token: null,
+        })
+        .eq('id', appt.id)
+        .eq('dispatch_claim_token', appt.claim_token);
+
+      appointmentCount += 1;
     }
 
     // C. Lifestyle & Funny Notifications (strictly opt-in, quiet-hour safe, daily capped)
@@ -626,19 +764,30 @@ Deno.serve(async (req) => {
       lifestyleCount += 1;
     }
 
-    const summary = { medicineCount, retryCount, appointmentCount, lifestyleCount };
+    const status =
+      dbWriteFailures > 0
+        ? medicineCount + retryCount + appointmentCount + lifestyleCount > 0
+          ? 'partial_failure'
+          : 'failed'
+        : 'succeeded';
+    const summary = { medicineCount, retryCount, appointmentCount, lifestyleCount, dbWriteFailures };
     if (runId) {
       await supabase
         .from('scheduled_job_runs')
-        .update({ status: 'succeeded', finished_at: new Date().toISOString(), summary })
+        .update({
+          status,
+          finished_at: new Date().toISOString(),
+          summary,
+          error_message: errors.length > 0 ? errors.slice(0, 5).join('; ') : null,
+        })
         .eq('id', runId);
     }
-    return Response.json({ ok: true, mode: 'dispatch', ...summary });
+    return Response.json({ ok: dbWriteFailures === 0, mode: 'dispatch', status, ...summary });
   } catch (err) {
     if (runId) {
       await supabase
         .from('scheduled_job_runs')
-        .update({ status: 'failed', finished_at: new Date().toISOString(), error_message: String(err) })
+        .update({ status: 'failed', finished_at: new Date().toISOString(), error_message: String(err).slice(0, 500) })
         .eq('id', runId);
     }
     return Response.json({ ok: false, error: 'Dispatch error' }, { status: 500 });

@@ -1,6 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import { Inter } from 'next/font/google';
 import './globals.css';
+
+// N1 / F13 fix: Next.js 15 only injects per-request CSP nonces into its generated
+// hydration <script> tags when routes are dynamically rendered with request headers.
+export const dynamic = 'force-dynamic';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -34,13 +39,16 @@ export const viewport: Viewport = {
   themeColor: '#0f766e',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Touch request nonce header so Next.js attaches nonce="<value>" to framework scripts
+  const nonce = (await headers()).get('x-nonce') ?? undefined;
+
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} data-csp-nonce={nonce ? 'active' : 'none'}>
       <body className="min-h-screen font-sans antialiased">
         <a
           href="#main-content"

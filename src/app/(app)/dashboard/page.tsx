@@ -52,7 +52,8 @@ export default async function DashboardPage() {
     admin.from('medicines').select('id, name, dosage, times_of_day').eq('owner_user_id', auth.userId).eq('patient_profile_id', profileId).eq('status', 'active').limit(4),
   ]);
 
-  const age = profile ? calculateExactAge(profile.date_of_birth, undefined, account?.timezone ?? 'Asia/Kolkata') : null;
+  const userTimeZone = account?.timezone ?? auth.timezone ?? 'Asia/Kolkata';
+  const age = profile ? calculateExactAge(profile.date_of_birth, undefined, userTimeZone) : null;
 
   const quickCards = [
     { href: '/folders', label: 'Medical Folders', value: `${folderCount ?? 0} folders · ${fileCount ?? 0} files`, icon: FolderHeart, color: 'bg-teal-50 text-teal-800' },
@@ -135,9 +136,11 @@ export default async function DashboardPage() {
                   <p className="text-xs text-slate-600">{a.reason}</p>
                   <p className="mt-1 text-xs font-medium text-teal-800">
                     {new Date(a.appointment_at).toLocaleString('en-IN', {
+                      timeZone: userTimeZone,
                       dateStyle: 'medium',
                       timeStyle: 'short',
-                    })}
+                    })}{' '}
+                    <span className="font-normal text-slate-500">({userTimeZone})</span>
                   </p>
                 </li>
               ))}

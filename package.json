@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test:security": "node --experimental-strip-types scripts/test-security.mjs",
     "test:stage1": "node --experimental-strip-types scripts/test-stage1.mjs",
+    "test:corrections": "node --experimental-strip-types scripts/test-corrections.mjs",
+    "test:mutation": "node --experimental-strip-types scripts/test-mutation.mjs",
+    "test:browser": "node scripts/test-browser-prod.mjs",
     "backup:db": "node scripts/backup-db.mjs",
     "backup:files": "node scripts/backup-files.mjs",
     "backup:restore": "node scripts/restore-backup.mjs"

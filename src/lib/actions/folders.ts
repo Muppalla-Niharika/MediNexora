@@ -185,30 +185,72 @@ export async function permanentlyDeleteFolderAction(folderId: string) {
 
   const allFolderIds = [folderId, ...(children ?? []).map((c) => c.id)];
 
-  // Delete ALL blobs in storage FIRST (strictly validating each storage_key)
-  const { data: files } = await admin
+  // N10 fix: Delete ALL blobs in storage FIRST; preserve DB records if any storage delete fails!
+  const { data: files, error: listErr } = await admin
     .from('medical_files')
     .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
     .in('folder_id', allFolderIds)
     .eq('owner_user_id', auth.userId);
 
+  if (listErr) {
+    return { error: 'Could not read folder contents before permanent deletion. Nothing was removed.' };
+  }
+
   const storage = getStorageProvider();
   const byBucket = new Map<string, string[]>();
+  const invalidKeys: string[] = [];
+
   for (const f of files ?? []) {
     if (!isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)) {
+      invalidKeys.push(f.id);
       continue;
     }
     const arr = byBucket.get(f.storage_bucket) ?? [];
     arr.push(f.storage_key);
     byBucket.set(f.storage_bucket, arr);
   }
+
+  const failedBuckets: string[] = [];
   for (const [bucket, keys] of byBucket.entries()) {
-    await storage.deleteObjects(bucket, keys);
+    try {
+      await storage.deleteObjects(bucket, keys);
+    } catch {
+      failedBuckets.push(bucket);
+    }
   }
 
-  await admin.from('folders').delete().eq('id', folderId).eq('owner_user_id', auth.userId);
+  // If any storage deletion failed, DO NOT cascade-delete folder/file DB rows (prevents silent orphans!)
+  if (failedBuckets.length > 0) {
+    await logAuditEvent({
+      userId: auth.userId,
+      eventType: 'folder_delete_storage_failed',
+      entityType: 'folder',
+      entityId: folderId,
+      metadata: { failed_bucket_count: failedBuckets.length },
+    });
+    return {
+      error:
+        'Some stored files could not be removed from storage. The folder and its records were preserved so no files become orphaned. Please retry.',
+    };
+  }
 
-  await logAuditEvent({ userId: auth.userId, eventType: 'folder_permanently_deleted', entityType: 'folder', entityId: folderId });
+  const { error: dbDelErr } = await admin
+    .from('folders')
+    .delete()
+    .eq('id', folderId)
+    .eq('owner_user_id', auth.userId);
+
+  if (dbDelErr) {
+    return { error: 'Stored files were cleared, but the folder record could not be removed. Please retry.' };
+  }
+
+  await logAuditEvent({
+    userId: auth.userId,
+    eventType: 'folder_permanently_deleted',
+    entityType: 'folder',
+    entityId: folderId,
+    metadata: { skipped_invalid_keys: invalidKeys.length },
+  });
 
   revalidatePath('/folders');
   revalidatePath('/recycle-bin');

@@ -9,11 +9,12 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    - **Name:** `medinexora`
    - **Region:** **South Asia (Mumbai) — `ap-south-1`**
    - **Plan:** Free (no credit card required)
-2. Once provisioned, run the 4 SQL migrations in order inside **SQL Editor** (or via Supabase CLI `supabase db push`):
+2. Once provisioned, run the 5 SQL migrations in order inside **SQL Editor** (or via Supabase CLI `supabase db push`):
    - `supabase/migrations/20261224000001_initial_schema.sql`
    - `supabase/migrations/20261224000002_rls_and_storage.sql`
    - `supabase/migrations/20261224000003_functions_and_cron.sql`
    - `supabase/migrations/20261225000001_stage1_security_and_reliability.sql` *(Stage 1 critical repairs)*
+   - `supabase/migrations/20261225000002_stage1_corrections.sql` *(Stage 1 correction round: atomic locking, recovery tokens, N2–N10)*
 3. Verify RLS isolation by pasting `scripts/test-rls.sql` into **SQL Editor** and running it (it rolls back automatically and prints `PASS` notices).
 4. Copy from **Project Settings → API**:
    - `NEXT_PUBLIC_SUPABASE_URL`

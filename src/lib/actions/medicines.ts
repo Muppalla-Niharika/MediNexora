@@ -21,7 +21,6 @@ export async function saveMedicineAction(
 
   const admin = createAdminClient();
 
-  // Verify profile ownership
   const { data: profile } = await admin
     .from('patient_profiles')
     .select('id')
@@ -30,7 +29,6 @@ export async function saveMedicineAction(
     .maybeSingle();
   if (!profile) return { error: 'Patient profile not found.' };
 
-  // F10 fix: Verify optional folder_id belongs to THIS user & profile
   if (parsed.data.folderId) {
     const { data: folder } = await admin
       .from('folders')
@@ -63,6 +61,7 @@ export async function saveMedicineAction(
     start_date: parsed.data.startDate,
     end_date: parsed.data.endDate || null,
     next_run_at: nextRunAt,
+    needs_schedule_review: false,
   };
 
   if (medicineId) {
@@ -114,13 +113,28 @@ export async function setMedicineStatusAction(
       startDate: med.start_date,
       endDate: med.end_date,
     });
+  } else {
+    // N6: Cancel any pending retries immediately when pausing or stopping a medicine!
+    await admin
+      .from('dose_logs')
+      .update({
+        delivery_status: 'cancelled',
+        next_retry_at: null,
+        claimed_at: null,
+        claim_token: null,
+      })
+      .eq('medicine_id', medicineId)
+      .eq('owner_user_id', auth.userId)
+      .eq('delivery_status', 'retry_scheduled');
   }
 
-  await admin
+  const { error } = await admin
     .from('medicines')
-    .update({ status, next_run_at: nextRunAt })
+    .update({ status, next_run_at: nextRunAt, dispatch_claimed_at: null, dispatch_claim_token: null })
     .eq('id', medicineId)
     .eq('owner_user_id', auth.userId);
+
+  if (error) return { error: 'Could not update medicine status.' };
 
   revalidatePath('/medicines');
   revalidatePath('/dashboard');
@@ -139,15 +153,17 @@ export async function deleteMedicineAction(medicineId: string) {
 }
 
 /**
- * G3/G4/F5 fix:
- *  - Verifies medicine belongs to auth.userId AND profileId BEFORE writing!
- *  - Attaches every patient response to its EXACT scheduled_for dose timestamp!
- *  - Preserves notification delivery_status separately from patient response.
+ * N2 / G3 / G4 / F5 fix:
+ *  - Verifies medicine belongs to auth.userId AND profileId BEFORE any write.
+ *  - Attaches every patient response to its exact `scheduledForIso` timestamp.
+ *  - Patient responses (taken, skipped, missed, snoozed) are authoritative and
+ *    IMMEDIATELY cancel any pending retry (`next_retry_at = null`, release claim).
+ *  - Preserves notification delivery history separately from patient answer.
  */
 export async function logDoseAction(
   profileId: string,
   medicineId: string,
-  status: 'taken' | 'missed' | 'skipped',
+  status: 'taken' | 'missed' | 'skipped' | 'snoozed',
   scheduledForIso: string,
   notes?: string,
 ) {
@@ -160,7 +176,6 @@ export async function logDoseAction(
 
   const admin = createAdminClient();
 
-  // F5 fix: verify medicine ownership and profile match before ANY write
   const { data: med } = await admin
     .from('medicines')
     .select('id, owner_user_id, patient_profile_id')
@@ -176,19 +191,30 @@ export async function logDoseAction(
   const normalizedIso = new Date(scheduledForIso).toISOString();
   const nowIso = new Date().toISOString();
 
-  // Check if a durable reminder slot already exists so we preserve its delivery_status
-  const { data: existing } = await admin
+  const { data: existing, error: findErr } = await admin
     .from('dose_logs')
-    .select('id')
+    .select('id, delivery_status')
     .eq('medicine_id', medicineId)
     .eq('scheduled_for', normalizedIso)
     .maybeSingle();
 
+  if (findErr) return { error: 'Could not read existing dose record.' };
+
   if (existing?.id) {
+    // Cancel pending retries cleanly without erasing an already-sent/failed delivery record
+    const nextDeliveryStatus =
+      existing.delivery_status === 'retry_scheduled' || existing.delivery_status === 'pending'
+        ? 'cancelled'
+        : existing.delivery_status;
+
     const { error } = await admin
       .from('dose_logs')
       .update({
         status,
+        delivery_status: nextDeliveryStatus,
+        next_retry_at: null,
+        claimed_at: null,
+        claim_token: null,
         acted_at: nowIso,
         responded_at: nowIso,
         notes: notes?.trim() || null,
@@ -206,6 +232,7 @@ export async function logDoseAction(
       scheduled_for: normalizedIso,
       status,
       delivery_status: 'in_app_only',
+      next_retry_at: null,
       acted_at: nowIso,
       responded_at: nowIso,
       notes: notes?.trim() || null,

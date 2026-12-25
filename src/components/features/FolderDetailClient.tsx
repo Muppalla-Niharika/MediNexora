@@ -21,6 +21,7 @@ import {
   X,
 } from 'lucide-react';
 import { formatBytes } from '@/lib/domain/quotas';
+import { allocateUniqueZipEntryName } from '@/lib/domain/reminder-policy';
 import { prepareFileForUpload } from '@/lib/domain/image-compress';
 import { createFolderAction, trashFolderAction } from '@/lib/actions/folders';
 import { ConfirmDialog } from '@/components/ui/primitives';
@@ -198,16 +199,7 @@ export function FolderDetailClient({
     setZipBusy(true);
     setError('');
     const missingFiles: string[] = [];
-    const usedNames = new Map<string, number>();
-
-    function uniqueEntryName(original: string): string {
-      const count = usedNames.get(original) ?? 0;
-      usedNames.set(original, count + 1);
-      if (count === 0) return original;
-      const dotIdx = original.lastIndexOf('.');
-      if (dotIdx <= 0) return `${original} (${count + 1})`;
-      return `${original.slice(0, dotIdx)} (${count + 1})${original.slice(dotIdx)}`;
-    }
+    const usedLower = new Set<string>();
 
     try {
       const zip = new JSZip();
@@ -227,7 +219,7 @@ export function FolderDetailClient({
             continue;
           }
           const buf = await blobRes.arrayBuffer();
-          zip.file(uniqueEntryName(f.display_name), buf);
+          zip.file(allocateUniqueZipEntryName(f.display_name, usedLower), buf);
           addedCount += 1;
         } catch {
           missingFiles.push(f.display_name);

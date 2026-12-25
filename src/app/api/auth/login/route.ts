@@ -88,12 +88,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Could not initialize a secure session.' }, { status: 500 });
     }
 
-    // F4 fix: If TOTP 2FA is enabled, require second-factor verification BEFORE
-    // registering the device session!
-    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    const { data: factorsData } = await supabase.auth.mfa.listFactors();
-    const verifiedTotp = (factorsData?.totp ?? []).filter((f) => f.status === 'verified');
-    if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2') {
+    // F4 fix: Fail CLOSED if MFA assurance level or factor lookup fails!
+    // Never treat an error as "MFA disabled".
+    const { data: aalData, error: aalErr } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: factorsData, error: factorsErr } = await supabase.auth.mfa.listFactors();
+    if (aalErr || factorsErr || !aalData || !factorsData) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return NextResponse.json(
+        { error: 'Unable to verify two-step authentication status. Please try again.' },
+        { status: 503 },
+      );
+    }
+    const verifiedTotp = (factorsData.totp ?? []).filter((f) => f.status === 'verified');
+    if (verifiedTotp.length > 0 && aalData.currentLevel !== 'aal2') {
       const cookieStore = await cookies();
       cookieStore.set('mnx_mfa_pending', '1', {
         httpOnly: true,

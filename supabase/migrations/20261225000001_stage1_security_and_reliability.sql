@@ -304,17 +304,25 @@ revoke all on function public.cleanup_expired_auth_artifacts() from public, anon
 grant execute on function public.cleanup_expired_auth_artifacts() to service_role;
 
 -- ---------------------------------------------------------------------------
--- 10. G1: Flag existing evening appointments & force medicine next_run_at
--- recalculation so dispatch-notifications recomputes them cleanly with the
--- fixed timezone converter!
+-- 10. G1 / N3: Non-destructive review flags (DO NOT set next_run_at = now()!)
+-- Preserves existing medicine schedules and prevents false immediate doses.
 -- ---------------------------------------------------------------------------
 alter table public.appointments
   add column if not exists needs_time_review boolean not null default false;
 
--- Mark any previously saved active medicines for clean next_run_at refresh
+alter table public.medicines
+  add column if not exists needs_schedule_review boolean not null default false;
+
+-- Flag any previously saved evening appointments/medicines for explicit user review
+-- without altering their timestamps or creating artificial reminders.
 update public.medicines
-set next_run_at = now()
-where status = 'active' and next_run_at is not null and next_run_at < now() + interval '15 days';
+set needs_schedule_review = true
+where status = 'active'
+  and exists (
+    select 1
+    from unnest(times_of_day) as t
+    where t >= '18:30'
+  );
 
 -- ---------------------------------------------------------------------------
 -- 11. G2: Auto-schedule dispatch & nightly purge IF Vault secrets already exist

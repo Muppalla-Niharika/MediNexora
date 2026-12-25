@@ -61,11 +61,15 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Invalid or already-used recovery code.' }, { status: 403 });
       }
 
-      await admin
-        .from('recovery_codes')
-        .update({ used_at: new Date().toISOString() })
-        .eq('id', matched.id)
-        .eq('user_id', user.id);
+      // F7 fix: Atomically consume the single-use recovery code via DB RPC
+      // so two simultaneous requests can NEVER reuse the same code!
+      const { data: consumed, error: consumeErr } = await admin.rpc('consume_recovery_code', {
+        p_user_id: user.id,
+        p_code_id: matched.id,
+      });
+      if (consumeErr || consumed !== true) {
+        return NextResponse.json({ error: 'Invalid or already-used recovery code.' }, { status: 403 });
+      }
 
       await logAuditEvent({
         userId: user.id,

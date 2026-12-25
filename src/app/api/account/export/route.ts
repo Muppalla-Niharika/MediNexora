@@ -5,11 +5,36 @@ import { getStorageProvider } from '@/lib/storage';
 import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { logAuditEvent } from '@/lib/security/audit';
 
+const PAGE_SIZE = 500;
+
+async function fetchAllRows<T>(
+  queryFactory: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>,
+  label: string,
+): Promise<T[]> {
+  const results: T[] = [];
+  let from = 0;
+  while (true) {
+    const to = from + PAGE_SIZE - 1;
+    const { data, error } = await queryFactory(from, to);
+    if (error) {
+      throw new Error(`Export query failed for ${label}`);
+    }
+    const batch = data ?? [];
+    results.push(...batch);
+    if (batch.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+    if (from > 100_000) break; // safety guard
+  }
+  return results;
+}
+
 /**
- * G10 fix: Complete account data export including profiles, contacts, allergies,
- * folders, files (+ short-lived signed download URLs), medicines, dose logs,
- * appointments, share links (hashes stripped), device sessions, push subscriptions
- * (keys stripped), notifications, preferences, and audit logs.
+ * G10 fix:
+ *  - Checks `{ error }` on EVERY query — fails with 500 rather than emitting a
+ *    misleading partial export!
+ *  - Paginates every collection (never silently truncates at 500 or 1,000 rows).
+ *  - Excludes secrets, token hashes, PIN hashes, and push auth keys.
+ *  - Includes integrity counts and 5-minute signed download URLs for documents.
  */
 export async function GET() {
   try {
@@ -19,51 +44,69 @@ export async function GET() {
     const admin = createAdminClient();
     const uid = auth.userId;
 
+    const { data: account, error: acctErr } = await admin
+      .from('accounts')
+      .select('email, timezone, storage_used_bytes, storage_quota_bytes, dpdp_consent_version, dpdp_consented_at, created_at')
+      .eq('user_id', uid)
+      .single();
+    if (acctErr || !account) throw new Error('Export query failed for account');
+
+    const { data: prefs, error: prefsErr } = await admin
+      .from('notification_preferences')
+      .select('*')
+      .eq('user_id', uid)
+      .maybeSingle();
+    if (prefsErr) throw new Error('Export query failed for notification_preferences');
+
     const [
-      { data: account },
-      { data: profiles },
-      { data: contacts },
-      { data: allergies },
-      { data: folders },
-      { data: files },
-      { data: medicines },
-      { data: doseLogs },
-      { data: appointments },
-      { data: prefs },
-      { data: shareLinks },
-      { data: devices },
-      { data: pushSubs },
-      { data: notifications },
-      { data: auditLogs },
+      profiles,
+      contacts,
+      allergies,
+      folders,
+      files,
+      medicines,
+      doseLogs,
+      appointments,
+      shareLinks,
+      devices,
+      pushSubs,
+      notifications,
+      auditLogs,
     ] = await Promise.all([
-      admin.from('accounts').select('email, timezone, storage_used_bytes, storage_quota_bytes, dpdp_consent_version, dpdp_consented_at, created_at').eq('user_id', uid).single(),
-      admin.from('patient_profiles').select('*').eq('owner_user_id', uid),
-      admin.from('emergency_contacts').select('*').eq('owner_user_id', uid),
-      admin.from('allergies').select('*').eq('owner_user_id', uid),
-      admin.from('folders').select('*').eq('owner_user_id', uid),
-      admin.from('medical_files').select('id, owner_user_id, patient_profile_id, folder_id, display_name, notes, mime_type, size_bytes, storage_bucket, storage_key, upload_state, uploaded_at, trashed_at, purge_after').eq('owner_user_id', uid),
-      admin.from('medicines').select('*').eq('owner_user_id', uid),
-      admin.from('dose_logs').select('*').eq('owner_user_id', uid),
-      admin.from('appointments').select('*').eq('owner_user_id', uid),
-      admin.from('notification_preferences').select('*').eq('user_id', uid).maybeSingle(),
-      admin.from('share_links').select('id, patient_profile_id, label, file_ids, max_views, view_count, failed_pin_attempts, locked_at, expires_at, revoked_at, created_at').eq('owner_user_id', uid),
-      admin.from('device_sessions').select('id, device_label, device_type, browser_family, os_family, last_active_at, expires_at, revoked_at, revoke_reason, created_at').eq('user_id', uid),
-      admin.from('push_subscriptions').select('id, device_session_id, is_active, last_error, created_at, updated_at').eq('user_id', uid),
-      admin.from('in_app_notifications').select('id, patient_profile_id, category, title, body, action_url, read_at, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(500),
-      admin.from('audit_logs').select('id, event_type, entity_type, entity_id, metadata, created_at').eq('user_id', uid).order('created_at', { ascending: false }).limit(500),
+      fetchAllRows((a, b) => admin.from('patient_profiles').select('*').eq('owner_user_id', uid).order('created_at').range(a, b), 'patient_profiles'),
+      fetchAllRows((a, b) => admin.from('emergency_contacts').select('*').eq('owner_user_id', uid).order('created_at').range(a, b), 'emergency_contacts'),
+      fetchAllRows((a, b) => admin.from('allergies').select('*').eq('owner_user_id', uid).order('created_at').range(a, b), 'allergies'),
+      fetchAllRows((a, b) => admin.from('folders').select('*').eq('owner_user_id', uid).order('created_at').range(a, b), 'folders'),
+      fetchAllRows((a, b) => admin.from('medical_files').select('id, owner_user_id, patient_profile_id, folder_id, display_name, notes, mime_type, size_bytes, storage_bucket, storage_key, upload_state, uploaded_at, trashed_at, purge_after').eq('owner_user_id', uid).order('created_at').range(a, b), 'medical_files'),
+      fetchAllRows((a, b) => admin.from('medicines').select('*').eq('owner_user_id', uid).order('created_at').range(a, b), 'medicines'),
+      fetchAllRows((a, b) => admin.from('dose_logs').select('*').eq('owner_user_id', uid).order('scheduled_for').range(a, b), 'dose_logs'),
+      fetchAllRows((a, b) => admin.from('appointments').select('*').eq('owner_user_id', uid).order('appointment_at').range(a, b), 'appointments'),
+      fetchAllRows((a, b) => admin.from('share_links').select('id, patient_profile_id, label, file_ids, max_views, view_count, failed_pin_attempts, locked_at, expires_at, revoked_at, created_at').eq('owner_user_id', uid).order('created_at').range(a, b), 'share_links'),
+      fetchAllRows((a, b) => admin.from('device_sessions').select('id, device_label, device_type, browser_family, os_family, last_active_at, expires_at, revoked_at, revoke_reason, created_at').eq('user_id', uid).order('created_at').range(a, b), 'device_sessions'),
+      fetchAllRows((a, b) => admin.from('push_subscriptions').select('id, device_session_id, is_active, last_error, created_at, updated_at').eq('user_id', uid).order('created_at').range(a, b), 'push_subscriptions'),
+      fetchAllRows((a, b) => admin.from('in_app_notifications').select('id, patient_profile_id, category, title, body, action_url, read_at, created_at').eq('user_id', uid).order('created_at').range(a, b), 'in_app_notifications'),
+      fetchAllRows((a, b) => admin.from('audit_logs').select('id, event_type, entity_type, entity_id, metadata, created_at').eq('user_id', uid).order('created_at').range(a, b), 'audit_logs'),
     ]);
 
     const storage = getStorageProvider();
+    let failedUrls = 0;
     const exportedFiles = await Promise.all(
-      (files ?? []).map(async (f) => {
+      files.map(async (f) => {
         let downloadUrl: string | null = null;
         if (
           (f.upload_state === 'active' || f.upload_state === 'trashed') &&
           isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)
         ) {
-          downloadUrl = await storage
-            .createSignedReadUrl(f.storage_bucket, f.storage_key, 300, f.display_name)
-            .catch(() => null);
+          try {
+            downloadUrl = await storage.createSignedReadUrl(
+              f.storage_bucket,
+              f.storage_key,
+              300,
+              f.display_name,
+            );
+          } catch {
+            failedUrls += 1;
+          }
         }
         return {
           id: f.id,
@@ -87,7 +130,26 @@ export async function GET() {
     const payload = {
       exportedAt: new Date().toISOString(),
       service: 'Medinexora',
-      note: 'Complete metadata export including 5-minute temporary download URLs for stored documents. Never share this file publicly.',
+      note: 'Complete export excluding credentials, token hashes, PIN hashes, and push keys. Document URLs expire after 5 minutes.',
+      integrity: {
+        complete: failedUrls === 0,
+        failedDocumentDownloadLinks: failedUrls,
+        counts: {
+          profiles: profiles.length,
+          emergencyContacts: contacts.length,
+          allergies: allergies.length,
+          folders: folders.length,
+          files: exportedFiles.length,
+          medicines: medicines.length,
+          doseLogs: doseLogs.length,
+          appointments: appointments.length,
+          shareLinks: shareLinks.length,
+          deviceSessions: devices.length,
+          pushSubscriptions: pushSubs.length,
+          inAppNotifications: notifications.length,
+          auditLogs: auditLogs.length,
+        },
+      },
       account,
       profiles,
       emergencyContacts: contacts,
@@ -115,6 +177,9 @@ export async function GET() {
       },
     });
   } catch {
-    return NextResponse.json({ error: 'Could not export your data.' }, { status: 500 });
+    return NextResponse.json(
+      { error: 'Export failed because one or more data queries could not be completed. No partial archive was generated.' },
+      { status: 500 },
+    );
   }
 }

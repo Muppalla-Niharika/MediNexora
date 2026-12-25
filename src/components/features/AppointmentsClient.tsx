@@ -195,8 +195,14 @@ export function AppointmentsClient({
                     {a.department ? ` (${a.department})` : ''}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-teal-800">
-                    {new Date(a.appointment_at).toLocaleString('en-IN', { dateStyle: 'full', timeStyle: 'short' })}
+                    {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'full', timeStyle: 'short' })}{' '}
+                    <span className="text-xs font-normal text-slate-500">({timeZone})</span>
                   </p>
+                  {a.needs_time_review && (
+                    <p className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
+                      <strong>Please verify date &amp; time:</strong> This appointment was saved before our timezone scheduling fix. Click &ldquo;Reschedule / Edit&rdquo; to confirm the intended time.
+                    </p>
+                  )}
                   {a.relevant_allergies && (
                     <p className="mt-1 text-xs text-amber-800">Allergies: {a.relevant_allergies}</p>
                   )}
@@ -249,7 +255,7 @@ export function AppointmentsClient({
                   {a.hospital_name} — <span className="text-sm font-normal text-slate-600">{a.reason}</span>
                 </p>
                 <p className="text-xs text-slate-500">
-                  {new Date(a.appointment_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
+                  {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}
                 </p>
               </div>
               <div className="flex items-center gap-2">
