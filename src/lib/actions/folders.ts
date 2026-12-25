@@ -185,15 +185,35 @@ export async function permanentlyDeleteFolderAction(folderId: string) {
 
   const allFolderIds = [folderId, ...(children ?? []).map((c) => c.id)];
 
-  // N10 fix: Delete ALL blobs in storage FIRST; preserve DB records if any storage delete fails!
-  const { data: files, error: listErr } = await admin
-    .from('medical_files')
-    .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
-    .in('folder_id', allFolderIds)
-    .eq('owner_user_id', auth.userId);
+  // N10 fix: Paginate ALL medical_files in folder + subfolders and delete blobs FIRST!
+  const files: Array<{
+    id: string;
+    owner_user_id: string;
+    patient_profile_id: string;
+    storage_bucket: string;
+    storage_key: string;
+  }> = [];
+  const PAGE_SIZE = 500;
+  let from = 0;
+  while (true) {
+    const { data: batch, error: listErr } = await admin
+      .from('medical_files')
+      .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
+      .in('folder_id', allFolderIds)
+      .eq('owner_user_id', auth.userId)
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
 
-  if (listErr) {
-    return { error: 'Could not read folder contents before permanent deletion. Nothing was removed.' };
+    if (listErr) {
+      return { error: 'Could not read folder contents before permanent deletion. Nothing was removed.' };
+    }
+    const rows = batch ?? [];
+    files.push(...rows);
+    if (rows.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+    if (from > 100_000) {
+      return { error: 'Folder contains too many file pages to verify safely. Nothing was removed.' };
+    }
   }
 
   const storage = getStorageProvider();
