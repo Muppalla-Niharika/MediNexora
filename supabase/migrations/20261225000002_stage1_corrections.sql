@@ -353,7 +353,7 @@ grant execute on function public.claim_due_appointments(int, int) to service_rol
 -- row, so the failure record commits permanently in scheduled_job_runs.
 -- ---------------------------------------------------------------------------
 create or replace function public.cleanup_expired_auth_artifacts()
-returns jsonb
+returns void
 language plpgsql
 security definer
 set search_path = public
@@ -400,12 +400,7 @@ begin
         )
     where id = v_run_id;
 
-    return jsonb_build_object(
-      'ok', true,
-      'run_id', v_run_id,
-      'expired_sessions', v_expired_sessions,
-      'stale_pending_marked_for_purge', v_stale_pending
-    );
+    return;
   exception when others then
     v_err := sqlerrm;
     -- Notice: NO RAISE here so this failure record COMMITS cleanly!
@@ -415,7 +410,7 @@ begin
         error_message = left(v_err, 500)
     where id = v_run_id;
 
-    return jsonb_build_object('ok', false, 'run_id', v_run_id, 'error', left(v_err, 200));
+    return;
   end;
 end;
 $$;

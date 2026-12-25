@@ -4,31 +4,77 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
 
 ---
 
-## 1. Create Your Supabase Project (`ap-south-1` Mumbai)
+## 1. Create Your Supabase Project (`ap-south-1` Mumbai) & Apply Tracked Migrations
+
+> **IMPORTANT:** Do **NOT** paste migration files manually into the Supabase SQL Editor. Pasting SQL bypasses `supabase_migrations.schema_migrations` and makes history tracking unreliable. Always use the **Supabase CLI** so every applied migration is recorded and verified.
+
 1. Sign in to https://supabase.com and create a new project:
    - **Name:** `medinexora`
    - **Region:** **South Asia (Mumbai) — `ap-south-1`**
    - **Plan:** Free (no credit card required)
-2. Once provisioned, run the 5 SQL migrations in order inside **SQL Editor** (or via Supabase CLI `supabase db push`):
-   - `supabase/migrations/20261224000001_initial_schema.sql`
-   - `supabase/migrations/20261224000002_rls_and_storage.sql`
-   - `supabase/migrations/20261224000003_functions_and_cron.sql`
-   - `supabase/migrations/20261225000001_stage1_security_and_reliability.sql` *(Stage 1 critical repairs)*
-   - `supabase/migrations/20261225000002_stage1_corrections.sql` *(Stage 1 correction round: atomic locking, recovery tokens, N2–N10)*
-3. Verify RLS isolation by pasting `scripts/test-rls.sql` into **SQL Editor** and running it (it rolls back automatically and prints `PASS` notices).
-4. Copy from **Project Settings → API**:
+2. **Pre-flight check (mandatory for any pre-existing database with no migration history):**
+   Run this read-only check before pushing any migration to an existing database:
+   ```sql
+   -- 1. Check recorded migrations
+   select version, name from supabase_migrations.schema_migrations order by version;
+
+   -- 2. Check existing tables & policies
+   select tablename, policyname, cmd, roles
+   from pg_policies
+   where schemaname in ('public', 'storage')
+   order by tablename, policyname;
+
+   -- 3. Check for any active medicines due immediately or legacy invalid storage keys
+   select count(*) as active_due_now from public.medicines where status = 'active' and next_run_at <= now();
+   select id, storage_key from public.medical_files
+   where not public.is_valid_storage_key(owner_user_id, patient_profile_id, storage_key);
+   ```
+   If an older database already has tables without entries in `supabase_migrations.schema_migrations`, reconcile the history carefully before pushing anything.
+3. **Apply tracked migrations using Supabase CLI (list → dry run → push):**
+   ```powershell
+   npx.cmd supabase login
+   npx.cmd supabase link --project-ref YOUR_PROJECT_REF
+   npx.cmd supabase migration list
+   npx.cmd supabase db push --dry-run
+   npx.cmd supabase db push
+   ```
+   The 6 frozen migrations applied in order are:
+   - `20261224000001_initial_schema.sql`
+   - `20261224000002_rls_and_storage.sql`
+   - `20261224000003_functions_and_cron.sql`
+   - `20261225000001_stage1_security_and_reliability.sql`
+   - `20261225000002_stage1_corrections.sql`
+   - `20261225000003_stage1_final_corrections.sql`
+
+   > Never edit migrations 001–006 after they are frozen. All future schema changes require a new forward-only timestamped migration file (`npx.cmd supabase migration new <name>`).
+4. **Read-only post-push verification query:**
+   Confirm that **zero** `INSERT`, `UPDATE`, `DELETE`, or `ALL` policies exist for `anon`/`authenticated` on `public` tables or `storage.objects`:
+   ```sql
+   select schemaname, tablename, policyname, cmd, roles
+   from pg_policies
+   where schemaname in ('public', 'storage')
+     and cmd <> 'SELECT'
+     and (roles && array['anon','authenticated','public']::name[]);
+   -- Expected: 0 rows
+   ```
+   Also confirm `recalculate_account_storage` is not executable by `anon` or `authenticated`:
+   ```sql
+   select has_function_privilege('authenticated', 'public.recalculate_account_storage(uuid)', 'EXECUTE');
+   -- Expected: false
+   ```
+5. Copy from **Project Settings → API**:
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY` *(server-only — NEVER prefix with `NEXT_PUBLIC_`)*
-5. Go to **Authentication → URL Configuration**:
+6. Go to **Authentication → URL Configuration**:
    - **Site URL:** `https://medinexora.xyz`
    - **Redirect URLs:**
      - `https://medinexora.xyz/api/auth/callback`
      - `http://localhost:3000/api/auth/callback`
-6. Go to **Authentication → Providers → Email**:
+7. Go to **Authentication → Providers → Email**:
    - Enable **Confirm email**
    - Enable **Secure password change**
-7. Go to **Authentication → Sessions / JWT** (if available on your dashboard):
+8. Go to **Authentication → Sessions / JWT** (if available on your dashboard):
    - Set a short JWT expiry (e.g., `900`–`3600` seconds). Note: Medinexora revokes disconnected devices immediately via `device_sessions` + RLS regardless of JWT lifetime.
 
 ---
@@ -61,23 +107,58 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
 
 ---
 
-## 4. Deploy the Notification & Recycle-Bin Purge Edge Function
-1. Install/login Supabase CLI (`npx.cmd supabase login`) and link your project.
-2. Set Edge Function secrets:
+## 4. Deploy the Notification & Storage-Purge Edge Function + Vault Cron Jobs
+1. Set Edge Function secrets:
    ```powershell
    npx.cmd supabase secrets set CRON_DISPATCH_SECRET=<secret> VAPID_PUBLIC_KEY=<pub> VAPID_PRIVATE_KEY=<priv> VAPID_SUBJECT=mailto:support@medinexora.xyz STORAGE_BUCKET=medical-records
    ```
-3. Deploy:
+2. Deploy:
    ```powershell
    npx.cmd supabase functions deploy dispatch-notifications --no-verify-jwt
    ```
-4. In **Supabase SQL Editor**, store the secrets in Vault and uncomment the two `cron.schedule(...)` statements at the bottom of `20261224000003_functions_and_cron.sql`:
-   ```sql
-   select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co/functions/v1/dispatch-notifications', 'edge_function_url');
-   select vault.create_secret('<YOUR_CRON_DISPATCH_SECRET>', 'cron_dispatch_secret');
-   ```
-   - `medinexora_dispatch_notifications` runs every minute for medicine, appointment & opt-in lifestyle/funny alerts.
-   - `medinexora_daily_recycle_purge` runs nightly at 02:00 AM IST to delete expired 30-day Recycle Bin blobs first, then DB rows.
+3. **Vault secrets can be added either BEFORE or AFTER migrations:**
+   - Add them in the database Vault (replace placeholders):
+     ```sql
+     select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co/functions/v1/dispatch-notifications', 'edge_function_url');
+     select vault.create_secret('<YOUR_CRON_DISPATCH_SECRET>', 'cron_dispatch_secret');
+     ```
+   - If you added Vault secrets **after** running migrations, explicitly schedule the two jobs safely (idempotent — unschedules existing copies first):
+     ```sql
+     select cron.unschedule(jobname)
+     from cron.job
+     where jobname in ('medinexora_dispatch_notifications', 'medinexora_daily_recycle_purge');
+
+     select cron.schedule(
+       'medinexora_dispatch_notifications',
+       '* * * * *',
+       $$select net.http_post(
+         url := (select decrypted_secret from vault.decrypted_secrets where name = 'edge_function_url'),
+         headers := jsonb_build_object(
+           'Content-Type', 'application/json',
+           'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_dispatch_secret')
+         ),
+         body := '{"mode":"dispatch"}'::jsonb
+       );$$
+     );
+
+     select cron.schedule(
+       'medinexora_daily_recycle_purge',
+       '30 20 * * *',
+       $$select net.http_post(
+         url := (select decrypted_secret from vault.decrypted_secrets where name = 'edge_function_url'),
+         headers := jsonb_build_object(
+           'Content-Type', 'application/json',
+           'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'cron_dispatch_secret')
+         ),
+         body := '{"mode":"purge"}'::jsonb
+       );$$
+     );
+     ```
+   - Verify scheduled jobs exist:
+     ```sql
+     select jobname, schedule, active from cron.job order by jobname;
+     ```
+   - Check `/api/health` — it returns HTTP `200` (`ok`) only when all scheduled jobs have recently succeeded, and HTTP `503` (`degraded`) when missing, stale, `partial_failure`, or `failed`.
 
 ---
 
@@ -97,23 +178,22 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
 ---
 
 ## 7. Automated Verification & Encrypted Backups
-- **Security & domain unit tests:** `npm.cmd run test:security`
-- **Type check:** `npm.cmd run typecheck`
-- **Production build:** `npm.cmd run build`
-- **Encrypted DB backup (AES-256-GCM):**
+- **Full Stage 1 verification:** `npm.cmd run verify:stage1`
+- **Encrypted DB backup (public + auth login/MFA records, AES-256-GCM):**
   ```powershell
   $env:BACKUP_DATABASE_URL="postgresql://postgres:PASSWORD@db.PROJECT_REF.supabase.co:5432/postgres"
   $env:BACKUP_ENCRYPTION_KEY="your-strong-passphrase-16-plus-chars"
   npm.cmd run backup:db
   ```
-- **Encrypted file backup (AES-256-GCM + SHA-256 manifest):**
+- **Encrypted file backup (all pages, fails on any missing file, AES-256-GCM + SHA-256 manifest):**
   ```powershell
   $env:BACKUP_ENCRYPTION_KEY="your-strong-passphrase-16-plus-chars"
-  node scripts/backup-files.mjs
+  npm.cmd run backup:files
   ```
-- **Verify / restore drill (AES-256-GCM):**
+- **Restore drill (default dry-run, schema from tracked migrations + data-only load):**
   ```powershell
   $env:BACKUP_ENCRYPTION_KEY="your-strong-passphrase-16-plus-chars"
-  node scripts/restore-backup.mjs --file backups/medinexora-TIMESTAMP.sql.enc --dry-run
+  node scripts/restore-backup.mjs --manifest backups/backup-manifest.json
   ```
-- **Free-tier operational note (₹0 budget):** Free Supabase projects pause after **7 days of low/zero activity**, which stops reminders until resumed from the Supabase dashboard. Monitor `/api/health` (which also reports scheduled job health). Upgrading to a paid tier is purely **optional** and only relevant later if you decide to move beyond the ₹0 free-tier test group (~18 full 50 MB accounts).
+  Restoring into a non-empty target is refused. Restoring into any non-local host requires explicitly typing the target host name after reviewing the warning.
+- **Free-tier operational note (₹0 budget):** Free Supabase projects pause after **7 days of low/zero activity**, which stops reminders until resumed from the Supabase dashboard. Monitor `/api/health`. Upgrading to a paid tier is purely **optional**.
