@@ -182,6 +182,7 @@ export async function startLocalPostgres() {
     password: 'local_test_password',
     port,
     persistent: false,
+    initdbFlags: ['--encoding=UTF8', '--locale=C'],
     onLog: () => {},
     onError: () => {},
   });

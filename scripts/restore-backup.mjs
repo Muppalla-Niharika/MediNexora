@@ -1,11 +1,13 @@
-// Full encrypted backup verification & restore script (G11 / Section 6.3).
+// Full encrypted backup verification & restore script (G11 / L1).
 //   - Defaults to DRY RUN unless `--apply` is explicitly passed.
-//   - Builds structure from TRACKED migrations, then loads data only (preserving ACLs/RLS).
-//   - Uses `session_replication_role = 'replica'` during load so triggers do NOT alter
-//     storage totals, deletion queue, or saved medicine schedules.
+//   - Loads data with `json_populate_recordset(null::<table>, $1::json)` so JSONB,
+//     text[], uuid[], smallint[], NULLs, special chars, and timestamps restore faithfully!
+//   - Reads `information_schema.columns` and skips `is_generated = 'ALWAYS'` columns.
+//   - Safely quotes every column identifier.
+//   - Verifies row counts, regular checksums, generated-column checksums, policies,
+//     AND function execute permissions BEFORE `COMMIT` — rolling back completely on ANY mismatch!
 //   - Refuses ANY non-empty target database.
 //   - For ANY non-local host, requires interactively typing the exact target hostname.
-//   - Compares row counts, SHA-256 checksums, policies, and function permissions afterwards.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,7 +16,6 @@ import readline from 'node:readline/promises';
 import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
 
-// Preserve DATE (1082), TIMESTAMP (1114), and TIMESTAMPTZ (1184) verbatim!
 pg.types.setTypeParser(1082, (v) => v);
 pg.types.setTypeParser(1114, (v) => v);
 pg.types.setTypeParser(1184, (v) => v);
@@ -24,10 +25,27 @@ function getArg(flag) {
   return idx >= 0 ? process.argv[idx + 1] : null;
 }
 
+function quoteIdent(ident) {
+  return `"${String(ident).replace(/"/g, '""')}"`;
+}
+
+function canonicalRowsHash(rows) {
+  return crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+}
+
+function projectRows(rows, cols) {
+  return rows.map((r) => {
+    const out = {};
+    for (const c of cols) out[c] = r[c];
+    return out;
+  });
+}
+
 const applyMode = process.argv.includes('--apply');
 const doRestoreDb = process.argv.includes('--restore-db');
 const doRestoreFiles = process.argv.includes('--restore-files');
 const passphrase = process.env.BACKUP_ENCRYPTION_KEY;
+const forceVerifyFail = process.env.RESTORE_TEST_FORCE_MISMATCH === '1';
 
 if (!passphrase) {
   console.error('Missing BACKUP_ENCRYPTION_KEY.');
@@ -49,10 +67,6 @@ function decryptFile(filePath) {
   return Buffer.concat([decipher.update(ct), decipher.final()]);
 }
 
-function canonicalRowsHash(rows) {
-  return crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
-}
-
 const dbEncPath = getArg('--file');
 const manifestEncPath = getArg('--manifest');
 const filesDir = getArg('--files-dir');
@@ -62,7 +76,7 @@ if (!dbEncPath && !manifestEncPath) {
   process.exit(1);
 }
 
-// --- 1. Database backup verification / data-only restore ---
+// --- 1. Database backup verification / transactional data-only restore ---
 if (dbEncPath) {
   let parsed;
   try {
@@ -78,7 +92,6 @@ if (dbEncPath) {
     process.exit(1);
   }
 
-  // Verify internal table checksums & counts before touching any database
   for (const [tbl, rows] of Object.entries(parsed.tables)) {
     const actualHash = canonicalRowsHash(rows);
     if (parsed.counts?.[tbl] !== rows.length || parsed.checksums?.[tbl] !== actualHash) {
@@ -116,6 +129,7 @@ if (dbEncPath) {
     await client.connect();
     try {
       // Refuse ANY non-empty target database!
+      const tableMeta = {};
       for (const tbl of Object.keys(parsed.tables)) {
         const [schema, name] = tbl.split('.');
         const exists = await client.query(
@@ -123,8 +137,19 @@ if (dbEncPath) {
           [schema, name],
         );
         if (exists.rows.length === 0) {
-          throw new Error(`Target schema missing table ${tbl}. Apply tracked migrations 001-006 first.`);
+          throw new Error(`Target schema missing table ${tbl}. Apply tracked migrations 001-007 first.`);
         }
+        const colRes = await client.query(
+          `select column_name, is_generated
+           from information_schema.columns
+           where table_schema = $1 and table_name = $2
+           order by ordinal_position`,
+          [schema, name],
+        );
+        tableMeta[tbl] = {
+          regCols: colRes.rows.filter((c) => c.is_generated !== 'ALWAYS').map((c) => c.column_name),
+          genCols: colRes.rows.filter((c) => c.is_generated === 'ALWAYS').map((c) => c.column_name),
+        };
         if (tbl !== 'public.system_settings' && tbl !== 'public.migration_repair_runs') {
           const cntRes = await client.query(`select count(*)::int as cnt from ${tbl}`);
           if (cntRes.rows[0].cnt > 0) {
@@ -133,10 +158,10 @@ if (dbEncPath) {
         }
       }
 
+      // Single transaction: ANY mismatch rolls back so target stays completely empty!
       await client.query('begin');
       await client.query(`set local session_replication_role = 'replica'`);
 
-      // Clear seeded defaults from system_settings / migration_repair_runs before restoring exact backup rows
       if (parsed.tables['public.system_settings']) {
         await client.query('delete from public.system_settings');
       }
@@ -146,45 +171,88 @@ if (dbEncPath) {
 
       for (const [tbl, rows] of Object.entries(parsed.tables)) {
         if (!Array.isArray(rows) || rows.length === 0) continue;
-        const cols = Object.keys(rows[0]);
-        for (const row of rows) {
-          const vals = cols.map((c) => row[c]);
-          const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
-          await client.query(
-            `insert into ${tbl} (${cols.join(', ')}) values (${placeholders})`,
-            vals,
-          );
-        }
+        const { regCols } = tableMeta[tbl];
+        const quotedCols = regCols.map(quoteIdent).join(', ');
+        const jsonPayload = JSON.stringify(rows);
+        await client.query(
+          `insert into ${tbl} (${quotedCols})
+           select ${quotedCols}
+           from json_populate_recordset(null::${tbl}, $1::json)`,
+          [jsonPayload],
+        );
       }
 
       await client.query(`set local session_replication_role = 'origin'`);
-      await client.query('commit');
 
-      // Verify restored row counts & checksums!
+      // Verify counts, regular checksums, AND generated-column checksums BEFORE COMMIT!
       for (const [tbl, expectedRows] of Object.entries(parsed.tables)) {
+        const { regCols, genCols } = tableMeta[tbl];
         const res = await client.query(`select * from ${tbl} order by 1`);
-        const restoredHash = canonicalRowsHash(JSON.parse(JSON.stringify(res.rows)));
+        const regRows = projectRows(JSON.parse(JSON.stringify(res.rows)), regCols);
+        const restoredHash = canonicalRowsHash(regRows);
+
+        if (forceVerifyFail && tbl === 'public.accounts') {
+          throw new Error('Forced verification mismatch inside transaction (testing rollback).');
+        }
         if (res.rows.length !== expectedRows.length || restoredHash !== parsed.checksums[tbl]) {
-          throw new Error(`Post-restore verification mismatch on ${tbl}!`);
+          throw new Error(`Pre-commit verification mismatch on ${tbl}!`);
+        }
+        if (genCols.length > 0 && parsed.generatedChecksums?.[tbl]) {
+          const genHash = canonicalRowsHash(projectRows(JSON.parse(JSON.stringify(res.rows)), genCols));
+          if (genHash !== parsed.generatedChecksums[tbl]) {
+            throw new Error(`Pre-commit generated-column mismatch on ${tbl}!`);
+          }
         }
       }
 
-      // Verify zero unsafe browser write policies remain after restore
-      const unsafePolicies = (await client.query(`
-        select tablename, policyname, cmd
-        from pg_policies
-        where schemaname in ('public', 'storage')
-          and cmd <> 'SELECT'
-          and (roles && array['anon','authenticated','public']::name[])
-      `)).rows;
+      // Compare policies & function execute permissions BEFORE COMMIT!
+      const currentPolicies = (
+        await client.query(`
+          select schemaname, tablename, policyname, cmd, roles::text[] as roles
+          from pg_policies
+          where schemaname in ('public', 'storage')
+          order by 1, 2, 3
+        `)
+      ).rows;
+      const unsafePolicies = currentPolicies.filter(
+        (p) =>
+          p.cmd !== 'SELECT' &&
+          p.roles.some((r) => r === 'anon' || r === 'authenticated' || r === 'public'),
+      );
       if (unsafePolicies.length > 0) {
-        throw new Error(`Unsafe browser write policies detected after restore: ${JSON.stringify(unsafePolicies)}`);
+        throw new Error(`Unsafe browser write policies detected: ${JSON.stringify(unsafePolicies)}`);
+      }
+      if (Array.isArray(parsed.policies) && parsed.policies.length > 0) {
+        if (JSON.stringify(currentPolicies) !== JSON.stringify(parsed.policies)) {
+          throw new Error('Policy mismatch between backup metadata and target database!');
+        }
       }
 
-      console.log(`RESTORED & VERIFIED DB: ${Object.keys(parsed.tables).length} tables, ${totalRows} rows, 0 unsafe policies.`);
+      const currentFuncPrivs = (
+        await client.query(`
+          select
+            p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')' as sig,
+            has_function_privilege('anon', p.oid, 'EXECUTE') as anon_exec,
+            has_function_privilege('authenticated', p.oid, 'EXECUTE') as auth_exec,
+            has_function_privilege('service_role', p.oid, 'EXECUTE') as srv_exec
+          from pg_proc p
+          where p.pronamespace = 'public'::regnamespace
+          order by 1
+        `)
+      ).rows;
+      if (Array.isArray(parsed.funcPrivs) && parsed.funcPrivs.length > 0) {
+        if (JSON.stringify(currentFuncPrivs) !== JSON.stringify(parsed.funcPrivs)) {
+          throw new Error('Function execute permission mismatch between backup metadata and target database!');
+        }
+      }
+
+      await client.query('commit');
+      console.log(
+        `RESTORED & VERIFIED DB: ${Object.keys(parsed.tables).length} tables, ${totalRows} rows, policies & function permissions match, 0 unsafe policies.`,
+      );
     } catch (err) {
       await client.query('rollback').catch(() => {});
-      console.error('FAIL DB RESTORE:', err.message);
+      console.error('FAIL DB RESTORE (rolled back cleanly):', err.message);
       process.exit(1);
     } finally {
       await client.end().catch(() => {});
