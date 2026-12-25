@@ -5,12 +5,30 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import {
-  allocateUniqueZipEntryName,
   CRITICAL_REMINDER_VALIDITY_MS,
   evaluateDoseRetry,
   getNextRetryBackoffMinutes,
   MAX_TOTAL_ATTEMPTS,
-} from '../src/lib/domain/reminder-policy.ts';
+} from '../supabase/functions/_shared/reminder-rules.ts';
+import { createRequire } from 'node:module';
+const _req = createRequire(import.meta.url);
+const _zipTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'mnx-zip-t-'));
+fs.writeFileSync(
+  path.join(_zipTmp, 'z.ts'),
+  fs
+    .readFileSync(path.join(process.cwd(), 'src/lib/domain/reminder-policy.ts'), 'utf8')
+    .replace(/export \{[\s\S]*?;\s*/, ''),
+);
+fs.writeFileSync(
+  path.join(_zipTmp, 'tsconfig.json'),
+  JSON.stringify({
+    compilerOptions: { target: 'ES2022', module: 'CommonJS', outDir: path.join(_zipTmp, 'out'), skipLibCheck: true, strict: false },
+    include: ['z.ts'],
+  }),
+);
+spawnSync(process.platform === 'win32' ? 'npx.cmd' : 'npx', ['tsc', '-p', path.join(_zipTmp, 'tsconfig.json')], { stdio: 'pipe', shell: true });
+const { allocateUniqueZipEntryName } = _req(path.join(_zipTmp, 'out/z.js'));
+fs.rmSync(_zipTmp, { recursive: true, force: true });
 
 let passed = 0;
 function test(name, fn) {
@@ -234,8 +252,8 @@ test('N1/N4/N7/N8/N9/N10/F4/F7/F8/G2/G10: Required safeguards present in live co
   assert.match(fs.readFileSync('src/app/api/auth/reset-password/route.ts', 'utf8'), /consume_recovery_token/);
   // F7 atomic recovery code consumption
   assert.match(fs.readFileSync('src/app/api/auth/mfa/verify/route.ts', 'utf8'), /consume_recovery_code/);
-  // N7/N8 Edge Function atomic claiming + partial_failure
-  const edge = fs.readFileSync('supabase/functions/dispatch-notifications/index.ts', 'utf8');
+  // N7/N8 Edge Function atomic claiming + partial_failure (in shared handler)
+  const edge = fs.readFileSync('supabase/functions/_shared/dispatch-handler.ts', 'utf8');
   assert.match(edge, /claim_due_medicines/);
   assert.match(edge, /claim_due_dose_retries/);
   assert.match(edge, /claim_due_appointments/);

@@ -192,7 +192,17 @@ test('F11: Push endpoint validation allows only HTTPS browser push services', ()
 // ============================================================================
 test('G11: AES-256-GCM backup encryption decrypts cleanly & rejects wrong key', () => {
   const pass = 'test-passphrase-strong-12345';
-  const payload = Buffer.from('-- Medinexora test SQL dump\nSELECT 1;\n');
+  const rows = [{ id: '1', ok: true }];
+  const hash = crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+  const payload = Buffer.from(
+    JSON.stringify({
+      format: 'medinexora-data-backup-v2',
+      createdAt: new Date().toISOString(),
+      counts: { 'public.system_settings': rows.length },
+      checksums: { 'public.system_settings': hash },
+      tables: { 'public.system_settings': rows },
+    }),
+  );
   const salt = crypto.randomBytes(16);
   const iv = crypto.randomBytes(12);
   const key = crypto.scryptSync(pass, salt, 32);
@@ -209,7 +219,7 @@ test('G11: AES-256-GCM backup encryption decrypts cleanly & rejects wrong key', 
       { env: { ...process.env, BACKUP_ENCRYPTION_KEY: pass }, encoding: 'utf8' },
     );
     assert.equal(okRun.status, 0, okRun.stderr);
-    assert.match(okRun.stdout, /VERIFIED DB:/);
+    assert.match(okRun.stdout, /DRY-RUN VERIFIED DB:/);
 
     const badRun = spawnSync(
       process.execPath,
@@ -260,7 +270,11 @@ test('Static scan: no G1 buggy diffMin math, no G6 void update, no F13 script un
   assert.equal(serverSrc.includes('void admin'), false, 'G6 fire-and-forget update still present');
   assert.equal(serverSrc.includes("await admin"), true, 'G6 awaited update missing');
 
-  const edgeSrc = fs.readFileSync('supabase/functions/dispatch-notifications/index.ts', 'utf8');
+  const edgeSrc = [
+    fs.readFileSync('supabase/functions/dispatch-notifications/index.ts', 'utf8'),
+    fs.readFileSync('supabase/functions/_shared/dispatch-handler.ts', 'utf8'),
+    fs.readFileSync('supabase/functions/_shared/reminder-rules.ts', 'utf8'),
+  ].join('\n');
   assert.equal(edgeSrc.includes('probeLocal.minutes - targetMin'), false, 'G1 buggy math in Edge Function');
   assert.equal(edgeSrc.includes('fromZonedTime'), true, 'Edge Function must use fromZonedTime');
   assert.equal(edgeSrc.includes('14400'), true, 'G5 4-hour TTL missing');
