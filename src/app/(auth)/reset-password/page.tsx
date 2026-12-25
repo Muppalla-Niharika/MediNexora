@@ -21,6 +21,7 @@ export default function ResetPasswordPage() {
       .then((res) => res.json())
       .then((data) => {
         if (data?.mfaRequired) setMfaRequired(true);
+        if (data?.resumable) setResumable(true);
       })
       .catch(() => {});
   }, []);

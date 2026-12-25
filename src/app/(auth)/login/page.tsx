@@ -19,6 +19,10 @@ function LoginForm() {
   const [mfaFactorId, setMfaFactorId] = useState<string | undefined>(undefined);
   const [mfaMode, setMfaMode] = useState<'login' | 'recovery'>('login');
   const [mfaCode, setMfaCode] = useState('');
+  const [lowCodesWarning, setLowCodesWarning] = useState<{
+    remainingCodes: number;
+    redirectTo: string;
+  } | null>(null);
 
   const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
 
@@ -57,6 +61,13 @@ function LoginForm() {
         router.push('/device-limit');
         return;
       }
+      if (data.lowRecoveryCodesWarning) {
+        setLowCodesWarning({
+          remainingCodes: typeof data.remainingCodes === 'number' ? data.remainingCodes : 0,
+          redirectTo: data.redirectTo || '/dashboard',
+        });
+        return;
+      }
       router.push(data.redirectTo || '/dashboard');
       router.refresh();
     } catch {
@@ -89,6 +100,13 @@ function LoginForm() {
         router.push('/device-limit');
         return;
       }
+      if (data.lowRecoveryCodesWarning) {
+        setLowCodesWarning({
+          remainingCodes: typeof data.remainingCodes === 'number' ? data.remainingCodes : 0,
+          redirectTo: data.redirectTo || '/dashboard',
+        });
+        return;
+      }
       router.push(data.redirectTo || '/dashboard');
       router.refresh();
     } catch {
@@ -96,6 +114,41 @@ function LoginForm() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (lowCodesWarning) {
+    return (
+      <div className="w-full max-w-md rounded-2xl border border-amber-300 bg-white p-7 shadow-xs">
+        <h1 className="text-xl font-bold text-amber-950">
+          Low recovery codes ({lowCodesWarning.remainingCodes} remaining)
+        </h1>
+        <p className="mt-2 text-sm leading-relaxed text-slate-700">
+          You signed in with a one-time recovery code and only{' '}
+          <strong>{lowCodesWarning.remainingCodes}</strong> unused code
+          {lowCodesWarning.remainingCodes === 1 ? '' : 's'} remain. If you lost your authenticator
+          phone, you can safely remove it and set up a new one using our recovery flow (you will
+          also want to generate fresh recovery codes in Settings).
+        </p>
+        <div className="mt-5 space-y-2.5">
+          <Link
+            href="/reset-password"
+            className="block w-full rounded-xl bg-amber-700 px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-amber-800"
+          >
+            Replace lost authenticator now
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              router.push(lowCodesWarning.redirectTo);
+              router.refresh();
+            }}
+            className="w-full rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            Continue to dashboard
+          </button>
+        </div>
+      </div>
+    );
   }
 
   if (mfaStep) {

@@ -169,27 +169,6 @@ export default function SignupPage() {
             </span>
           </label>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <label htmlFor="timezone" className="block text-xs font-medium text-slate-800">
-              Confirm your time zone (used for medicine reminders &amp; appointments)
-            </label>
-            <select
-              id="timezone"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
-            >
-              {!COMMON_TIMEZONES.includes(timezone as (typeof COMMON_TIMEZONES)[number]) && (
-                <option value={timezone}>{timezone}</option>
-              )}
-              {COMMON_TIMEZONES.map((tz) => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </select>
-          </div>
-
           <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
             <input
               type="checkbox"

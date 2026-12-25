@@ -15,21 +15,35 @@ import {
 
 const RECOVERY_TOKEN_COOKIE = 'mnx_recovery_token';
 
-/** Safely tells /reset-password whether an MFA challenge is required */
+/** Safely tells /reset-password whether an MFA challenge or resumable recovery is active */
 export async function GET() {
   try {
+    const cookieStore = await cookies();
+    const rawOpToken = cookieStore.get(RECOVERY_OP_COOKIE)?.value;
+    if (rawOpToken) {
+      const admin = createAdminClient();
+      const { data: op } = await admin
+        .from('recovery_operations')
+        .select('id, completed_at, expires_at')
+        .eq('token_hash', hashToken(rawOpToken))
+        .maybeSingle();
+      if (op && !op.completed_at && op.expires_at > new Date().toISOString()) {
+        return NextResponse.json({ authenticated: false, mfaRequired: false, resumable: true });
+      }
+    }
+
     const supabase = await createServerSupabase();
     const {
       data: { user },
     } = await supabase.auth.getUser();
-    if (!user) return NextResponse.json({ authenticated: false, mfaRequired: false });
+    if (!user) return NextResponse.json({ authenticated: false, mfaRequired: false, resumable: false });
 
     const { data: factorsData, error: factorsErr } = await supabase.auth.mfa.listFactors();
     if (factorsErr || !factorsData) {
       return NextResponse.json({ authenticated: true, mfaRequired: true, lookupError: true }, { status: 503 });
     }
     const hasTotp = (factorsData.totp ?? []).some((f) => f.status === 'verified');
-    return NextResponse.json({ authenticated: true, mfaRequired: hasTotp });
+    return NextResponse.json({ authenticated: true, mfaRequired: hasTotp, resumable: false });
   } catch {
     return NextResponse.json({ authenticated: false, mfaRequired: true }, { status: 503 });
   }
@@ -68,6 +82,63 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Passwords do not match.' }, { status: 400 });
     }
 
+    const cookieStore = await cookies();
+    const admin = createAdminClient();
+    const rawOpToken = cookieStore.get(RECOVERY_OP_COOKIE)?.value;
+
+    // L2 fix: Resume an active recovery operation by its hashed cookie token
+    // BEFORE calling getUser() — deleting a verified MFA factor signs the user out
+    // everywhere, so getUser() legitimately returns null during resume!
+    if (body?.resumeRecovery === true) {
+      if (!rawOpToken) {
+        return NextResponse.json(
+          { error: 'Recovery session expired or missing. Please start a new recovery request.' },
+          { status: 401 },
+        );
+      }
+
+      const { data: opRow, error: opLookupErr } = await admin
+        .from('recovery_operations')
+        .select('id, user_id')
+        .eq('token_hash', hashToken(rawOpToken))
+        .maybeSingle();
+
+      if (opLookupErr || !opRow) {
+        return NextResponse.json(
+          { error: 'Recovery session expired or invalid. Please start a new recovery request.' },
+          { status: 401 },
+        );
+      }
+
+      const opAcctAllowed = await consumeRateLimit(
+        `reset-pw:user:${hashToken(opRow.user_id).slice(0, 16)}`,
+        8,
+        300,
+      );
+      if (!opAcctAllowed) {
+        return NextResponse.json(
+          { error: 'Too many recovery attempts for this account. Please wait a few minutes.' },
+          { status: 429 },
+        );
+      }
+
+      const res = await executeResumableRecoveryOperation({ admin }, opRow.id, {
+        newPassword: pw.data,
+      });
+      if (!res.ok) {
+        return NextResponse.json(
+          {
+            error: res.error,
+            resumable: res.status === 'failed_resumable',
+            failedStep: res.status === 'failed_resumable' ? res.failedStep : undefined,
+          },
+          { status: res.status === 'invalid_or_expired' ? 401 : 503 },
+        );
+      }
+      cookieStore.set(RECOVERY_OP_COOKIE, '', { maxAge: 0, path: '/' });
+      return NextResponse.json({ ok: true, message: res.message });
+    }
+
     const supabase = await createServerSupabase();
     const {
       data: { user },
@@ -81,9 +152,6 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const admin = createAdminClient();
-    const cookieStore = await cookies();
-
     // Per-account rate limit in addition to per-IP limit
     const acctAllowed = await consumeRateLimit(`reset-pw:user:${hashToken(user.id).slice(0, 16)}`, 8, 300);
     if (!acctAllowed) {
@@ -94,30 +162,6 @@ export async function POST(request: NextRequest) {
     }
 
     const rawRecoveryToken = cookieStore.get(RECOVERY_TOKEN_COOKIE)?.value;
-    const rawOpToken = cookieStore.get(RECOVERY_OP_COOKIE)?.value;
-
-    // If a resumable lost-phone recovery operation is already active, resume it without consuming new proofs!
-    if (body?.resumeRecovery === true && rawOpToken) {
-      const { data: opRow } = await admin
-        .from('recovery_operations')
-        .select('id, user_id')
-        .eq('token_hash', hashToken(rawOpToken))
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (opRow) {
-        const res = await executeResumableRecoveryOperation({ admin }, opRow.id, {
-          newPassword: pw.data,
-        });
-        if (!res.ok) {
-          return NextResponse.json(
-            { error: res.error, resumable: res.status === 'failed_resumable' },
-            { status: res.status === 'invalid_or_expired' ? 401 : 503 },
-          );
-        }
-        cookieStore.set(RECOVERY_OP_COOKIE, '', { maxAge: 0, path: '/' });
-        return NextResponse.json({ ok: true, message: res.message });
-      }
-    }
 
     // Step 1: Verify primary authorization (DB recovery token OR currentPassword via isolated non-mutating client)
     let authorizedByRecoveryToken = false;
@@ -248,6 +292,7 @@ export async function POST(request: NextRequest) {
           {
             error: execRes.error,
             resumable: execRes.status === 'failed_resumable',
+            failedStep: execRes.status === 'failed_resumable' ? execRes.failedStep : undefined,
             remainingCodes,
             lowRecoveryCodesWarning,
           },

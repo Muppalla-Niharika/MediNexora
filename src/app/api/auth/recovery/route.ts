@@ -75,10 +75,24 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: 'Too many recovery attempts for this account.' }, { status: 429 });
       }
 
+      // L11 fix: Validate newPassword & confirmPassword on resume path before forwarding!
+      if (parsed.data.newPassword !== undefined && parsed.data.newPassword !== '') {
+        const pw = passwordSchema.safeParse(parsed.data.newPassword);
+        if (!pw.success) {
+          return NextResponse.json(
+            { error: pw.error.issues[0]?.message ?? 'Invalid password.' },
+            { status: 400 },
+          );
+        }
+        if (parsed.data.newPassword !== parsed.data.confirmPassword) {
+          return NextResponse.json({ error: 'Passwords do not match.' }, { status: 400 });
+        }
+      }
+
       const res = await executeResumableRecoveryOperation(
         { admin },
         opRow.id,
-        { newPassword: parsed.data.newPassword },
+        { newPassword: parsed.data.newPassword || undefined },
       );
       if (!res.ok) {
         return NextResponse.json(
