@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 
@@ -10,6 +10,15 @@ export default function ForgotPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('error') === 'recovery_save_failed') {
+      setError(
+        'We verified your email link, but could not prepare the secure reset session right now. Please request a fresh password-reset link and retry.',
+      );
+    }
+  }, []);
 
   const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
 

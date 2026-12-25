@@ -10,6 +10,8 @@ export default function ResetPasswordPage() {
   const [mfaRequired, setMfaRequired] = useState(false);
   const [useRecoveryCode, setUseRecoveryCode] = useState(false);
   const [mfaCode, setMfaCode] = useState('');
+  const [resumable, setResumable] = useState(false);
+  const [lowCodesWarning, setLowCodesWarning] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -37,14 +39,19 @@ export default function ResetPasswordPage() {
           confirmPassword,
           mfaCode,
           useRecoveryCode,
+          resumeRecovery: resumable,
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         if (data.mfaRequired) setMfaRequired(true);
+        if (data.resumable) setResumable(true);
+        if (data.lowRecoveryCodesWarning) setLowCodesWarning(true);
         setError(data.error || 'Could not reset password.');
         return;
       }
+      if (data.lowRecoveryCodesWarning) setLowCodesWarning(true);
+      setResumable(false);
       setMessage(data.message);
     } catch {
       setError('Network error. Please try again.');
@@ -65,6 +72,12 @@ export default function ResetPasswordPage() {
           <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
             {message}
           </div>
+          {lowCodesWarning && (
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+              You have 2 or fewer recovery codes remaining. After logging in, generate a fresh set
+              in Settings.
+            </div>
+          )}
           <Link
             href="/login"
             className="block w-full rounded-xl bg-teal-700 px-4 py-3 text-center text-base font-semibold text-white hover:bg-teal-800"
@@ -154,7 +167,7 @@ export default function ResetPasswordPage() {
             disabled={loading}
             className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
           >
-            {loading ? 'Updating...' : 'Update password'}
+            {loading ? 'Updating...' : resumable ? 'Resume recovery & finish' : 'Update password'}
           </button>
         </form>
       )}

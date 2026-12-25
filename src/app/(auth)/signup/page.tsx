@@ -1,8 +1,9 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
+import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 
 export default function SignupPage() {
   const [email, setEmail] = useState('');
@@ -10,10 +11,20 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [dpdpConsent, setDpdpConsent] = useState(false);
+  const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  useEffect(() => {
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected) setTimezone(detected);
+    } catch {
+      // keep default
+    }
+  }, []);
 
   const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
 
@@ -32,6 +43,7 @@ export default function SignupPage() {
           confirmPassword,
           adultConfirmed,
           dpdpConsent,
+          timezone,
           turnstileToken,
         }),
       });
@@ -123,6 +135,27 @@ export default function SignupPage() {
             />
           </div>
 
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <label htmlFor="timezone" className="block text-xs font-medium text-slate-800">
+              Confirm your time zone (used for medicine reminders &amp; appointments)
+            </label>
+            <select
+              id="timezone"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {!COMMON_TIMEZONES.includes(timezone as (typeof COMMON_TIMEZONES)[number]) && (
+                <option value={timezone}>{timezone}</option>
+              )}
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
+                </option>
+              ))}
+            </select>
+          </div>
+
           <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
             <input
               type="checkbox"
@@ -135,6 +168,27 @@ export default function SignupPage() {
               add separate dependent profiles for children aged 0–17 inside their account.
             </span>
           </label>
+
+          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+            <label htmlFor="timezone" className="block text-xs font-medium text-slate-800">
+              Confirm your time zone (used for medicine reminders &amp; appointments)
+            </label>
+            <select
+              id="timezone"
+              value={timezone}
+              onChange={(e) => setTimezone(e.target.value)}
+              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {!COMMON_TIMEZONES.includes(timezone as (typeof COMMON_TIMEZONES)[number]) && (
+                <option value={timezone}>{timezone}</option>
+              )}
+              {COMMON_TIMEZONES.map((tz) => (
+                <option key={tz} value={tz}>
+                  {tz}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
             <input

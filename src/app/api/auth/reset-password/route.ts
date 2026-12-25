@@ -3,10 +3,15 @@ import { cookies } from 'next/headers';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { passwordSchema } from '@/lib/domain/validation';
-import { hashToken, verifySecret } from '@/lib/security/crypto';
+import { hashToken, verifySecret, generateOpaqueToken } from '@/lib/security/crypto';
 import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
+import { verifyPasswordWithoutMutatingSession } from '@/lib/security/ephemeral-auth';
+import {
+  executeResumableRecoveryOperation,
+  RECOVERY_OP_COOKIE,
+} from '@/lib/security/recovery-ops';
 
 const RECOVERY_TOKEN_COOKIE = 'mnx_recovery_token';
 
@@ -78,13 +83,47 @@ export async function POST(request: NextRequest) {
 
     const admin = createAdminClient();
     const cookieStore = await cookies();
-    const rawRecoveryToken = cookieStore.get(RECOVERY_TOKEN_COOKIE)?.value;
 
-    // Step 1: Verify primary authorization (DB recovery token OR currentPassword)
+    // Per-account rate limit in addition to per-IP limit
+    const acctAllowed = await consumeRateLimit(`reset-pw:user:${hashToken(user.id).slice(0, 16)}`, 8, 300);
+    if (!acctAllowed) {
+      return NextResponse.json(
+        { error: 'Too many password-reset attempts for this account. Please wait a few minutes.' },
+        { status: 429 },
+      );
+    }
+
+    const rawRecoveryToken = cookieStore.get(RECOVERY_TOKEN_COOKIE)?.value;
+    const rawOpToken = cookieStore.get(RECOVERY_OP_COOKIE)?.value;
+
+    // If a resumable lost-phone recovery operation is already active, resume it without consuming new proofs!
+    if (body?.resumeRecovery === true && rawOpToken) {
+      const { data: opRow } = await admin
+        .from('recovery_operations')
+        .select('id, user_id')
+        .eq('token_hash', hashToken(rawOpToken))
+        .eq('user_id', user.id)
+        .maybeSingle();
+      if (opRow) {
+        const res = await executeResumableRecoveryOperation({ admin }, opRow.id, {
+          newPassword: pw.data,
+        });
+        if (!res.ok) {
+          return NextResponse.json(
+            { error: res.error, resumable: res.status === 'failed_resumable' },
+            { status: res.status === 'invalid_or_expired' ? 401 : 503 },
+          );
+        }
+        cookieStore.set(RECOVERY_OP_COOKIE, '', { maxAge: 0, path: '/' });
+        return NextResponse.json({ ok: true, message: res.message });
+      }
+    }
+
+    // Step 1: Verify primary authorization (DB recovery token OR currentPassword via isolated non-mutating client)
     let authorizedByRecoveryToken = false;
+    let recoveryTokenHash: string | null = null;
     if (rawRecoveryToken) {
       const tokenHash = hashToken(rawRecoveryToken);
-      // Peek first without consuming yet so a typo in TOTP doesn't burn the email link
       const { data: tok } = await admin
         .from('recovery_tokens')
         .select('id, expires_at, consumed_at')
@@ -95,6 +134,7 @@ export async function POST(request: NextRequest) {
 
       if (tok && !tok.consumed_at && tok.expires_at > new Date().toISOString()) {
         authorizedByRecoveryToken = true;
+        recoveryTokenHash = tokenHash;
       }
     }
 
@@ -106,12 +146,9 @@ export async function POST(request: NextRequest) {
           { status: 403 },
         );
       }
-      const { error: reauthErr } = await supabase.auth.signInWithPassword({
-        email: user.email,
-        password: currentPassword,
-      });
-      if (reauthErr) {
-        return NextResponse.json({ error: 'Current password is incorrect.' }, { status: 403 });
+      const pwCheck = await verifyPasswordWithoutMutatingSession(user.email, currentPassword);
+      if (!pwCheck.ok) {
+        return NextResponse.json({ error: pwCheck.errorMessage ?? 'Current password is incorrect.' }, { status: 403 });
       }
     }
 
@@ -170,7 +207,64 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Step 3: Atomically consume recovery token &/or recovery code BEFORE updating password
+    // Step 3: When recovery code was used on an MFA-enabled account, run the atomic
+    // resumable lost-phone recovery flow (uses admin API, never relies on AAL1 session!)
+    if (usedRecoveryCodeId) {
+      const opToken = generateOpaqueToken(32);
+      const { data: started, error: startErr } = await admin.rpc('start_recovery_operation', {
+        p_user_id: user.id,
+        p_recovery_token_hash: authorizedByRecoveryToken ? recoveryTokenHash : null,
+        p_recovery_code_id: usedRecoveryCodeId,
+        p_operation_token_hash: hashToken(opToken),
+        p_purpose: 'lost_phone_recovery',
+        p_password_change_requested: true,
+        p_ttl_seconds: 900,
+      });
+      const startRes = started as { ok?: boolean; operation_id?: string; remaining_codes?: number } | null;
+      if (startErr || !startRes?.ok || !startRes.operation_id) {
+        return NextResponse.json(
+          { error: 'Reset link or recovery code was already used or expired.' },
+          { status: 403 },
+        );
+      }
+
+      cookieStore.set(RECOVERY_OP_COOKIE, opToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 900,
+      });
+      cookieStore.set(RECOVERY_TOKEN_COOKIE, '', { maxAge: 0, path: '/' });
+
+      const execRes = await executeResumableRecoveryOperation({ admin }, startRes.operation_id, {
+        newPassword: pw.data,
+      });
+      const remainingCodes = startRes.remaining_codes ?? 0;
+      const lowRecoveryCodesWarning = remainingCodes <= 2;
+
+      if (!execRes.ok) {
+        return NextResponse.json(
+          {
+            error: execRes.error,
+            resumable: execRes.status === 'failed_resumable',
+            remainingCodes,
+            lowRecoveryCodesWarning,
+          },
+          { status: execRes.status === 'invalid_or_expired' ? 401 : 503 },
+        );
+      }
+
+      cookieStore.set(RECOVERY_OP_COOKIE, '', { maxAge: 0, path: '/' });
+      return NextResponse.json({
+        ok: true,
+        message: execRes.message,
+        remainingCodes,
+        lowRecoveryCodesWarning,
+      });
+    }
+
+    // Standard TOTP-verified or non-MFA password update
     if (authorizedByRecoveryToken && rawRecoveryToken) {
       const { data: consumed, error: consumeErr } = await admin.rpc('consume_recovery_token', {
         p_user_id: user.id,
@@ -182,16 +276,6 @@ export async function POST(request: NextRequest) {
           { error: 'Reset link was already used or expired. Request a new password-reset email.' },
           { status: 401 },
         );
-      }
-    }
-
-    if (usedRecoveryCodeId) {
-      const { data: codeConsumed, error: rcErr } = await admin.rpc('consume_recovery_code', {
-        p_user_id: user.id,
-        p_code_id: usedRecoveryCodeId,
-      });
-      if (rcErr || codeConsumed !== true) {
-        return NextResponse.json({ error: 'Recovery code was already used.' }, { status: 403 });
       }
     }
 

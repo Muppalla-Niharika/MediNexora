@@ -47,6 +47,15 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
     const cookieStore = await cookies();
 
+    // Per-account rate limit in addition to per-IP limit
+    const acctAllowed = await consumeRateLimit(`mfa:user:${hashToken(user.id).slice(0, 16)}`, 10, 300);
+    if (!acctAllowed) {
+      return NextResponse.json({ error: 'Too many verification attempts for this account. Wait a few minutes.' }, { status: 429 });
+    }
+
+    let remainingCodes: number | undefined;
+    let lowRecoveryCodesWarning = false;
+
     if (parsed.data.mode === 'recovery') {
       // F7 fix: Actually verify and consume a single-use hashed recovery code!
       const normalized = parsed.data.code.toUpperCase();
@@ -62,7 +71,6 @@ export async function POST(request: NextRequest) {
       }
 
       // F7 fix: Atomically consume the single-use recovery code via DB RPC
-      // so two simultaneous requests can NEVER reuse the same code!
       const { data: consumed, error: consumeErr } = await admin.rpc('consume_recovery_code', {
         p_user_id: user.id,
         p_code_id: matched.id,
@@ -70,6 +78,14 @@ export async function POST(request: NextRequest) {
       if (consumeErr || consumed !== true) {
         return NextResponse.json({ error: 'Invalid or already-used recovery code.' }, { status: 403 });
       }
+
+      const { count: remCount } = await admin
+        .from('recovery_codes')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', user.id)
+        .is('used_at', null);
+      remainingCodes = remCount ?? 0;
+      lowRecoveryCodesWarning = remainingCodes <= 2;
 
       await logAuditEvent({
         userId: user.id,
@@ -80,8 +96,11 @@ export async function POST(request: NextRequest) {
     } else {
       let targetFactorId = parsed.data.factorId;
       if (!targetFactorId) {
-        const { data: listed } = await supabase.auth.mfa.listFactors();
-        targetFactorId = (listed?.totp ?? []).find((f) => f.status === 'verified')?.id;
+        const { data: listed, error: listErr } = await supabase.auth.mfa.listFactors();
+        if (listErr || !listed) {
+          return NextResponse.json({ error: 'Could not verify two-step factor status. Please retry.' }, { status: 503 });
+        }
+        targetFactorId = (listed.totp ?? []).find((f) => f.status === 'verified')?.id;
       }
       if (!targetFactorId) {
         return NextResponse.json({ error: 'No authenticator factor found.' }, { status: 400 });
@@ -169,6 +188,7 @@ export async function POST(request: NextRequest) {
       ok: true,
       status: 'authenticated',
       redirectTo: account?.onboarding_completed_at ? '/dashboard' : '/onboarding',
+      ...(remainingCodes !== undefined ? { remainingCodes, lowRecoveryCodesWarning } : {}),
     });
   } catch {
     return NextResponse.json({ error: 'Could not verify code right now.' }, { status: 500 });

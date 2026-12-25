@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/domain/validation';
+import { isValidTimeZone } from '@/lib/domain/schedule';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
@@ -65,6 +66,10 @@ export async function POST(request: NextRequest) {
     if (data.user) {
       const admin = createAdminClient();
       const nowIso = new Date().toISOString();
+      const chosenTz =
+        parsed.data.timezone && isValidTimeZone(parsed.data.timezone)
+          ? parsed.data.timezone
+          : 'Asia/Kolkata';
       await admin.from('accounts').upsert(
         {
           user_id: data.user.id,
@@ -72,7 +77,7 @@ export async function POST(request: NextRequest) {
           adult_attested_at: nowIso,
           dpdp_consent_version: '1.0',
           dpdp_consented_at: nowIso,
-          timezone: 'Asia/Kolkata',
+          timezone: chosenTz,
         },
         { onConflict: 'user_id' },
       );

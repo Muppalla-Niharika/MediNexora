@@ -32,16 +32,18 @@ export async function GET(request: NextRequest) {
         expires_at: expiresAt,
       });
 
-      if (!tokErr) {
-        const cookieStore = await cookies();
-        cookieStore.set(RECOVERY_TOKEN_COOKIE, rawToken, {
-          httpOnly: true,
-          secure: process.env.NODE_ENV === 'production',
-          sameSite: 'lax',
-          path: '/',
-          maxAge: 600,
-        });
+      if (tokErr) {
+        return NextResponse.redirect(`${origin}/forgot-password?error=recovery_save_failed`);
       }
+
+      const cookieStore = await cookies();
+      cookieStore.set(RECOVERY_TOKEN_COOKIE, rawToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 600,
+      });
     }
   }
 

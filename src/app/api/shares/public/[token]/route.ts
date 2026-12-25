@@ -72,13 +72,32 @@ export async function POST(
       if (!pin) {
         return NextResponse.json({ ok: false, pinRequired: true, label: share.label }, { status: 401 });
       }
+
+      // F9 fix: Reserve an attempt atomically BEFORE verifying the PIN so
+      // simultaneous guesses can NEVER exceed 5!
+      const { data: reserveRes, error: reserveErr } = await admin.rpc('reserve_share_pin_attempt', {
+        p_share_id: share.id,
+        p_max_attempts: 5,
+      });
+      const reservation = reserveRes as {
+        allowed?: boolean;
+        locked?: boolean;
+        remaining_attempts?: number;
+      } | null;
+
+      if (reserveErr || !reservation?.allowed) {
+        return NextResponse.json(
+          {
+            error: 'Too many incorrect PIN attempts. This link has been locked for security.',
+            pinRequired: false,
+          },
+          { status: 423 },
+        );
+      }
+
       if (!verifySecret(pin, share.pin_hash)) {
-        const { data: failRes } = await admin.rpc('record_share_pin_failure', {
-          p_share_id: share.id,
-          p_max_attempts: 5,
-        });
-        const locked = (failRes as { locked?: boolean; remaining_attempts?: number })?.locked === true;
-        const remaining = (failRes as { remaining_attempts?: number })?.remaining_attempts ?? 0;
+        const locked = reservation.locked === true;
+        const remaining = reservation.remaining_attempts ?? 0;
 
         await logAuditEvent({
           userId: share.owner_user_id,
@@ -97,6 +116,9 @@ export async function POST(
           { status: locked ? 423 : 403 },
         );
       }
+
+      // Verified correct PIN — reset the attempt counter!
+      await admin.rpc('reset_share_pin_attempts', { p_share_id: share.id });
     }
 
     // Atomic view-count increment (prevents concurrent race bypassing max_views!)

@@ -25,6 +25,7 @@ export const signupSchema = z
     dpdpConsent: z.literal(true, {
       message: 'Please review and accept the Data Protection Notice.',
     }),
+    timezone: z.string().trim().max(80).optional(),
     turnstileToken: z.string().optional(),
   })
   .refine((d) => d.password === d.confirmPassword, {
