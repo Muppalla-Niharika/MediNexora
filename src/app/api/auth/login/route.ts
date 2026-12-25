@@ -1,0 +1,178 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { cookies } from 'next/headers';
+import { createServerSupabase, extractJwtSessionId } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { loginSchema } from '@/lib/domain/validation';
+import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
+import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
+import { logAuditEvent } from '@/lib/security/audit';
+
+export async function POST(request: NextRequest) {
+  try {
+    const ip = getClientIpFromHeaders(request.headers);
+    const ipAllowed = await consumeRateLimit(`login:ip:${ip}`, 20, 300);
+    if (!ipAllowed) {
+      return NextResponse.json(
+        { error: 'Too many login attempts. Please wait a few minutes and try again.' },
+        { status: 429 },
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = loginSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? 'Enter a valid email and password.' },
+        { status: 400 },
+      );
+    }
+
+    const emailAllowed = await consumeRateLimit(`login:email:${hashToken(parsed.data.email).slice(0, 16)}`, 10, 300);
+    if (!emailAllowed) {
+      return NextResponse.json(
+        { error: 'Too many attempts for this account. Please wait a few minutes.' },
+        { status: 429 },
+      );
+    }
+
+    const captchaOk = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
+    if (!captchaOk) {
+      return NextResponse.json(
+        { error: 'Security verification failed. Please try again.' },
+        { status: 400 },
+      );
+    }
+
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email,
+      password: parsed.data.password,
+    });
+
+    if (error || !data.user || !data.session) {
+      const msg = error?.message ?? '';
+      if (/email not confirmed/i.test(msg)) {
+        return NextResponse.json(
+          { error: 'Please verify your email address before logging in. Check your inbox and spam folder.' },
+          { status: 403 },
+        );
+      }
+      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
+    }
+
+    const admin = createAdminClient();
+    const nowIso = new Date().toISOString();
+
+    // Ensure accounts & notification_preferences rows exist
+    await admin.from('accounts').upsert(
+      {
+        user_id: data.user.id,
+        email: data.user.email ?? parsed.data.email,
+        timezone: 'Asia/Kolkata',
+      },
+      { onConflict: 'user_id', ignoreDuplicates: true },
+    );
+    await admin.from('notification_preferences').upsert(
+      { user_id: data.user.id },
+      { onConflict: 'user_id', ignoreDuplicates: true },
+    );
+
+    const authSessionId = extractJwtSessionId(data.session.access_token);
+    if (!authSessionId) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return NextResponse.json({ error: 'Could not initialize a secure session.' }, { status: 500 });
+    }
+
+    const deviceInfo = parseUserAgent(request.headers.get('user-agent'));
+
+    const { data: regResult, error: regErr } = await admin.rpc('register_device_session', {
+      p_user_id: data.user.id,
+      p_auth_session_id: authSessionId,
+      p_device_label: deviceInfo.deviceLabel,
+      p_device_type: deviceInfo.deviceType,
+      p_browser_family: deviceInfo.browserFamily,
+      p_os_family: deviceInfo.osFamily,
+    });
+
+    if (regErr || !regResult) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return NextResponse.json({ error: 'Could not verify device limit right now.' }, { status: 500 });
+    }
+
+    const status = (regResult as { status: string }).status;
+
+    if (status === 'limit_reached') {
+      // Do NOT keep the active cookies for this 3rd device!
+      // Instead, issue a short-lived pending-swap cookie carrying zero data access.
+      const swapToken = generateOpaqueToken(32);
+      const tokenHash = hashToken(swapToken);
+      const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
+
+      await admin.from('pending_device_swaps').insert({
+        user_id: data.user.id,
+        token_hash: tokenHash,
+        new_auth_session_id: authSessionId,
+        new_device_label: deviceInfo.deviceLabel,
+        new_device_type: deviceInfo.deviceType,
+        new_browser_family: deviceInfo.browserFamily,
+        new_os_family: deviceInfo.osFamily,
+        expires_at: expiresAt,
+      });
+
+      // Do NOT add this 3rd session to device_sessions yet.
+      // Middleware, getActiveAuthContext(), and Postgres RLS `is_active_device_session()`
+      // all reject EVERY request until the user explicitly chooses an old device to disconnect
+      // on /device-limit. Once swapped, this exact session activates immediately!
+      const cookieStore = await cookies();
+      cookieStore.set(PENDING_SWAP_COOKIE, swapToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 300,
+      });
+
+      await logAuditEvent({
+        userId: data.user.id,
+        eventType: 'device_limit_prompted',
+        entityType: 'device_session',
+        metadata: { new_device_type: deviceInfo.deviceType, at: nowIso },
+      });
+
+      const devices = (regResult as { devices: unknown[] }).devices ?? [];
+      return NextResponse.json({
+        ok: true,
+        status: 'limit_reached',
+        devices,
+        newDeviceLabel: deviceInfo.deviceLabel,
+      });
+    }
+
+    // Check onboarding status
+    const { data: account } = await admin
+      .from('accounts')
+      .select('onboarding_completed_at')
+      .eq('user_id', data.user.id)
+      .maybeSingle();
+
+    await logAuditEvent({
+      userId: data.user.id,
+      eventType: 'login_success',
+      entityType: 'device_session',
+      metadata: { device_type: deviceInfo.deviceType },
+    });
+
+    return NextResponse.json({
+      ok: true,
+      status: 'authenticated',
+      redirectTo: account?.onboarding_completed_at ? '/dashboard' : '/onboarding',
+    });
+  } catch {
+    return NextResponse.json(
+      { error: 'Unable to log in right now. Please try again.' },
+      { status: 500 },
+    );
+  }
+}

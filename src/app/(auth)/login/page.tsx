@@ -1,0 +1,146 @@
+'use client';
+
+import { Suspense, useCallback, useState } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { TurnstileWidget } from '@/components/features/TurnstileWidget';
+
+function LoginForm() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
+
+  const notice =
+    params.get('verified') === '1'
+      ? 'Email verified! You can now log in to Medinexora.'
+      : params.get('swapped') === '1'
+        ? 'Previous device disconnected. Please enter your password once more to complete login.'
+        : params.get('reason') === 'device_revoked'
+          ? 'This device was disconnected because your account was signed in elsewhere or logged out.'
+          : params.get('reason') === 'auth_required'
+            ? 'Please log in to access your medical records.'
+            : '';
+
+  async function onSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, turnstileToken }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Could not log in.');
+        return;
+      }
+      if (data.status === 'limit_reached') {
+        router.push('/device-limit');
+        return;
+      }
+      router.push(data.redirectTo || '/dashboard');
+      router.refresh();
+    } catch {
+      setError('Network error. Please check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
+      <h1 className="text-2xl font-bold text-slate-900">Log in to Medinexora</h1>
+      <p className="mt-1.5 text-sm text-slate-600">
+        Access your personal and family medical records securely.
+      </p>
+
+      {notice && (
+        <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+          {notice}
+        </div>
+      )}
+
+      {error && (
+        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={onSubmit} className="mt-6 space-y-4">
+        <div>
+          <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+            Email address
+          </label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+          />
+        </div>
+
+        <div>
+          <div className="flex items-center justify-between">
+            <label htmlFor="password" className="block text-sm font-medium text-slate-800">
+              Medinexora password
+            </label>
+            <Link href="/forgot-password" className="text-xs font-medium text-teal-800 hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            required
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+          />
+        </div>
+
+        <TurnstileWidget onToken={handleToken} />
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+        >
+          {loading ? 'Signing in...' : 'Log in'}
+        </button>
+      </form>
+
+      <p className="mt-6 text-center text-sm text-slate-600">
+        New to Medinexora?{' '}
+        <Link href="/signup" className="font-semibold text-teal-800 hover:underline">
+          Create an account
+        </Link>
+      </p>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-sm text-slate-500">
+          Loading login...
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
+  );
+}

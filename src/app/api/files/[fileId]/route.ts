@@ -1,0 +1,160 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import { z } from 'zod';
+import { getActiveAuthContext } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { getStorageProvider } from '@/lib/storage';
+import { sanitizeDisplayFileName } from '@/lib/security/file-validation';
+import { logAuditEvent } from '@/lib/security/audit';
+
+const patchSchema = z.object({
+  action: z.enum(['update', 'trash', 'restore']),
+  displayName: z.string().min(1).max(180).optional(),
+  notes: z.string().max(2000).optional(),
+});
+
+export async function PATCH(
+  request: NextRequest,
+  context: { params: Promise<{ fileId: string }> },
+) {
+  try {
+    const auth = await getActiveAuthContext();
+    if (!auth) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+    const { fileId } = await context.params;
+    const body = await request.json().catch(() => null);
+    const parsed = patchSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json({ error: 'Invalid file update request.' }, { status: 400 });
+    }
+
+    const admin = createAdminClient();
+    const { data: file } = await admin
+      .from('medical_files')
+      .select('id, folder_id, upload_state')
+      .eq('id', fileId)
+      .eq('owner_user_id', auth.userId)
+      .maybeSingle();
+
+    if (!file) {
+      return NextResponse.json({ error: 'File not found.' }, { status: 404 });
+    }
+
+    if (parsed.data.action === 'trash') {
+      const now = new Date();
+      const purgeAfter = new Date(now.getTime() + 30 * 86_400_000).toISOString();
+      await admin
+        .from('medical_files')
+        .update({
+          upload_state: 'trashed',
+          trashed_at: now.toISOString(),
+          purge_after: purgeAfter,
+          trashed_by_folder_id: null,
+        })
+        .eq('id', fileId)
+        .eq('owner_user_id', auth.userId);
+
+      await logAuditEvent({ userId: auth.userId, eventType: 'file_trashed', entityType: 'medical_file', entityId: fileId });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (parsed.data.action === 'restore') {
+      // If the file's parent folder (or grandparent) is also trashed, restore that path cleanly
+      const { data: folder } = await admin
+        .from('folders')
+        .select('id, parent_folder_id, trashed_at')
+        .eq('id', file.folder_id)
+        .maybeSingle();
+
+      if (folder?.trashed_at) {
+        if (folder.parent_folder_id) {
+          await admin
+            .from('folders')
+            .update({ trashed_at: null, purge_after: null, trashed_root_id: null })
+            .eq('id', folder.parent_folder_id)
+            .eq('owner_user_id', auth.userId);
+        }
+        await admin
+          .from('folders')
+          .update({ trashed_at: null, purge_after: null, trashed_root_id: null })
+          .eq('id', folder.id)
+          .eq('owner_user_id', auth.userId);
+      }
+
+      await admin
+        .from('medical_files')
+        .update({
+          upload_state: 'active',
+          trashed_at: null,
+          purge_after: null,
+          trashed_by_folder_id: null,
+        })
+        .eq('id', fileId)
+        .eq('owner_user_id', auth.userId);
+
+      await logAuditEvent({ userId: auth.userId, eventType: 'file_restored', entityType: 'medical_file', entityId: fileId });
+      return NextResponse.json({ ok: true });
+    }
+
+    const updates: Record<string, string | null> = {};
+    if (parsed.data.displayName) {
+      updates.display_name = sanitizeDisplayFileName(parsed.data.displayName);
+    }
+    if (parsed.data.notes !== undefined) {
+      updates.notes = parsed.data.notes.trim() || null;
+    }
+
+    if (Object.keys(updates).length > 0) {
+      await admin
+        .from('medical_files')
+        .update(updates)
+        .eq('id', fileId)
+        .eq('owner_user_id', auth.userId);
+    }
+
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: 'Could not update file.' }, { status: 500 });
+  }
+}
+
+/** Permanent manual deletion — removes storage blob FIRST, then DB row! */
+export async function DELETE(
+  _request: NextRequest,
+  context: { params: Promise<{ fileId: string }> },
+) {
+  try {
+    const auth = await getActiveAuthContext();
+    if (!auth) {
+      return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+    const { fileId } = await context.params;
+    const admin = createAdminClient();
+
+    const { data: file } = await admin
+      .from('medical_files')
+      .select('id, storage_bucket, storage_key')
+      .eq('id', fileId)
+      .eq('owner_user_id', auth.userId)
+      .maybeSingle();
+
+    if (!file) {
+      return NextResponse.json({ error: 'File not found.' }, { status: 404 });
+    }
+
+    const storage = getStorageProvider();
+    await storage.deleteObject(file.storage_bucket, file.storage_key);
+    await admin.from('medical_files').delete().eq('id', fileId).eq('owner_user_id', auth.userId);
+
+    await logAuditEvent({
+      userId: auth.userId,
+      eventType: 'file_permanently_deleted',
+      entityType: 'medical_file',
+      entityId: fileId,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch {
+    return NextResponse.json({ error: 'Could not permanently delete file.' }, { status: 500 });
+  }
+}

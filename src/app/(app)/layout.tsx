@@ -1,0 +1,51 @@
+import { redirect } from 'next/navigation';
+import { getActiveAuthContext } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { AppShell, type ShellProfile } from '@/components/layout/AppShell';
+
+export const dynamic = 'force-dynamic';
+
+export default async function AppLayout({ children }: { children: React.ReactNode }) {
+  const auth = await getActiveAuthContext();
+  if (!auth) {
+    redirect('/login?reason=device_revoked');
+  }
+
+  const admin = createAdminClient();
+  const [{ data: account }, { data: profileRows }, { count: unreadCount }] = await Promise.all([
+    admin
+      .from('accounts')
+      .select('active_profile_id, onboarding_completed_at')
+      .eq('user_id', auth.userId)
+      .maybeSingle(),
+    admin
+      .from('patient_profiles')
+      .select('id, patient_id, profile_type, full_name, accent_color')
+      .eq('owner_user_id', auth.userId)
+      .order('profile_type', { ascending: true })
+      .order('created_at', { ascending: true }),
+    admin
+      .from('in_app_notifications')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', auth.userId)
+      .is('read_at', null),
+  ]);
+
+  if (!account?.onboarding_completed_at || !profileRows || profileRows.length === 0) {
+    redirect('/onboarding');
+  }
+
+  const profiles = profileRows as ShellProfile[];
+  const activeProfile =
+    profiles.find((p) => p.id === account.active_profile_id) ?? profiles[0] ?? null;
+
+  return (
+    <AppShell
+      profiles={profiles}
+      activeProfile={activeProfile}
+      unreadCount={unreadCount ?? 0}
+    >
+      {children}
+    </AppShell>
+  );
+}

@@ -1,0 +1,71 @@
+import { NextResponse } from 'next/server';
+import * as webpush from 'web-push';
+import { getActiveAuthContext } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+
+export async function POST() {
+  try {
+    const auth = await getActiveAuthContext();
+    if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+
+    const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    const privateKey = process.env.VAPID_PRIVATE_KEY;
+    const subject = process.env.VAPID_SUBJECT ?? 'mailto:support@medinexora.xyz';
+
+    if (!publicKey || !privateKey) {
+      return NextResponse.json(
+        { error: 'Web Push VAPID keys are not configured on the server yet.' },
+        { status: 503 },
+      );
+    }
+
+    webpush.setVapidDetails(subject, publicKey, privateKey);
+
+    const admin = createAdminClient();
+    const { data: subs } = await admin
+      .from('push_subscriptions')
+      .select('id, endpoint, p256dh, auth')
+      .eq('user_id', auth.userId)
+      .eq('device_session_id', auth.deviceSessionId)
+      .eq('is_active', true);
+
+    if (!subs || subs.length === 0) {
+      return NextResponse.json(
+        { error: 'Notifications are not enabled on this device yet.' },
+        { status: 400 },
+      );
+    }
+
+    let delivered = 0;
+    for (const sub of subs) {
+      try {
+        await webpush.sendNotification(
+          { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+          JSON.stringify({
+            title: 'Medinexora Test Notification',
+            body: 'Notifications are working on this device. Reminders are helpful nudges alongside your phone alarm.',
+            tag: 'medinexora-test',
+            url: '/notifications',
+          }),
+        );
+        delivered += 1;
+      } catch (err: unknown) {
+        const status = (err as { statusCode?: number })?.statusCode;
+        if (status === 404 || status === 410) {
+          await admin.from('push_subscriptions').update({ is_active: false }).eq('id', sub.id);
+        }
+      }
+    }
+
+    if (delivered === 0) {
+      return NextResponse.json(
+        { error: 'The browser push subscription expired. Please disable and re-enable notifications.' },
+        { status: 410 },
+      );
+    }
+
+    return NextResponse.json({ ok: true, delivered });
+  } catch {
+    return NextResponse.json({ error: 'Could not send test notification.' }, { status: 500 });
+  }
+}

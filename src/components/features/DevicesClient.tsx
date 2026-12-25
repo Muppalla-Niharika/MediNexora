@@ -1,0 +1,159 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { Laptop, LogOut, Pencil, Smartphone } from 'lucide-react';
+import {
+  disconnectAllDevicesAction,
+  disconnectDeviceAction,
+  renameDeviceAction,
+} from '@/lib/actions/notifications';
+
+interface DeviceRow {
+  id: string;
+  device_label: string;
+  device_type: string;
+  browser_family: string | null;
+  os_family: string | null;
+  last_active_at: string;
+  expires_at: string;
+}
+
+export function DevicesClient({
+  devices,
+  currentDeviceId,
+}: {
+  devices: DeviceRow[];
+  currentDeviceId: string;
+}) {
+  const router = useRouter();
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [labelInput, setLabelInput] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
+
+  async function handleDisconnect(id: string) {
+    setBusyId(id);
+    const res = await disconnectDeviceAction(id);
+    setBusyId(null);
+    if (res.disconnectedCurrent) {
+      await fetch('/api/auth/logout', { method: 'POST' });
+      router.push('/login?reason=device_revoked');
+      return;
+    }
+    router.refresh();
+  }
+
+  async function handleDisconnectAll() {
+    setBusyId('all');
+    await disconnectAllDevicesAction();
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.push('/login?reason=device_revoked');
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Device Management</h1>
+          <p className="mt-1 text-sm text-slate-600">
+            Active devices: <strong>{devices.length} / 2</strong>. Any two devices (for example a
+            phone and laptop, two phones, or two computers) can stay signed in at once.
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={busyId !== null}
+          onClick={handleDisconnectAll}
+          className="inline-flex items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-100"
+        >
+          <LogOut className="h-4 w-4" />
+          Disconnect all devices
+        </button>
+      </div>
+
+      <div className="space-y-3">
+        {devices.map((d) => {
+          const isCurrent = d.id === currentDeviceId;
+          const isMobile = d.device_type === 'mobile' || d.device_type === 'tablet';
+          return (
+            <div
+              key={d.id}
+              className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5"
+            >
+              <div className="flex items-center gap-3.5">
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-teal-800">
+                  {isMobile ? <Smartphone className="h-6 w-6" /> : <Laptop className="h-6 w-6" />}
+                </span>
+                <div>
+                  {editingId === d.id ? (
+                    <form
+                      className="flex items-center gap-2"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        await renameDeviceAction(d.id, labelInput);
+                        setEditingId(null);
+                        router.refresh();
+                      }}
+                    >
+                      <input
+                        autoFocus
+                        value={labelInput}
+                        onChange={(e) => setLabelInput(e.target.value)}
+                        className="rounded-lg border border-slate-300 px-2.5 py-1 text-sm"
+                      />
+                      <button type="submit" className="rounded-lg bg-teal-700 px-3 py-1 text-xs font-semibold text-white">
+                        Save
+                      </button>
+                    </form>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-slate-900">{d.device_label}</p>
+                      {isCurrent && (
+                        <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-semibold text-teal-900">
+                          This device
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <p className="text-xs text-slate-600">
+                    Active · Last active {new Date(d.last_active_at).toLocaleString('en-IN')}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Auto-expires after 30 days of inactivity ({new Date(d.expires_at).toLocaleDateString('en-IN')})
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingId(d.id);
+                    setLabelInput(d.device_label);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-xl border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  <Pencil className="h-3.5 w-3.5" /> Rename
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId !== null}
+                  onClick={() => handleDisconnect(d.id)}
+                  className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
+                >
+                  {busyId === d.id ? 'Disconnecting...' : 'Disconnect'}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-xs leading-relaxed text-slate-600">
+        <strong>Good to know:</strong> Two different browsers on the same computer (e.g., Chrome and
+        Edge) count as two separate sessions. Disconnecting a device revokes its access and push
+        notification subscription immediately on the server.
+      </div>
+    </div>
+  );
+}
