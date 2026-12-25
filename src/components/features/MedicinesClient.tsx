@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Check, Pause, Play, Plus, Square, Trash2, X } from 'lucide-react';
 import {
+  confirmMedicineScheduleAction,
   deleteMedicineAction,
   logDoseAction,
   saveMedicineAction,
@@ -23,6 +24,7 @@ interface MedicineRow {
   end_date: string | null;
   status: 'active' | 'paused' | 'stopped';
   next_run_at: string | null;
+  needs_schedule_review?: boolean;
 }
 
 interface DoseLogRow {
@@ -308,9 +310,26 @@ export function MedicinesClient({
                     <p className="mt-0.5 text-xs text-slate-500">
                       {m.start_date} → {m.end_date || 'Ongoing'}
                       {m.next_run_at && m.status === 'active'
-                        ? ` · Next reminder: ${new Date(m.next_run_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}`
+                        ? ` · Next reminder: ${new Date(m.next_run_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })} (${timeZone})`
                         : ''}
                     </p>
+                    {m.needs_schedule_review && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
+                        <span>
+                          <strong>Please verify reminder schedule:</strong> Saved before our timezone scheduling update or repaired automatically.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await confirmMedicineScheduleAction(m.id);
+                            router.refresh();
+                          }}
+                          className="rounded border border-amber-400 bg-white px-2 py-0.5 font-semibold text-amber-950 hover:bg-amber-100"
+                        >
+                          Confirm schedule is correct
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
@@ -355,7 +374,10 @@ export function MedicinesClient({
                               </span>
                               {existing && (
                                 <span className="ml-2 text-xs text-slate-600">
-                                  ({existing.status.replace('_', ' ')} · delivery: {existing.delivery_status.replace('_', ' ')})
+                                  ({existing.status.replace('_', ' ')} · push:{' '}
+                                  {existing.delivery_status === 'sent'
+                                    ? 'sent (accepted by push service)'
+                                    : existing.delivery_status.replace('_', ' ')})
                                 </span>
                               )}
                             </div>

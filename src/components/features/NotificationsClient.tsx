@@ -60,11 +60,13 @@ export function NotificationsClient({
   inbox,
   hasActivePushSub,
   jobHealth = [],
+  timeZone = 'Asia/Kolkata',
 }: {
   initialPrefs: Prefs;
   inbox: InboxItem[];
   hasActivePushSub: boolean;
   jobHealth?: JobHealth[];
+  timeZone?: string;
 }) {
   const router = useRouter();
   const [p, setP] = useState<Prefs>(initialPrefs);
@@ -122,7 +124,7 @@ export function NotificationsClient({
     const res = await fetch('/api/push/test', { method: 'POST' });
     const data = await res.json();
     if (!res.ok) setErr(data.error || 'Could not send test notification.');
-    else setMsg('Test notification sent! Check your device notification shade.');
+    else setMsg('Test alert sent (accepted by push service). Check your device notification shade.');
   }
 
   async function savePrefs(e: React.FormEvent) {
@@ -182,7 +184,9 @@ export function NotificationsClient({
                   Status: <strong className={j.status === 'succeeded' ? 'text-teal-800' : j.status === 'failed' ? 'text-red-700' : 'text-amber-800'}>{j.status}</strong>
                 </p>
                 <p className="mt-0.5 text-slate-500">
-                  {j.lastRunAt ? new Date(j.lastRunAt).toLocaleString('en-IN') : 'Not yet triggered (enable pg_cron)'}
+                  {j.lastRunAt
+                    ? `${new Date(j.lastRunAt).toLocaleString('en-IN', { timeZone })} (${timeZone})`
+                    : 'Not yet triggered (enable pg_cron)'}
                 </p>
               </div>
             ))}
@@ -384,7 +388,7 @@ export function NotificationsClient({
                   </div>
                   <p className="mt-1 text-sm text-slate-600">{item.body}</p>
                   <p className="mt-0.5 text-[11px] text-slate-400">
-                    {new Date(item.created_at).toLocaleString('en-IN')}
+                    {new Date(item.created_at).toLocaleString('en-IN', { timeZone })} ({timeZone})
                   </p>
                 </div>
                 {!item.read_at && (

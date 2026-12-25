@@ -317,7 +317,7 @@ export function SettingsClient({
                 <div>
                   <p className="font-semibold text-slate-900">{s.label}</p>
                   <p className="text-xs text-slate-500">
-                    {s.fileCount} file(s) · {s.hasPin ? 'PIN protected' : 'No PIN'} · Views: {s.viewCount}/{s.maxViews} · Expires {new Date(s.expiresAt).toLocaleString('en-IN')}
+                    {s.fileCount} file(s) · {s.hasPin ? 'PIN protected' : 'No PIN'} · Views: {s.viewCount}/{s.maxViews} · Expires {new Date(s.expiresAt).toLocaleString('en-IN', { timeZone: timezone })} ({timezone})
                   </p>
                 </div>
                 {s.revokedAt ? (

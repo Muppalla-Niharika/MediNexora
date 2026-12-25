@@ -61,6 +61,7 @@ export default async function NotificationsPage() {
       inbox={inbox ?? []}
       hasActivePushSub={(subCount ?? 0) > 0}
       jobHealth={jobHealth}
+      timeZone={auth.timezone}
     />
   );
 }

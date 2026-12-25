@@ -80,26 +80,51 @@ export async function saveAppointmentAction(
     const timeChanged =
       new Date(existing.appointment_at).getTime() !== new Date(appointmentAtIso).getTime();
 
-    await admin
+    const { error: updErr } = await admin
       .from('appointments')
       .update({
         ...payload,
         status: timeChanged && existing.status === 'upcoming' ? 'rescheduled' : existing.status,
         reminder_sent_at: timeChanged ? null : existing.reminder_sent_at,
+        ...(timeChanged
+          ? {
+              reminder_delivery_status: 'pending',
+              reminder_attempts: 0,
+              reminder_next_retry_at: null,
+              reminder_last_error: null,
+            }
+          : {}),
       })
       .eq('id', appointmentId)
       .eq('owner_user_id', auth.userId)
       .eq('patient_profile_id', profileId);
+    if (updErr) return { error: 'Could not update appointment.' };
   } else {
-    await admin.from('appointments').insert({
+    const { error: insErr } = await admin.from('appointments').insert({
       owner_user_id: auth.userId,
       patient_profile_id: profileId,
       status: 'upcoming',
       reminder_sent_at: null,
       ...payload,
     });
+    if (insErr) return { error: 'Could not save appointment.' };
   }
 
+  revalidatePath('/appointments');
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
+export async function confirmAppointmentTimeAction(appointmentId: string) {
+  const auth = await getActiveAuthContext();
+  if (!auth) return { error: 'Authentication required.' };
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from('appointments')
+    .update({ needs_time_review: false })
+    .eq('id', appointmentId)
+    .eq('owner_user_id', auth.userId);
+  if (error) return { error: 'Could not confirm appointment time.' };
   revalidatePath('/appointments');
   revalidatePath('/dashboard');
   return { ok: true };
@@ -113,11 +138,12 @@ export async function setAppointmentStatusAction(
   if (!auth) return { error: 'Authentication required.' };
 
   const admin = createAdminClient();
-  await admin
+  const { error } = await admin
     .from('appointments')
     .update({ status })
     .eq('id', appointmentId)
     .eq('owner_user_id', auth.userId);
+  if (error) return { error: 'Could not update appointment status.' };
 
   revalidatePath('/appointments');
   revalidatePath('/dashboard');
@@ -129,7 +155,12 @@ export async function deleteAppointmentAction(appointmentId: string) {
   if (!auth) return { error: 'Authentication required.' };
 
   const admin = createAdminClient();
-  await admin.from('appointments').delete().eq('id', appointmentId).eq('owner_user_id', auth.userId);
+  const { error } = await admin
+    .from('appointments')
+    .delete()
+    .eq('id', appointmentId)
+    .eq('owner_user_id', auth.userId);
+  if (error) return { error: 'Could not delete appointment.' };
   revalidatePath('/appointments');
   revalidatePath('/dashboard');
   return { ok: true };

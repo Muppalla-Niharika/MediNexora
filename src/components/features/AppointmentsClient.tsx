@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CalendarClock, CheckCircle2, Plus, Trash2, XCircle } from 'lucide-react';
 import {
+  confirmAppointmentTimeAction,
   deleteAppointmentAction,
   saveAppointmentAction,
   setAppointmentStatusAction,
@@ -199,9 +200,21 @@ export function AppointmentsClient({
                     <span className="text-xs font-normal text-slate-500">({timeZone})</span>
                   </p>
                   {a.needs_time_review && (
-                    <p className="mt-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
-                      <strong>Please verify date &amp; time:</strong> This appointment was saved before our timezone scheduling fix. Click &ldquo;Reschedule / Edit&rdquo; to confirm the intended time.
-                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
+                      <span>
+                        <strong>Please verify date &amp; time:</strong> Saved before our timezone scheduling fix. Click &ldquo;Reschedule / Edit&rdquo; to change it or confirm it is correct.
+                      </span>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await confirmAppointmentTimeAction(a.id);
+                          router.refresh();
+                        }}
+                        className="rounded border border-amber-400 bg-white px-2 py-0.5 font-semibold text-amber-950 hover:bg-amber-100"
+                      >
+                        Confirm time is correct
+                      </button>
+                    </div>
                   )}
                   {a.relevant_allergies && (
                     <p className="mt-1 text-xs text-amber-800">Allergies: {a.relevant_allergies}</p>

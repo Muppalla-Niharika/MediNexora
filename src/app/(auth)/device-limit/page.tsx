@@ -93,7 +93,8 @@ export default function DeviceLimitPage() {
                   <div>
                     <p className="font-semibold text-slate-900">{d.device_label}</p>
                     <p className="text-xs text-slate-600">
-                      Active · Last seen {new Date(d.last_active_at).toLocaleString('en-IN')}
+                      Active · Last seen {new Date(d.last_active_at).toLocaleString('en-IN')} (
+                      {Intl.DateTimeFormat().resolvedOptions().timeZone})
                     </p>
                   </div>
                 </div>

@@ -17,5 +17,11 @@ export default async function DevicesPage() {
     .gt('expires_at', new Date().toISOString())
     .order('last_active_at', { ascending: false });
 
-  return <DevicesClient devices={devices ?? []} currentDeviceId={auth.deviceSessionId} />;
+  return (
+    <DevicesClient
+      devices={devices ?? []}
+      currentDeviceId={auth.deviceSessionId}
+      timeZone={auth.timezone}
+    />
+  );
 }

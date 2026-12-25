@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { medicineSchema } from '@/lib/domain/validation';
-import { computeNextMedicineRunUtc } from '@/lib/domain/schedule';
+import { computeNextMedicineRunUtc, isValidMedicineSlotUtc } from '@/lib/domain/schedule';
 
 export async function saveMedicineAction(
   profileId: string,
@@ -152,13 +152,29 @@ export async function deleteMedicineAction(medicineId: string) {
   return { ok: true };
 }
 
+export async function confirmMedicineScheduleAction(medicineId: string) {
+  const auth = await getActiveAuthContext();
+  if (!auth) return { error: 'Authentication required.' };
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from('medicines')
+    .update({ needs_schedule_review: false })
+    .eq('id', medicineId)
+    .eq('owner_user_id', auth.userId);
+  if (error) return { error: 'Could not confirm medicine schedule.' };
+  revalidatePath('/medicines');
+  revalidatePath('/dashboard');
+  return { ok: true };
+}
+
 /**
  * N2 / G3 / G4 / F5 fix:
  *  - Verifies medicine belongs to auth.userId AND profileId BEFORE any write.
+ *  - Rejects 'snoozed' until a real snooze feature exists (prevents silent cancel).
+ *  - Validates `scheduledForIso` is a real scheduled slot (including yesterday's).
  *  - Attaches every patient response to its exact `scheduledForIso` timestamp.
- *  - Patient responses (taken, skipped, missed, snoozed) are authoritative and
- *    IMMEDIATELY cancel any pending retry (`next_retry_at = null`, release claim).
- *  - Preserves notification delivery history separately from patient answer.
+ *  - Patient responses (taken, skipped, missed) are authoritative and immediately
+ *    cancel any pending retry (`next_retry_at = null`, release claim).
  */
 export async function logDoseAction(
   profileId: string,
@@ -170,6 +186,13 @@ export async function logDoseAction(
   const auth = await getActiveAuthContext();
   if (!auth) return { error: 'Authentication required.' };
 
+  if (status === 'snoozed') {
+    return { error: 'Snooze is not available yet. Please log Taken, Skipped, or Missed.' };
+  }
+  if (!['taken', 'missed', 'skipped'].includes(status)) {
+    return { error: 'Invalid dose response.' };
+  }
+
   if (!scheduledForIso || Number.isNaN(new Date(scheduledForIso).getTime())) {
     return { error: 'A valid scheduled dose time is required to log your response.' };
   }
@@ -178,7 +201,7 @@ export async function logDoseAction(
 
   const { data: med } = await admin
     .from('medicines')
-    .select('id, owner_user_id, patient_profile_id')
+    .select('id, owner_user_id, patient_profile_id, times_of_day, days_of_week, start_date, end_date')
     .eq('id', medicineId)
     .eq('owner_user_id', auth.userId)
     .eq('patient_profile_id', profileId)
@@ -186,6 +209,18 @@ export async function logDoseAction(
 
   if (!med) {
     return { error: 'Medicine reminder not found for this patient profile.' };
+  }
+
+  const isRealSlot = isValidMedicineSlotUtc({
+    scheduledForIso,
+    timeZone: auth.timezone,
+    timesOfDay: med.times_of_day,
+    daysOfWeek: med.days_of_week,
+    startDate: med.start_date,
+    endDate: med.end_date,
+  });
+  if (!isRealSlot) {
+    return { error: 'Selected dose time does not match a scheduled slot for this medicine.' };
   }
 
   const normalizedIso = new Date(scheduledForIso).toISOString();

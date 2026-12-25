@@ -118,7 +118,8 @@ export default function PublicSharePage({ params }: { params: Promise<{ token: s
             <div className="rounded-2xl border border-slate-200 bg-white p-6">
               <h1 className="text-2xl font-bold text-slate-900">{unlocked.label}</h1>
               <p className="mt-1 text-sm text-slate-600">
-                Expires: {new Date(unlocked.expiresAt).toLocaleString('en-IN')} · Remaining views:{' '}
+                Expires: {new Date(unlocked.expiresAt).toLocaleString('en-IN')} (
+                {Intl.DateTimeFormat().resolvedOptions().timeZone}) · Remaining views:{' '}
                 {unlocked.remainingViews}
               </p>
               <p className="mt-2 text-xs text-slate-500">

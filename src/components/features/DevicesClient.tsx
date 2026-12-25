@@ -22,9 +22,11 @@ interface DeviceRow {
 export function DevicesClient({
   devices,
   currentDeviceId,
+  timeZone = 'Asia/Kolkata',
 }: {
   devices: DeviceRow[];
   currentDeviceId: string;
+  timeZone?: string;
 }) {
   const router = useRouter();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -116,7 +118,8 @@ export function DevicesClient({
                     </div>
                   )}
                   <p className="text-xs text-slate-600">
-                    Active · Last active {new Date(d.last_active_at).toLocaleString('en-IN')}
+                    Active · Last active{' '}
+                    {new Date(d.last_active_at).toLocaleString('en-IN', { timeZone })} ({timeZone})
                   </p>
                   <p className="text-[11px] text-slate-500">
                     Auto-expires after 30 days of inactivity ({new Date(d.expires_at).toLocaleDateString('en-IN')})

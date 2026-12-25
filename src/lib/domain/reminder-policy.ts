@@ -1,72 +1,20 @@
 /**
- * Authoritative reminder retry policy & collision-safe ZIP filename helper.
- * Pure functions shared across server logic and unit/behavioural tests.
+ * Shared reminder policy re-exported from the exact single source of truth used
+ * by the Supabase Edge Function (`supabase/functions/_shared/reminder-rules.ts`),
+ * plus collision-safe ZIP entry naming (G12).
  */
-
-export const CRITICAL_REMINDER_VALIDITY_MS = 4 * 60 * 60 * 1000; // 4 hours
-export const RETRY_BACKOFF_MINUTES = [5, 15, 45] as const;
-export const MAX_TOTAL_ATTEMPTS = RETRY_BACKOFF_MINUTES.length + 1; // initial send + 3 retries
-
-export const AUTHORITATIVE_PATIENT_RESPONSES = new Set([
-  'taken',
-  'skipped',
-  'missed',
-  'snoozed',
-]);
-
-export function getNextRetryBackoffMinutes(attemptsAlreadyMade: number): number | null {
-  if (attemptsAlreadyMade <= 0) return RETRY_BACKOFF_MINUTES[0];
-  const idx = attemptsAlreadyMade - 1;
-  return RETRY_BACKOFF_MINUTES[idx] ?? null;
-}
-
-export interface RetryDecisionInput {
-  patientDoseStatus: string;
-  medicineExists: boolean;
-  medicineStatus: string | null;
-  medicineRemindersEnabled: boolean;
-  pushEnabled: boolean;
-  scheduledForIso: string;
-  attemptsAlreadyMade: number;
-  nowMs?: number;
-}
-
-export type RetryDecision =
-  | { action: 'send' }
-  | { action: 'cancel'; reason: string }
-  | { action: 'expire'; reason: string };
-
-export function evaluateDoseRetry(input: RetryDecisionInput): RetryDecision {
-  // N2: Patient responses are ALWAYS authoritative — never resend or overwrite!
-  if (AUTHORITATIVE_PATIENT_RESPONSES.has(input.patientDoseStatus)) {
-    return { action: 'cancel', reason: 'patient_already_responded' };
-  }
-
-  // N6: Cancelled if medicine deleted, paused, stopped, or reminders disabled
-  if (!input.medicineExists) {
-    return { action: 'cancel', reason: 'medicine_deleted' };
-  }
-  if (input.medicineStatus !== 'active') {
-    return { action: 'cancel', reason: `medicine_${input.medicineStatus ?? 'inactive'}` };
-  }
-  if (!input.medicineRemindersEnabled || !input.pushEnabled) {
-    return { action: 'cancel', reason: 'reminders_disabled' };
-  }
-
-  // G5: Enforce 4-hour validity window
-  const nowMs = input.nowMs ?? Date.now();
-  const scheduledMs = new Date(input.scheduledForIso).getTime();
-  if (Number.isNaN(scheduledMs) || nowMs - scheduledMs > CRITICAL_REMINDER_VALIDITY_MS) {
-    return { action: 'expire', reason: 'validity_window_expired' };
-  }
-
-  // G5: Enforce max attempt count (initial + 3 retries: 5m, 15m, 45m)
-  if (input.attemptsAlreadyMade >= MAX_TOTAL_ATTEMPTS) {
-    return { action: 'expire', reason: 'max_retries_exhausted' };
-  }
-
-  return { action: 'send' };
-}
+export {
+  CRITICAL_REMINDER_VALIDITY_MS,
+  RETRY_BACKOFF_MINUTES,
+  MAX_TOTAL_ATTEMPTS,
+  FOLLOWUP_DELAY_MINUTES,
+  AUTHORITATIVE_PATIENT_RESPONSES,
+  LIFESTYLE_POOLS,
+  getNextRetryBackoffMinutes,
+  evaluateDoseRetry,
+  type RetryDecisionInput,
+  type RetryDecision,
+} from '../../../supabase/functions/_shared/reminder-rules';
 
 /**
  * G12 fix: Collision-safe ZIP entry naming.

@@ -203,6 +203,51 @@ export function isWithinQuietHours(currentMinutes: number, wakeTime: string, bed
   return currentMinutes >= bedMin && currentMinutes < wakeMin;
 }
 
+/**
+ * Validates that `scheduledForIso` is a genuine scheduled slot for the given
+ * medicine in the patient's IANA timezone, permitting yesterday's doses as well
+ * as today's and upcoming doses (Section 4.2).
+ */
+export function isValidMedicineSlotUtc(params: {
+  scheduledForIso: string;
+  timeZone: string;
+  timesOfDay: string[];
+  daysOfWeek: number[];
+  startDate: string;
+  endDate?: string | null;
+  now?: Date;
+}): boolean {
+  const d = new Date(params.scheduledForIso);
+  if (Number.isNaN(d.getTime())) return false;
+  const targetMs = d.getTime();
+  const safeTz = isValidTimeZone(params.timeZone) ? params.timeZone : 'Asia/Kolkata';
+  const now = params.now ?? new Date();
+  const todayLocal = getLocalClockParts(now, safeTz);
+  const yesterdayStr = addCalendarDays(todayLocal.dateStr, -1);
+
+  const localSlot = utcIsoToZonedDateTime(d.toISOString(), safeTz);
+  // Only allow slots from yesterday onward (and reject arbitrary distant future dates > 14d)
+  const maxDateStr = addCalendarDays(todayLocal.dateStr, 14);
+  if (localSlot.dateStr < yesterdayStr || localSlot.dateStr > maxDateStr) return false;
+  if (localSlot.dateStr < params.startDate) return false;
+  if (params.endDate && localSlot.dateStr > params.endDate) return false;
+
+  const [cy, cm, cd] = localSlot.dateStr.split('-').map(Number);
+  const dow = new Date(Date.UTC(cy!, cm! - 1, cd!)).getUTCDay();
+  if (!params.daysOfWeek.includes(dow)) return false;
+  if (!params.timesOfDay.includes(localSlot.timeStr)) return false;
+
+  const canonicalIso = zonedDateTimeToUtcIso(localSlot.dateStr, localSlot.timeStr, safeTz);
+  return Math.abs(new Date(canonicalIso).getTime() - targetMs) < 60_000;
+}
+
+export function formatInTimeZoneWithLabel(iso: string, timeZone: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const safeTz = isValidTimeZone(timeZone) ? timeZone : 'UTC';
+  return `${d.toLocaleString('en-IN', { timeZone: safeTz, dateStyle: 'medium', timeStyle: 'short' })} (${safeTz})`;
+}
+
 export const COMMON_TIMEZONES = [
   'Asia/Kolkata',
   'Asia/Dubai',
