@@ -1,5 +1,5 @@
 // Encrypted medical document file backup script (AES-256-GCM + SHA-256 manifest).
-// Downloads private storage objects using service_role into an encrypted local archive.
+// Reads ALL pages of medical_files and exits non-zero if ANY file is missing or fails.
 // NEVER stores plaintext medical files on disk.
 
 import crypto from 'node:crypto';
@@ -26,14 +26,26 @@ const outDir = path.resolve(process.cwd(), 'backups');
 fs.mkdirSync(outDir, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 
-const { data: files, error } = await admin
-  .from('medical_files')
-  .select('id, owner_user_id, patient_profile_id, display_name, storage_bucket, storage_key, size_bytes, mime_type, upload_state')
-  .in('upload_state', ['active', 'trashed']);
+// Read ALL pages stably ordered by id
+const PAGE_SIZE = 500;
+const files = [];
+let from = 0;
+while (true) {
+  const { data: batch, error } = await admin
+    .from('medical_files')
+    .select('id, owner_user_id, patient_profile_id, display_name, storage_bucket, storage_key, size_bytes, mime_type, upload_state')
+    .in('upload_state', ['active', 'trashed'])
+    .order('id', { ascending: true })
+    .range(from, from + PAGE_SIZE - 1);
 
-if (error) {
-  console.error('Failed to list medical_files:', error.message);
-  process.exit(1);
+  if (error) {
+    console.error('Failed to list medical_files:', error.message);
+    process.exit(1);
+  }
+  const rows = batch ?? [];
+  files.push(...rows);
+  if (rows.length < PAGE_SIZE) break;
+  from += PAGE_SIZE;
 }
 
 function encryptBuffer(plainBuf) {
@@ -49,14 +61,16 @@ function encryptBuffer(plainBuf) {
 const manifest = [];
 let backedUp = 0;
 let missing = 0;
+const targetDir = path.join(outDir, `files-${stamp}`);
+fs.mkdirSync(targetDir, { recursive: true });
 
-for (const f of files ?? []) {
+for (const f of files) {
   const { data: blob, error: dlErr } = await admin.storage
     .from(f.storage_bucket)
     .download(f.storage_key);
 
   if (dlErr || !blob) {
-    console.warn(`MISSING: ${f.id} (${f.storage_key})`);
+    console.error(`MISSING: ${f.id} (${f.storage_key})`);
     missing += 1;
     manifest.push({ id: f.id, storage_key: f.storage_key, status: 'missing' });
     continue;
@@ -66,8 +80,6 @@ for (const f of files ?? []) {
   const sha256 = crypto.createHash('sha256').update(rawBuf).digest('hex');
   const encBuf = encryptBuffer(rawBuf);
   const encName = `${f.id}.enc`;
-  const targetDir = path.join(outDir, `files-${stamp}`);
-  fs.mkdirSync(targetDir, { recursive: true });
   fs.writeFileSync(path.join(targetDir, encName), encBuf);
   backedUp += 1;
 
@@ -86,7 +98,13 @@ for (const f of files ?? []) {
   });
 }
 
-const encManifest = encryptBuffer(Buffer.from(JSON.stringify({ createdAt: new Date().toISOString(), items: manifest }, null, 2)));
+const encManifest = encryptBuffer(
+  Buffer.from(JSON.stringify({ createdAt: new Date().toISOString(), items: manifest }, null, 2)),
+);
 fs.writeFileSync(path.join(outDir, `files-${stamp}.manifest.json.enc`), encManifest);
 
-console.log(`Encrypted file backup complete: ${backedUp} backed up, ${missing} missing.`);
+console.log(`Encrypted file backup summary: ${backedUp} backed up, ${missing} missing.`);
+if (missing > 0) {
+  console.error('BACKUP INCOMPLETE: One or more medical files could not be backed up.');
+  process.exit(1);
+}

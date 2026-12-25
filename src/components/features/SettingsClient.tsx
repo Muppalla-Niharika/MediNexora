@@ -3,11 +3,13 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Globe, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import JSZip from 'jszip';
 import {
   regenerateRecoveryCodesAction,
   updateAccountTimezoneAction,
 } from '@/lib/actions/notifications';
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
+import { allocateUniqueZipEntryName } from '@/lib/domain/reminder-policy';
 
 interface ShareRow {
   id: string;
@@ -63,6 +65,10 @@ export function SettingsClient({
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+
+  // Complete ZIP Export state
+  const [exportBusy, setExportBusy] = useState(false);
+  const [exportWarning, setExportWarning] = useState('');
 
   // Permanent deletion
   const [delPassword, setDelPassword] = useState('');
@@ -136,6 +142,103 @@ export function SettingsClient({
     setMfaFactors((prev) => prev.filter((f) => f.id !== factorId));
     setMsg('Two-factor authentication removed.');
     router.refresh();
+  }
+
+  async function handleZipExport() {
+    setExportBusy(true);
+    setErr('');
+    setMsg('');
+    setExportWarning('');
+    try {
+      const res = await fetch('/api/account/export', { cache: 'no-store' });
+      if (!res.ok) {
+        const d = await res.json().catch(() => null);
+        setErr(d?.error || 'Could not generate account export.');
+        return;
+      }
+      const data = await res.json();
+      const zip = new JSZip();
+      const usedNames = new Set<string>();
+      const filesMeta: Array<{
+        id: string;
+        entryName: string | null;
+        sizeBytes: number;
+        sha256: string | null;
+        status: 'included' | 'missing';
+      }> = [];
+      const missingFiles: string[] = [];
+
+      const docs = Array.isArray(data.files) ? data.files : [];
+      for (const f of docs) {
+        if (!f.temporary_download_url) {
+          missingFiles.push(f.display_name || f.id);
+          filesMeta.push({ id: f.id, entryName: null, sizeBytes: 0, sha256: null, status: 'missing' });
+          continue;
+        }
+        try {
+          const fileRes = await fetch(f.temporary_download_url);
+          if (!fileRes.ok) throw new Error('download failed');
+          const buf = await fileRes.arrayBuffer();
+          const digest = await crypto.subtle.digest('SHA-256', buf);
+          const sha256 = Array.from(new Uint8Array(digest))
+            .map((b) => b.toString(16).padStart(2, '0'))
+            .join('');
+          const entryName = allocateUniqueZipEntryName(f.display_name || `${f.id}`, usedNames);
+          zip.file(`documents/${entryName}`, buf);
+          filesMeta.push({
+            id: f.id,
+            entryName: `documents/${entryName}`,
+            sizeBytes: buf.byteLength,
+            sha256,
+            status: 'included',
+          });
+        } catch {
+          missingFiles.push(f.display_name || f.id);
+          filesMeta.push({ id: f.id, entryName: null, sizeBytes: 0, sha256: null, status: 'missing' });
+        }
+      }
+
+      const complete = missingFiles.length === 0 && data.integrity?.complete !== false;
+      zip.file('data.json', JSON.stringify(data, null, 2));
+      zip.file(
+        'manifest.json',
+        JSON.stringify(
+          {
+            exportedAt: new Date().toISOString(),
+            complete,
+            counts: data.integrity?.counts ?? {},
+            documentsIncluded: filesMeta.filter((x) => x.status === 'included').length,
+            documentsMissing: missingFiles.length,
+            missingFiles,
+            files: filesMeta,
+          },
+          null,
+          2,
+        ),
+      );
+
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `medinexora-export-${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+
+      if (!complete) {
+        setExportWarning(
+          `Incomplete export: ${missingFiles.length} document(s) could not be downloaded (${missingFiles.slice(0, 5).join(', ')}). Check manifest.json inside the ZIP.`,
+        );
+      } else {
+        setMsg(`Complete ZIP export downloaded (${filesMeta.length} document(s) verified with SHA-256 checksums).`);
+      }
+    } catch {
+      setErr('Network error while building your ZIP export.');
+    } finally {
+      setExportBusy(false);
+    }
   }
 
   async function handleDeleteAccount(e: React.FormEvent) {
@@ -340,20 +443,36 @@ export function SettingsClient({
         )}
       </section>
 
-      {/* Complete Data Export */}
+      {/* Complete Data Export (Browser-built ZIP with actual documents + manifest) */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
         <h2 className="text-lg font-semibold text-slate-900">Export Your Data</h2>
         <p className="text-sm text-slate-600">
-          Downloads a complete JSON archive of your account, dependent profiles, allergies, folders,
-          medicines, dose logs, appointments, share links, connected devices, notifications, audit
-          logs, and temporary 5-minute download links for stored documents.
+          Downloads a ZIP archive containing your complete JSON data (excluding secrets, token
+          hashes, PIN hashes, and push keys), your actual uploaded documents, and a manifest with
+          counts and SHA-256 checksums.
         </p>
-        <a
-          href="/api/account/export"
-          className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          <Download className="h-4 w-4" /> Download complete export (JSON)
-        </a>
+        {exportWarning && (
+          <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+            {exportWarning}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            disabled={exportBusy}
+            onClick={handleZipExport}
+            className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+          >
+            <Download className="h-4 w-4" />
+            {exportBusy ? 'Building ZIP export...' : 'Download complete ZIP (data + documents)'}
+          </button>
+          <a
+            href="/api/account/export"
+            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <Download className="h-4 w-4" /> JSON metadata only
+          </a>
+        </div>
       </section>
 
       {/* Permanent Account Deletion */}

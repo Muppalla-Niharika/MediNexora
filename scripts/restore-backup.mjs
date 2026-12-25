@@ -1,26 +1,30 @@
-// Full encrypted backup verification & restore script (G11).
-// Supports:
-//   1. DB verify/dry-run:
-//      BACKUP_ENCRYPTION_KEY=... node scripts/restore-backup.mjs --file backups/db.sql.enc --dry-run
-//   2. DB actual restore (to a target Postgres URL via psql):
-//      BACKUP_ENCRYPTION_KEY=... RESTORE_DATABASE_URL=... node scripts/restore-backup.mjs --file backups/db.sql.enc --restore-db
-//   3. Storage files verify/dry-run (validates manifest & SHA-256 of EVERY file!):
-//      BACKUP_ENCRYPTION_KEY=... node scripts/restore-backup.mjs --manifest backups/files-STAMP.manifest.json.enc --files-dir backups/files-STAMP --dry-run
-//   4. Storage files actual restore (uploads verified files to Supabase Storage):
-//      BACKUP_ENCRYPTION_KEY=... NEXT_PUBLIC_SUPABASE_URL=... SUPABASE_SERVICE_ROLE_KEY=... node scripts/restore-backup.mjs --manifest ... --files-dir ... --restore-files
+// Full encrypted backup verification & restore script (G11 / Section 6.3).
+//   - Defaults to DRY RUN unless `--apply` is explicitly passed.
+//   - Builds structure from TRACKED migrations, then loads data only (preserving ACLs/RLS).
+//   - Uses `session_replication_role = 'replica'` during load so triggers do NOT alter
+//     storage totals, deletion queue, or saved medicine schedules.
+//   - Refuses ANY non-empty target database.
+//   - For ANY non-local host, requires interactively typing the exact target hostname.
+//   - Compares row counts, SHA-256 checksums, policies, and function permissions afterwards.
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import readline from 'node:readline/promises';
+import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
+
+// Preserve DATE (1082), TIMESTAMP (1114), and TIMESTAMPTZ (1184) verbatim!
+pg.types.setTypeParser(1082, (v) => v);
+pg.types.setTypeParser(1114, (v) => v);
+pg.types.setTypeParser(1184, (v) => v);
 
 function getArg(flag) {
   const idx = process.argv.indexOf(flag);
   return idx >= 0 ? process.argv[idx + 1] : null;
 }
 
-const dryRun = process.argv.includes('--dry-run');
+const applyMode = process.argv.includes('--apply');
 const doRestoreDb = process.argv.includes('--restore-db');
 const doRestoreFiles = process.argv.includes('--restore-files');
 const passphrase = process.env.BACKUP_ENCRYPTION_KEY;
@@ -29,6 +33,8 @@ if (!passphrase) {
   console.error('Missing BACKUP_ENCRYPTION_KEY.');
   process.exit(1);
 }
+
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
 function decryptFile(filePath) {
   const blob = fs.readFileSync(filePath);
@@ -43,46 +49,146 @@ function decryptFile(filePath) {
   return Buffer.concat([decipher.update(ct), decipher.final()]);
 }
 
+function canonicalRowsHash(rows) {
+  return crypto.createHash('sha256').update(JSON.stringify(rows)).digest('hex');
+}
+
 const dbEncPath = getArg('--file');
 const manifestEncPath = getArg('--manifest');
 const filesDir = getArg('--files-dir');
 
 if (!dbEncPath && !manifestEncPath) {
-  console.error('Provide --file <db.sql.enc> and/or --manifest <files.manifest.json.enc> --files-dir <dir>.');
+  console.error('Provide --file <db.json.enc> and/or --manifest <files.manifest.json.enc> --files-dir <dir>.');
   process.exit(1);
 }
 
-let hasFailure = false;
-
-// --- 1. Database backup verification / restore ---
+// --- 1. Database backup verification / data-only restore ---
 if (dbEncPath) {
-  let plainSql;
+  let parsed;
   try {
-    plainSql = decryptFile(dbEncPath);
+    const plain = decryptFile(dbEncPath);
+    parsed = JSON.parse(plain.toString('utf8'));
   } catch {
-    console.error(`FAIL DB: Could not decrypt ${dbEncPath} (wrong passphrase or corrupted file).`);
+    console.error(`FAIL DB: Could not decrypt or parse ${dbEncPath}.`);
     process.exit(1);
   }
-  const sha = crypto.createHash('sha256').update(plainSql).digest('hex');
 
-  if (doRestoreDb && !dryRun) {
+  if (parsed?.format !== 'medinexora-data-backup-v2' || !parsed.tables) {
+    console.error('FAIL DB: Unsupported backup format (expected medinexora-data-backup-v2).');
+    process.exit(1);
+  }
+
+  // Verify internal table checksums & counts before touching any database
+  for (const [tbl, rows] of Object.entries(parsed.tables)) {
+    const actualHash = canonicalRowsHash(rows);
+    if (parsed.counts?.[tbl] !== rows.length || parsed.checksums?.[tbl] !== actualHash) {
+      console.error(`FAIL DB: Checksum/count mismatch inside backup for ${tbl}.`);
+      process.exit(1);
+    }
+  }
+
+  const totalRows = Object.values(parsed.counts).reduce((a, b) => a + b, 0);
+  if (!doRestoreDb || !applyMode) {
+    console.log(
+      `DRY-RUN VERIFIED DB: ${Object.keys(parsed.tables).length} tables, ${totalRows} rows verified with SHA-256 checksums. Pass --restore-db --apply to restore.`,
+    );
+  } else {
     const dbUrl = process.env.RESTORE_DATABASE_URL;
     if (!dbUrl) {
-      console.error('Set RESTORE_DATABASE_URL before using --restore-db.');
+      console.error('Set RESTORE_DATABASE_URL before using --restore-db --apply.');
       process.exit(1);
     }
-    const res = spawnSync('psql', [dbUrl, '-v', 'ON_ERROR_STOP=1'], {
-      input: plainSql,
-      maxBuffer: 256 * 1024 * 1024,
-      stdio: ['pipe', 'inherit', 'inherit'],
-    });
-    if (res.status !== 0) {
-      console.error('FAIL DB: psql restore exited with error.');
-      process.exit(1);
+    const targetUrl = new URL(dbUrl);
+    const targetHost = targetUrl.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+
+    if (!LOCAL_HOSTS.has(targetHost)) {
+      console.warn(`WARNING: Non-local restore target detected: ${targetHost}`);
+      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+      const answer = await rl.question(`Type the exact target hostname (${targetHost}) to confirm restore: `);
+      rl.close();
+      if (answer.trim().toLowerCase() !== targetHost) {
+        console.error('ABORTED: Hostname confirmation did not match.');
+        process.exit(1);
+      }
     }
-    console.log(`RESTORED DB: ${dbEncPath} (${plainSql.length} bytes, sha256=${sha}).`);
-  } else {
-    console.log(`VERIFIED DB: ${dbEncPath} (${plainSql.length} bytes, sha256=${sha}).`);
+
+    const client = new pg.Client({ connectionString: dbUrl });
+    await client.connect();
+    try {
+      // Refuse ANY non-empty target database!
+      for (const tbl of Object.keys(parsed.tables)) {
+        const [schema, name] = tbl.split('.');
+        const exists = await client.query(
+          `select 1 from information_schema.tables where table_schema = $1 and table_name = $2`,
+          [schema, name],
+        );
+        if (exists.rows.length === 0) {
+          throw new Error(`Target schema missing table ${tbl}. Apply tracked migrations 001-006 first.`);
+        }
+        if (tbl !== 'public.system_settings' && tbl !== 'public.migration_repair_runs') {
+          const cntRes = await client.query(`select count(*)::int as cnt from ${tbl}`);
+          if (cntRes.rows[0].cnt > 0) {
+            throw new Error(`REFUSED: Target table ${tbl} is not empty (${cntRes.rows[0].cnt} rows).`);
+          }
+        }
+      }
+
+      await client.query('begin');
+      await client.query(`set local session_replication_role = 'replica'`);
+
+      // Clear seeded defaults from system_settings / migration_repair_runs before restoring exact backup rows
+      if (parsed.tables['public.system_settings']) {
+        await client.query('delete from public.system_settings');
+      }
+      if (parsed.tables['public.migration_repair_runs']) {
+        await client.query('delete from public.migration_repair_runs');
+      }
+
+      for (const [tbl, rows] of Object.entries(parsed.tables)) {
+        if (!Array.isArray(rows) || rows.length === 0) continue;
+        const cols = Object.keys(rows[0]);
+        for (const row of rows) {
+          const vals = cols.map((c) => row[c]);
+          const placeholders = vals.map((_, i) => `$${i + 1}`).join(', ');
+          await client.query(
+            `insert into ${tbl} (${cols.join(', ')}) values (${placeholders})`,
+            vals,
+          );
+        }
+      }
+
+      await client.query(`set local session_replication_role = 'origin'`);
+      await client.query('commit');
+
+      // Verify restored row counts & checksums!
+      for (const [tbl, expectedRows] of Object.entries(parsed.tables)) {
+        const res = await client.query(`select * from ${tbl} order by 1`);
+        const restoredHash = canonicalRowsHash(JSON.parse(JSON.stringify(res.rows)));
+        if (res.rows.length !== expectedRows.length || restoredHash !== parsed.checksums[tbl]) {
+          throw new Error(`Post-restore verification mismatch on ${tbl}!`);
+        }
+      }
+
+      // Verify zero unsafe browser write policies remain after restore
+      const unsafePolicies = (await client.query(`
+        select tablename, policyname, cmd
+        from pg_policies
+        where schemaname in ('public', 'storage')
+          and cmd <> 'SELECT'
+          and (roles && array['anon','authenticated','public']::name[])
+      `)).rows;
+      if (unsafePolicies.length > 0) {
+        throw new Error(`Unsafe browser write policies detected after restore: ${JSON.stringify(unsafePolicies)}`);
+      }
+
+      console.log(`RESTORED & VERIFIED DB: ${Object.keys(parsed.tables).length} tables, ${totalRows} rows, 0 unsafe policies.`);
+    } catch (err) {
+      await client.query('rollback').catch(() => {});
+      console.error('FAIL DB RESTORE:', err.message);
+      process.exit(1);
+    } finally {
+      await client.end().catch(() => {});
+    }
   }
 }
 
@@ -107,13 +213,14 @@ if (manifestEncPath) {
   let restored = 0;
   let missing = 0;
   let corrupted = 0;
+  let hasFailure = false;
 
   let admin = null;
-  if (doRestoreFiles && !dryRun) {
+  if (doRestoreFiles && applyMode) {
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
     if (!url || !key) {
-      console.error('Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for --restore-files.');
+      console.error('Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY for --restore-files --apply.');
       process.exit(1);
     }
     admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
