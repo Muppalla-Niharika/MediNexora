@@ -15,8 +15,50 @@ const PROTECTED_PREFIXES = [
   '/onboarding',
 ];
 
+function buildCspHeader(nonce: string): string {
+  const isDev = process.env.NODE_ENV !== 'production';
+  const supabaseOrigin = (() => {
+    try {
+      return process.env.NEXT_PUBLIC_SUPABASE_URL
+        ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).origin
+        : 'https://*.supabase.co';
+    } catch {
+      return 'https://*.supabase.co';
+    }
+  })();
+
+  // F13 fix: per-request cryptographic nonce in script-src (NO 'unsafe-inline'!)
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com`,
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' data: blob: ${supabaseOrigin}`,
+    "font-src 'self' data:",
+    `connect-src 'self' ${supabaseOrigin} https://challenges.cloudflare.com`,
+    `frame-src 'self' blob: ${supabaseOrigin} https://challenges.cloudflare.com`,
+    "worker-src 'self' blob:",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+    isDev ? '' : 'upgrade-insecure-requests',
+  ]
+    .filter(Boolean)
+    .join('; ');
+}
+
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const cspHeader = buildCspHeader(nonce);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+  requestHeaders.set('Content-Security-Policy', cspHeader);
+
+  let response = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+  response.headers.set('Content-Security-Policy', cspHeader);
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -31,7 +73,10 @@ export async function middleware(request: NextRequest) {
       },
       setAll(cookiesToSet: Array<{ name: string; value: string; options: CookieOptions }>) {
         cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
+        response = NextResponse.next({
+          request: { headers: requestHeaders },
+        });
+        response.headers.set('Content-Security-Policy', cspHeader);
         cookiesToSet.forEach(({ name, value, options }) =>
           response.cookies.set(name, value, {
             ...options,
@@ -56,7 +101,9 @@ export async function middleware(request: NextRequest) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = '/login';
     redirectUrl.searchParams.set('reason', 'auth_required');
-    return NextResponse.redirect(redirectUrl);
+    const redirectRes = NextResponse.redirect(redirectUrl);
+    redirectRes.headers.set('Content-Security-Policy', cspHeader);
+    return redirectRes;
   }
 
   return response;

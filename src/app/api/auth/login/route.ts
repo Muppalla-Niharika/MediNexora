@@ -7,10 +7,13 @@ import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const ip = getClientIpFromHeaders(request.headers);
     const ipAllowed = await consumeRateLimit(`login:ip:${ip}`, 20, 300);
     if (!ipAllowed) {
@@ -83,6 +86,27 @@ export async function POST(request: NextRequest) {
     if (!authSessionId) {
       await supabase.auth.signOut({ scope: 'local' });
       return NextResponse.json({ error: 'Could not initialize a secure session.' }, { status: 500 });
+    }
+
+    // F4 fix: If TOTP 2FA is enabled, require second-factor verification BEFORE
+    // registering the device session!
+    const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    const { data: factorsData } = await supabase.auth.mfa.listFactors();
+    const verifiedTotp = (factorsData?.totp ?? []).filter((f) => f.status === 'verified');
+    if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2') {
+      const cookieStore = await cookies();
+      cookieStore.set('mnx_mfa_pending', '1', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        path: '/',
+        maxAge: 300,
+      });
+      return NextResponse.json({
+        ok: true,
+        status: 'mfa_required',
+        factorId: verifiedTotp[0]?.id,
+      });
     }
 
     const deviceInfo = parseUserAgent(request.headers.get('user-agent'));

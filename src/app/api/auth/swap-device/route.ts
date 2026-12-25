@@ -5,6 +5,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { hashToken } from '@/lib/security/crypto';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
 const swapBodySchema = z.object({
   revokeDeviceId: z.string().uuid('Select a valid device to disconnect.'),
@@ -51,6 +52,8 @@ export async function GET() {
 /** POST: atomically revokes the chosen old device and activates the new device */
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const cookieStore = await cookies();
     const rawToken = cookieStore.get(PENDING_SWAP_COOKIE)?.value;
     if (!rawToken) {

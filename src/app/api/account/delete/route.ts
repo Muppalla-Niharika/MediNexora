@@ -3,9 +3,13 @@ import { createServerSupabase, getActiveAuthContext } from '@/lib/supabase/serve
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
 import { computeDeletionTombstoneHash } from '@/lib/security/crypto';
+import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
 
@@ -36,14 +40,17 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
     const storage = getStorageProvider();
 
-    // 1. Delete ALL stored medical document blobs FIRST (prevent orphaned PHI!)
+    // 1. Delete ALL stored medical document blobs FIRST (strictly validating storage_key!)
     const { data: allFiles } = await admin
       .from('medical_files')
-      .select('storage_bucket, storage_key')
+      .select('owner_user_id, patient_profile_id, storage_bucket, storage_key')
       .eq('owner_user_id', auth.userId);
 
     const byBucket = new Map<string, string[]>();
     for (const f of allFiles ?? []) {
+      if (!isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)) {
+        continue;
+      }
       const list = byBucket.get(f.storage_bucket) ?? [];
       list.push(f.storage_key);
       byBucket.set(f.storage_bucket, list);

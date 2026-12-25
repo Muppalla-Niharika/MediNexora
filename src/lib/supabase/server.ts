@@ -88,7 +88,7 @@ export async function getActiveAuthContext(): Promise<ActiveAuthContext | null> 
 
   const { data: ds } = await admin
     .from('device_sessions')
-    .select('id, revoked_at, expires_at')
+    .select('id, last_active_at, revoked_at, expires_at')
     .eq('user_id', user.id)
     .eq('auth_session_id', authSessionId)
     .maybeSingle();
@@ -97,12 +97,17 @@ export async function getActiveAuthContext(): Promise<ActiveAuthContext | null> 
     return null;
   }
 
-  // Slide idle expiry forward (throttled lightly — update at most once per call)
-  const newExpiry = new Date(Date.now() + 30 * 86_400_000).toISOString();
-  void admin
-    .from('device_sessions')
-    .update({ last_active_at: nowIso, expires_at: newExpiry })
-    .eq('id', ds.id);
+  // G6 fix: actually AWAIT the update, throttled to at most once per hour so
+  // daily active users smoothly slide their 30-day idle expiry without DB churn!
+  const lastActiveMs = ds.last_active_at ? new Date(ds.last_active_at).getTime() : 0;
+  if (Date.now() - lastActiveMs >= 60 * 60_000) {
+    const newExpiry = new Date(Date.now() + 30 * 86_400_000).toISOString();
+    await admin
+      .from('device_sessions')
+      .update({ last_active_at: nowIso, expires_at: newExpiry })
+      .eq('id', ds.id)
+      .is('revoked_at', null);
+  }
 
   const { data: account } = await admin
     .from('accounts')

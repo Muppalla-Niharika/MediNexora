@@ -4,6 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 
 export default function ResetPasswordPage() {
+  const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -18,7 +19,7 @@ export default function ResetPasswordPage() {
       const res = await fetch('/api/auth/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password, confirmPassword }),
+        body: JSON.stringify({ currentPassword, password, confirmPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -59,6 +60,18 @@ export default function ResetPasswordPage() {
               {error}
             </div>
           )}
+          <div>
+            <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-800">
+              Current password <span className="text-xs font-normal text-slate-500">(leave blank if opened from email reset link)</span>
+            </label>
+            <input
+              id="currentPassword"
+              type="password"
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+            />
+          </div>
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-slate-800">
               New password

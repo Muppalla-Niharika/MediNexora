@@ -1,11 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { cookies } from 'next/headers';
 import { createServerSupabase, extractJwtSessionId } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
-export async function POST() {
+export async function POST(request: NextRequest) {
+  const originErr = rejectCrossOriginIfInvalid(request);
+  if (originErr) return originErr;
   try {
     const supabase = await createServerSupabase();
     const {

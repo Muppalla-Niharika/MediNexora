@@ -49,14 +49,22 @@ function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
   return arr;
 }
 
+interface JobHealth {
+  job_name: string;
+  status: string;
+  lastRunAt: string | null;
+}
+
 export function NotificationsClient({
   initialPrefs,
   inbox,
   hasActivePushSub,
+  jobHealth = [],
 }: {
   initialPrefs: Prefs;
   inbox: InboxItem[];
   hasActivePushSub: boolean;
+  jobHealth?: JobHealth[];
 }) {
   const router = useRouter();
   const [p, setP] = useState<Prefs>(initialPrefs);
@@ -161,6 +169,26 @@ export function NotificationsClient({
 
       {msg && <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{msg}</div>}
       {err && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{err}</div>}
+
+      {/* G2: Scheduled Job Health Monitoring */}
+      {jobHealth.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5">
+          <h2 className="text-sm font-semibold text-slate-900">Reminder &amp; Cleanup Job Health</h2>
+          <div className="mt-3 grid gap-2 sm:grid-cols-3">
+            {jobHealth.map((j) => (
+              <div key={j.job_name} className="rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+                <p className="font-semibold text-slate-900">{j.job_name.replace(/_/g, ' ')}</p>
+                <p className="mt-0.5 text-slate-600">
+                  Status: <strong className={j.status === 'succeeded' ? 'text-teal-800' : j.status === 'failed' ? 'text-red-700' : 'text-amber-800'}>{j.status}</strong>
+                </p>
+                <p className="mt-0.5 text-slate-500">
+                  {j.lastRunAt ? new Date(j.lastRunAt).toLocaleString('en-IN') : 'Not yet triggered (enable pg_cron)'}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Device Web Push Control */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">

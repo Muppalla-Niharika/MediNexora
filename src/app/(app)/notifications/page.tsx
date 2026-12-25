@@ -9,7 +9,7 @@ export default async function NotificationsPage() {
   if (!auth) return null;
 
   const admin = createAdminClient();
-  const [{ data: prefs }, { data: inbox }, { count: subCount }] = await Promise.all([
+  const [{ data: prefs }, { data: inbox }, { count: subCount }, dispatchRun, cleanupRun, purgeRun] = await Promise.all([
     admin.from('notification_preferences').select('*').eq('user_id', auth.userId).maybeSingle(),
     admin
       .from('in_app_notifications')
@@ -23,7 +23,16 @@ export default async function NotificationsPage() {
       .eq('user_id', auth.userId)
       .eq('device_session_id', auth.deviceSessionId)
       .eq('is_active', true),
+    admin.from('scheduled_job_runs').select('status, finished_at, started_at').eq('job_name', 'dispatch_notifications').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+    admin.from('scheduled_job_runs').select('status, finished_at, started_at').eq('job_name', 'hourly_cleanup').order('started_at', { ascending: false }).limit(1).maybeSingle(),
+    admin.from('scheduled_job_runs').select('status, finished_at, started_at').eq('job_name', 'daily_recycle_purge').order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ]);
+
+  const jobHealth = [
+    { job_name: 'dispatch_notifications', status: dispatchRun.data?.status ?? 'not_run_yet', lastRunAt: dispatchRun.data?.finished_at ?? dispatchRun.data?.started_at ?? null },
+    { job_name: 'hourly_cleanup', status: cleanupRun.data?.status ?? 'not_run_yet', lastRunAt: cleanupRun.data?.finished_at ?? cleanupRun.data?.started_at ?? null },
+    { job_name: 'daily_recycle_purge', status: purgeRun.data?.status ?? 'not_run_yet', lastRunAt: purgeRun.data?.finished_at ?? purgeRun.data?.started_at ?? null },
+  ];
 
   const initialPrefs = prefs ?? {
     push_enabled: false,
@@ -51,6 +60,7 @@ export default async function NotificationsPage() {
       initialPrefs={initialPrefs}
       inbox={inbox ?? []}
       hasActivePushSub={(subCount ?? 0) > 0}
+      jobHealth={jobHealth}
     />
   );
 }

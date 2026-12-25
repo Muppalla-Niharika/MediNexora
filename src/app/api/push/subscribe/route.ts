@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { isAllowedPushEndpoint } from '@/lib/security/push-validation';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
 const subSchema = z.object({
   endpoint: z.string().url().max(1500),
@@ -13,6 +15,9 @@ const subSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
+
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
 
@@ -20,6 +25,14 @@ export async function POST(request: NextRequest) {
     const parsed = subSchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Invalid push subscription.' }, { status: 400 });
+    }
+
+    // F11 fix: strictly allow only known browser push services over HTTPS (blocks SSRF)
+    if (!isAllowedPushEndpoint(parsed.data.endpoint)) {
+      return NextResponse.json(
+        { error: 'Unsupported push notification service endpoint.' },
+        { status: 400 },
+      );
     }
 
     const admin = createAdminClient();

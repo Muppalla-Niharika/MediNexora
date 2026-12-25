@@ -4,6 +4,8 @@ import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
 import { detectMimeFromMagicBytes, validateFileSizeForMime } from '@/lib/security/file-validation';
+import { assertValidStorageKeyForOwner } from '@/lib/security/storage-path';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 const confirmSchema = z.object({
@@ -19,6 +21,8 @@ const confirmSchema = z.object({
  */
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -41,6 +45,8 @@ export async function POST(request: NextRequest) {
     if (!file || file.upload_state !== 'pending') {
       return NextResponse.json({ error: 'Pending upload not found.' }, { status: 404 });
     }
+
+    assertValidStorageKeyForOwner(auth.userId, file.patient_profile_id, file.storage_key);
 
     const storage = getStorageProvider();
     const meta = await storage.headObject(file.storage_bucket, file.storage_key);

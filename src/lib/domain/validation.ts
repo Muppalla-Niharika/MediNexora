@@ -20,10 +20,10 @@ export const signupSchema = z
     password: passwordSchema,
     confirmPassword: z.string(),
     adultConfirmed: z.literal(true, {
-      errorMap: () => ({ message: 'You must confirm you are 18 or older to create an account.' }),
+      message: 'You must confirm you are 18 or older to create an account.',
     }),
     dpdpConsent: z.literal(true, {
-      errorMap: () => ({ message: 'Please review and accept the Data Protection Notice.' }),
+      message: 'Please review and accept the Data Protection Notice.',
     }),
     turnstileToken: z.string().optional(),
   })

@@ -5,6 +5,7 @@ import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { folderSchema } from '@/lib/domain/validation';
 import { getStorageProvider } from '@/lib/storage';
+import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function createFolderAction(profileId: string, raw: Record<string, unknown>) {
@@ -184,16 +185,19 @@ export async function permanentlyDeleteFolderAction(folderId: string) {
 
   const allFolderIds = [folderId, ...(children ?? []).map((c) => c.id)];
 
-  // Delete ALL blobs in storage FIRST
+  // Delete ALL blobs in storage FIRST (strictly validating each storage_key)
   const { data: files } = await admin
     .from('medical_files')
-    .select('id, storage_bucket, storage_key')
+    .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
     .in('folder_id', allFolderIds)
     .eq('owner_user_id', auth.userId);
 
   const storage = getStorageProvider();
   const byBucket = new Map<string, string[]>();
   for (const f of files ?? []) {
+    if (!isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)) {
+      continue;
+    }
     const arr = byBucket.get(f.storage_bucket) ?? [];
     arr.push(f.storage_key);
     byBucket.set(f.storage_bucket, arr);

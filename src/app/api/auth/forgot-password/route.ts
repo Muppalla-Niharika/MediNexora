@@ -3,8 +3,11 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { emailSchema } from '@/lib/domain/validation';
 import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
 export async function POST(request: NextRequest) {
+  const originErr = rejectCrossOriginIfInvalid(request);
+  if (originErr) return originErr;
   const ip = getClientIpFromHeaders(request.headers);
   const allowed = await consumeRateLimit(`forgot:${ip}`, 8, 900);
   if (!allowed) {

@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
+import { assertValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function GET(
@@ -20,7 +21,7 @@ export async function GET(
     const admin = createAdminClient();
     const { data: file } = await admin
       .from('medical_files')
-      .select('id, owner_user_id, display_name, mime_type, storage_bucket, storage_key, upload_state')
+      .select('id, owner_user_id, patient_profile_id, display_name, mime_type, storage_bucket, storage_key, upload_state')
       .eq('id', fileId)
       .eq('owner_user_id', auth.userId)
       .in('upload_state', ['active', 'trashed'])
@@ -29,6 +30,9 @@ export async function GET(
     if (!file) {
       return NextResponse.json({ error: 'File not found.' }, { status: 404 });
     }
+
+    // F1 defense-in-depth: never sign a path outside this user+profile prefix
+    assertValidStorageKeyForOwner(auth.userId, file.patient_profile_id, file.storage_key);
 
     const storage = getStorageProvider();
     const signedUrl = await storage.createSignedReadUrl(

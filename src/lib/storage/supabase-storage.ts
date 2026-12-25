@@ -13,8 +13,9 @@ export class SupabaseStorageAdapter implements StorageProvider {
   async createSignedUploadUrl(
     bucket: string,
     key: string,
-    _contentType: string,
+    contentType: string,
   ): Promise<SignedUploadResult> {
+    void contentType;
     const admin = createAdminClient();
     const { data, error } = await admin.storage.from(bucket).createSignedUploadUrl(key, {
       upsert: false,

@@ -197,17 +197,55 @@ export function FolderDetailClient({
     if (targetFiles.length === 0) return;
     setZipBusy(true);
     setError('');
+    const missingFiles: string[] = [];
+    const usedNames = new Map<string, number>();
+
+    function uniqueEntryName(original: string): string {
+      const count = usedNames.get(original) ?? 0;
+      usedNames.set(original, count + 1);
+      if (count === 0) return original;
+      const dotIdx = original.lastIndexOf('.');
+      if (dotIdx <= 0) return `${original} (${count + 1})`;
+      return `${original.slice(0, dotIdx)} (${count + 1})${original.slice(dotIdx)}`;
+    }
+
     try {
       const zip = new JSZip();
+      let addedCount = 0;
+
       for (const f of targetFiles) {
-        const res = await fetch(`/api/files/${f.id}/url`);
-        const data = await res.json();
-        if (!res.ok) continue;
-        const blobRes = await fetch(data.url);
-        if (!blobRes.ok) continue;
-        const buf = await blobRes.arrayBuffer();
-        zip.file(f.display_name, buf);
+        try {
+          const res = await fetch(`/api/files/${f.id}/url`);
+          const data = await res.json();
+          if (!res.ok || !data?.url) {
+            missingFiles.push(f.display_name);
+            continue;
+          }
+          const blobRes = await fetch(data.url);
+          if (!blobRes.ok) {
+            missingFiles.push(f.display_name);
+            continue;
+          }
+          const buf = await blobRes.arrayBuffer();
+          zip.file(uniqueEntryName(f.display_name), buf);
+          addedCount += 1;
+        } catch {
+          missingFiles.push(f.display_name);
+        }
       }
+
+      if (addedCount === 0) {
+        setError('None of the selected files could be downloaded. Please try again.');
+        return;
+      }
+
+      if (missingFiles.length > 0) {
+        zip.file(
+          '_MISSING_FILES.txt',
+          `The following files could not be included in this archive:\n${missingFiles.map((n) => `- ${n}`).join('\n')}\n`,
+        );
+      }
+
       const zipBlob = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(zipBlob);
       const a = document.createElement('a');
@@ -215,6 +253,12 @@ export function FolderDetailClient({
       a.download = `${folder.name.replace(/[^a-z0-9-_]+/gi, '_')}.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+      if (missingFiles.length > 0) {
+        setError(
+          `ZIP created with ${addedCount} file(s), but ${missingFiles.length} file(s) could not be fetched: ${missingFiles.join(', ')}. See _MISSING_FILES.txt inside the archive.`,
+        );
+      }
     } catch {
       setError('Could not build ZIP file in browser.');
     } finally {

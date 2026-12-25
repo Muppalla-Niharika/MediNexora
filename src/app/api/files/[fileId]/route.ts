@@ -4,6 +4,8 @@ import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
 import { sanitizeDisplayFileName } from '@/lib/security/file-validation';
+import { assertValidStorageKeyForOwner } from '@/lib/security/storage-path';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 const patchSchema = z.object({
@@ -17,6 +19,8 @@ export async function PATCH(
   context: { params: Promise<{ fileId: string }> },
 ) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -120,10 +124,12 @@ export async function PATCH(
 
 /** Permanent manual deletion — removes storage blob FIRST, then DB row! */
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ fileId: string }> },
 ) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -133,7 +139,7 @@ export async function DELETE(
 
     const { data: file } = await admin
       .from('medical_files')
-      .select('id, storage_bucket, storage_key')
+      .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
       .eq('id', fileId)
       .eq('owner_user_id', auth.userId)
       .maybeSingle();
@@ -141,6 +147,9 @@ export async function DELETE(
     if (!file) {
       return NextResponse.json({ error: 'File not found.' }, { status: 404 });
     }
+
+    // F1 defense-in-depth: never delete a storage key outside this user+profile prefix
+    assertValidStorageKeyForOwner(auth.userId, file.patient_profile_id, file.storage_key);
 
     const storage = getStorageProvider();
     await storage.deleteObject(file.storage_bucket, file.storage_key);

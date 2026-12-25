@@ -1,10 +1,14 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import * as webpush from 'web-push';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
+import { isAllowedPushEndpoint } from '@/lib/security/push-validation';
 
-export async function POST() {
+export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
 
@@ -38,6 +42,10 @@ export async function POST() {
 
     let delivered = 0;
     for (const sub of subs) {
+      if (!isAllowedPushEndpoint(sub.endpoint)) {
+        await admin.from('push_subscriptions').update({ is_active: false, last_error: 'Blocked endpoint' }).eq('id', sub.id);
+        continue;
+      }
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },

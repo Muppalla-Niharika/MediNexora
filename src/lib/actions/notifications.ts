@@ -135,3 +135,38 @@ export async function regenerateRecoveryCodesAction() {
   revalidatePath('/settings');
   return { ok: true, recoveryCodes: codes };
 }
+
+/** G9 fix: Change account IANA timezone and recalculate all active medicine schedules */
+export async function updateAccountTimezoneAction(timeZone: string) {
+  const auth = await getActiveAuthContext();
+  if (!auth) return { error: 'Authentication required.' };
+
+  const { computeNextMedicineRunUtc, isValidTimeZone } = await import('@/lib/domain/schedule');
+  const cleaned = timeZone.trim();
+  if (!isValidTimeZone(cleaned)) {
+    return { error: 'Invalid IANA time zone.' };
+  }
+
+  const admin = createAdminClient();
+  await admin.from('accounts').update({ timezone: cleaned }).eq('user_id', auth.userId);
+
+  const { data: activeMeds } = await admin
+    .from('medicines')
+    .select('id, times_of_day, days_of_week, start_date, end_date')
+    .eq('owner_user_id', auth.userId)
+    .eq('status', 'active');
+
+  for (const med of activeMeds ?? []) {
+    const nextRunAt = computeNextMedicineRunUtc({
+      timeZone: cleaned,
+      timesOfDay: med.times_of_day,
+      daysOfWeek: med.days_of_week,
+      startDate: med.start_date,
+      endDate: med.end_date,
+    });
+    await admin.from('medicines').update({ next_run_at: nextRunAt }).eq('id', med.id);
+  }
+
+  revalidatePath('/', 'layout');
+  return { ok: true, timezone: cleaned };
+}

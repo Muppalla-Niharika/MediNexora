@@ -22,11 +22,11 @@ export default async function MedicinesPage() {
         .order('created_at', { ascending: false }),
       admin
         .from('dose_logs')
-        .select('id, medicine_id, scheduled_for, status, acted_at')
+        .select('id, medicine_id, scheduled_for, status, delivery_status, delivery_attempts, last_delivery_error, acted_at')
         .eq('owner_user_id', auth.userId)
         .eq('patient_profile_id', profileId)
-        .order('acted_at', { ascending: false })
-        .limit(30),
+        .order('scheduled_for', { ascending: false })
+        .limit(40),
       admin
         .from('folders')
         .select('id, name')
@@ -40,6 +40,7 @@ export default async function MedicinesPage() {
     <MedicinesClient
       profileId={profileId}
       profileName={profile?.full_name ?? 'Patient'}
+      timeZone={auth.timezone}
       medicines={medicines ?? []}
       doseLogs={doseLogs ?? []}
       folders={folders ?? []}

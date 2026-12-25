@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { buildStorageObjectKey, getStorageProvider } from '@/lib/storage';
+import { assertValidStorageKeyForOwner } from '@/lib/security/storage-path';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import {
   ALLOWED_MIME_TO_EXT,
   sanitizeDisplayFileName,
@@ -22,6 +24,8 @@ const initSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
@@ -79,6 +83,7 @@ export async function POST(request: NextRequest) {
     const fileUuid = crypto.randomUUID();
     const ext = ALLOWED_MIME_TO_EXT[parsed.data.mimeType as AllowedMimeType];
     const storageKey = buildStorageObjectKey(auth.userId, parsed.data.patientProfileId, fileUuid, ext);
+    assertValidStorageKeyForOwner(auth.userId, parsed.data.patientProfileId, storageKey);
     const cleanName = sanitizeDisplayFileName(parsed.data.fileName);
 
     // Reserve pending row first

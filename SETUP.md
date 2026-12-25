@@ -9,10 +9,11 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    - **Name:** `medinexora`
    - **Region:** **South Asia (Mumbai) — `ap-south-1`**
    - **Plan:** Free (no credit card required)
-2. Once provisioned, run the 3 SQL migrations in order inside **SQL Editor** (or via Supabase CLI `supabase db push`):
+2. Once provisioned, run the 4 SQL migrations in order inside **SQL Editor** (or via Supabase CLI `supabase db push`):
    - `supabase/migrations/20261224000001_initial_schema.sql`
    - `supabase/migrations/20261224000002_rls_and_storage.sql`
    - `supabase/migrations/20261224000003_functions_and_cron.sql`
+   - `supabase/migrations/20261225000001_stage1_security_and_reliability.sql` *(Stage 1 critical repairs)*
 3. Verify RLS isolation by pasting `scripts/test-rls.sql` into **SQL Editor** and running it (it rolls back automatically and prints `PASS` notices).
 4. Copy from **Project Settings → API**:
    - `NEXT_PUBLIC_SUPABASE_URL`
@@ -104,4 +105,14 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
   $env:BACKUP_ENCRYPTION_KEY="your-strong-passphrase-16-plus-chars"
   npm.cmd run backup:db
   ```
-- **Reminder:** Free Supabase projects pause after **7 days of inactivity**. Monitor `/api/health` and upgrade to Supabase Pro ($25/mo) before relying on it for public patients.
+- **Encrypted file backup (AES-256-GCM + SHA-256 manifest):**
+  ```powershell
+  $env:BACKUP_ENCRYPTION_KEY="your-strong-passphrase-16-plus-chars"
+  node scripts/backup-files.mjs
+  ```
+- **Verify / restore drill (AES-256-GCM):**
+  ```powershell
+  $env:BACKUP_ENCRYPTION_KEY="your-strong-passphrase-16-plus-chars"
+  node scripts/restore-backup.mjs --file backups/medinexora-TIMESTAMP.sql.enc --dry-run
+  ```
+- **Free-tier operational note (₹0 budget):** Free Supabase projects pause after **7 days of low/zero activity**, which stops reminders until resumed from the Supabase dashboard. Monitor `/api/health` (which also reports scheduled job health). Upgrading to a paid tier is purely **optional** and only relevant later if you decide to move beyond the ₹0 free-tier test group (~18 full 50 MB accounts).

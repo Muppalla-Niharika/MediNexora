@@ -14,6 +14,12 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
+  // F4 / F7: Second-step TOTP or recovery code challenge
+  const [mfaStep, setMfaStep] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState<string | undefined>(undefined);
+  const [mfaMode, setMfaMode] = useState<'login' | 'recovery'>('login');
+  const [mfaCode, setMfaCode] = useState('');
+
   const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
 
   const notice =
@@ -42,6 +48,11 @@ function LoginForm() {
         setError(data.error || 'Could not log in.');
         return;
       }
+      if (data.status === 'mfa_required') {
+        setMfaFactorId(data.factorId);
+        setMfaStep(true);
+        return;
+      }
       if (data.status === 'limit_reached') {
         router.push('/device-limit');
         return;
@@ -53,6 +64,108 @@ function LoginForm() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function onVerifyMfa(e: React.FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const res = await fetch('/api/auth/mfa/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          factorId: mfaMode === 'login' ? mfaFactorId : undefined,
+          code: mfaCode,
+          mode: mfaMode,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || 'Verification failed.');
+        return;
+      }
+      if (data.status === 'limit_reached') {
+        router.push('/device-limit');
+        return;
+      }
+      router.push(data.redirectTo || '/dashboard');
+      router.refresh();
+    } catch {
+      setError('Network error during verification.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (mfaStep) {
+    return (
+      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
+        <h1 className="text-2xl font-bold text-slate-900">
+          {mfaMode === 'recovery' ? 'Use a recovery code' : 'Two-step verification'}
+        </h1>
+        <p className="mt-1.5 text-sm text-slate-600">
+          {mfaMode === 'recovery'
+            ? 'Enter one of your unused one-time recovery codes (e.g., A1B2C-D3E4F).'
+            : 'Enter the 6-digit code from your authenticator app to complete login.'}
+        </p>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={onVerifyMfa} className="mt-6 space-y-4">
+          <div>
+            <label htmlFor="mfa-code" className="block text-sm font-medium text-slate-800">
+              {mfaMode === 'recovery' ? 'Recovery code' : 'Authenticator code'}
+            </label>
+            <input
+              id="mfa-code"
+              required
+              autoFocus
+              value={mfaCode}
+              onChange={(e) => setMfaCode(e.target.value)}
+              placeholder={mfaMode === 'recovery' ? 'XXXXX-XXXXX' : '123456'}
+              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 font-mono text-base"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={loading}
+            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+          >
+            {loading ? 'Verifying...' : 'Verify & continue'}
+          </button>
+        </form>
+
+        <div className="mt-5 flex justify-between text-xs">
+          <button
+            type="button"
+            onClick={() => {
+              setMfaMode((m) => (m === 'login' ? 'recovery' : 'login'));
+              setMfaCode('');
+              setError('');
+            }}
+            className="font-semibold text-teal-800 hover:underline"
+          >
+            {mfaMode === 'login' ? 'Use a recovery code instead' : 'Use authenticator app'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMfaStep(false);
+              setMfaCode('');
+              setError('');
+            }}
+            className="text-slate-600 hover:underline"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    );
   }
 
   return (

@@ -21,17 +21,20 @@ interface ApptRow {
   notes: string | null;
   status: 'upcoming' | 'completed' | 'cancelled' | 'rescheduled';
   reminder_minutes_before: number;
+  needs_time_review?: boolean;
 }
 
 export function AppointmentsClient({
   profileId,
   profileName,
+  timeZone,
   appointments,
   folders,
   defaultAllergiesText,
 }: {
   profileId: string;
   profileName: string;
+  timeZone: string;
   appointments: ApptRow[];
   folders: Array<{ id: string; name: string }>;
   defaultAllergiesText: string;
@@ -69,9 +72,9 @@ export function AppointmentsClient({
 
   function startEdit(a: ApptRow) {
     const dt = new Date(a.appointment_at);
-    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(dt);
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone }).format(dt);
     const localTime = new Intl.DateTimeFormat('en-GB', {
-      timeZone: 'Asia/Kolkata',
+      timeZone,
       hour: '2-digit',
       minute: '2-digit',
       hour12: false,

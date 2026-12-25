@@ -1,12 +1,15 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ shareId: string }> },
 ) {
+  const originErr = rejectCrossOriginIfInvalid(request);
+  if (originErr) return originErr;
   const auth = await getActiveAuthContext();
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
 

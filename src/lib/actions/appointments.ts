@@ -4,15 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { appointmentSchema } from '@/lib/domain/validation';
-import { getLocalClockParts, hhmmToMinutes } from '@/lib/domain/schedule';
-
-function localDateTimeToUtcIso(dateStr: string, timeStr: string, timeZone: string): string {
-  const targetMin = hhmmToMinutes(timeStr);
-  const guessUtc = new Date(`${dateStr}T${timeStr}:00Z`);
-  const probe = getLocalClockParts(guessUtc, timeZone);
-  const diffMin = probe.minutes - targetMin;
-  return new Date(guessUtc.getTime() - diffMin * 60_000).toISOString();
-}
+import { zonedDateTimeToUtcIso } from '@/lib/domain/schedule';
 
 export async function saveAppointmentAction(
   profileId: string,
@@ -27,13 +19,39 @@ export async function saveAppointmentAction(
     return { error: parsed.error.issues[0]?.message ?? 'Invalid appointment details.' };
   }
 
-  const appointmentAtIso = localDateTimeToUtcIso(
+  const admin = createAdminClient();
+
+  // Verify profile ownership
+  const { data: profile } = await admin
+    .from('patient_profiles')
+    .select('id')
+    .eq('id', profileId)
+    .eq('owner_user_id', auth.userId)
+    .maybeSingle();
+  if (!profile) return { error: 'Patient profile not found.' };
+
+  // F10 fix: Verify optional folder_id belongs to THIS user & profile
+  if (parsed.data.folderId) {
+    const { data: folder } = await admin
+      .from('folders')
+      .select('id')
+      .eq('id', parsed.data.folderId)
+      .eq('owner_user_id', auth.userId)
+      .eq('patient_profile_id', profileId)
+      .is('trashed_at', null)
+      .maybeSingle();
+    if (!folder) {
+      return { error: 'Selected medical folder does not belong to this patient profile.' };
+    }
+  }
+
+  // G1 fix: Single shared timezone-aware converter using `fromZonedTime`
+  const appointmentAtIso = zonedDateTimeToUtcIso(
     parsed.data.appointmentDate,
     parsed.data.appointmentTime,
     auth.timezone,
   );
 
-  const admin = createAdminClient();
   const payload = {
     hospital_name: parsed.data.hospitalName,
     doctor_name: parsed.data.doctorName || null,
@@ -44,13 +62,31 @@ export async function saveAppointmentAction(
     relevant_allergies: parsed.data.relevantAllergies || null,
     notes: parsed.data.notes || null,
     reminder_minutes_before: parsed.data.reminderMinutesBefore,
-    reminder_sent_at: null,
+    needs_time_review: false,
   };
 
   if (appointmentId) {
+    // Only mark 'rescheduled' if the visit date/time ACTUALLY changed!
+    const { data: existing } = await admin
+      .from('appointments')
+      .select('appointment_at, status, reminder_sent_at')
+      .eq('id', appointmentId)
+      .eq('owner_user_id', auth.userId)
+      .eq('patient_profile_id', profileId)
+      .maybeSingle();
+
+    if (!existing) return { error: 'Appointment not found.' };
+
+    const timeChanged =
+      new Date(existing.appointment_at).getTime() !== new Date(appointmentAtIso).getTime();
+
     await admin
       .from('appointments')
-      .update({ ...payload, status: 'rescheduled' })
+      .update({
+        ...payload,
+        status: timeChanged && existing.status === 'upcoming' ? 'rescheduled' : existing.status,
+        reminder_sent_at: timeChanged ? null : existing.reminder_sent_at,
+      })
       .eq('id', appointmentId)
       .eq('owner_user_id', auth.userId)
       .eq('patient_profile_id', profileId);
@@ -59,6 +95,7 @@ export async function saveAppointmentAction(
       owner_user_id: auth.userId,
       patient_profile_id: profileId,
       status: 'upcoming',
+      reminder_sent_at: null,
       ...payload,
     });
   }

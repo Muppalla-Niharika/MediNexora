@@ -6,13 +6,43 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { medicineSchema } from '@/lib/domain/validation';
 import { computeNextMedicineRunUtc } from '@/lib/domain/schedule';
 
-export async function saveMedicineAction(profileId: string, medicineId: string | null, raw: Record<string, unknown>) {
+export async function saveMedicineAction(
+  profileId: string,
+  medicineId: string | null,
+  raw: Record<string, unknown>,
+) {
   const auth = await getActiveAuthContext();
   if (!auth) return { error: 'Authentication required.' };
 
   const parsed = medicineSchema.safeParse(raw);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? 'Invalid medicine reminder details.' };
+  }
+
+  const admin = createAdminClient();
+
+  // Verify profile ownership
+  const { data: profile } = await admin
+    .from('patient_profiles')
+    .select('id')
+    .eq('id', profileId)
+    .eq('owner_user_id', auth.userId)
+    .maybeSingle();
+  if (!profile) return { error: 'Patient profile not found.' };
+
+  // F10 fix: Verify optional folder_id belongs to THIS user & profile
+  if (parsed.data.folderId) {
+    const { data: folder } = await admin
+      .from('folders')
+      .select('id')
+      .eq('id', parsed.data.folderId)
+      .eq('owner_user_id', auth.userId)
+      .eq('patient_profile_id', profileId)
+      .is('trashed_at', null)
+      .maybeSingle();
+    if (!folder) {
+      return { error: 'Selected medical folder does not belong to this patient profile.' };
+    }
   }
 
   const nextRunAt = computeNextMedicineRunUtc({
@@ -23,7 +53,6 @@ export async function saveMedicineAction(profileId: string, medicineId: string |
     endDate: parsed.data.endDate || null,
   });
 
-  const admin = createAdminClient();
   const payload = {
     name: parsed.data.name,
     dosage: parsed.data.dosage,
@@ -60,7 +89,10 @@ export async function saveMedicineAction(profileId: string, medicineId: string |
   return { ok: true };
 }
 
-export async function setMedicineStatusAction(medicineId: string, status: 'active' | 'paused' | 'stopped') {
+export async function setMedicineStatusAction(
+  medicineId: string,
+  status: 'active' | 'paused' | 'stopped',
+) {
   const auth = await getActiveAuthContext();
   if (!auth) return { error: 'Authentication required.' };
 
@@ -106,32 +138,81 @@ export async function deleteMedicineAction(medicineId: string) {
   return { ok: true };
 }
 
+/**
+ * G3/G4/F5 fix:
+ *  - Verifies medicine belongs to auth.userId AND profileId BEFORE writing!
+ *  - Attaches every patient response to its EXACT scheduled_for dose timestamp!
+ *  - Preserves notification delivery_status separately from patient response.
+ */
 export async function logDoseAction(
   profileId: string,
   medicineId: string,
   status: 'taken' | 'missed' | 'skipped',
-  scheduledForIso?: string,
+  scheduledForIso: string,
   notes?: string,
 ) {
   const auth = await getActiveAuthContext();
   if (!auth) return { error: 'Authentication required.' };
 
+  if (!scheduledForIso || Number.isNaN(new Date(scheduledForIso).getTime())) {
+    return { error: 'A valid scheduled dose time is required to log your response.' };
+  }
+
   const admin = createAdminClient();
-  const scheduled = scheduledForIso || new Date().toISOString();
-  const { error } = await admin.from('dose_logs').upsert(
-    {
+
+  // F5 fix: verify medicine ownership and profile match before ANY write
+  const { data: med } = await admin
+    .from('medicines')
+    .select('id, owner_user_id, patient_profile_id')
+    .eq('id', medicineId)
+    .eq('owner_user_id', auth.userId)
+    .eq('patient_profile_id', profileId)
+    .maybeSingle();
+
+  if (!med) {
+    return { error: 'Medicine reminder not found for this patient profile.' };
+  }
+
+  const normalizedIso = new Date(scheduledForIso).toISOString();
+  const nowIso = new Date().toISOString();
+
+  // Check if a durable reminder slot already exists so we preserve its delivery_status
+  const { data: existing } = await admin
+    .from('dose_logs')
+    .select('id')
+    .eq('medicine_id', medicineId)
+    .eq('scheduled_for', normalizedIso)
+    .maybeSingle();
+
+  if (existing?.id) {
+    const { error } = await admin
+      .from('dose_logs')
+      .update({
+        status,
+        acted_at: nowIso,
+        responded_at: nowIso,
+        notes: notes?.trim() || null,
+      })
+      .eq('id', existing.id)
+      .eq('owner_user_id', auth.userId)
+      .eq('patient_profile_id', profileId);
+
+    if (error) return { error: 'Could not update scheduled dose response.' };
+  } else {
+    const { error } = await admin.from('dose_logs').insert({
       owner_user_id: auth.userId,
       patient_profile_id: profileId,
       medicine_id: medicineId,
-      scheduled_for: scheduled,
+      scheduled_for: normalizedIso,
       status,
-      acted_at: new Date().toISOString(),
+      delivery_status: 'in_app_only',
+      acted_at: nowIso,
+      responded_at: nowIso,
       notes: notes?.trim() || null,
-    },
-    { onConflict: 'medicine_id,scheduled_for' },
-  );
+    });
+    if (error) return { error: 'Could not log medicine dose.' };
+  }
 
-  if (error) return { error: 'Could not log medicine dose.' };
   revalidatePath('/medicines');
   revalidatePath('/dashboard');
   return { ok: true };

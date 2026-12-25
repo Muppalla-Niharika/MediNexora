@@ -1,10 +1,13 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Download, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
-import { regenerateRecoveryCodesAction } from '@/lib/actions/notifications';
+import { Download, Globe, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  regenerateRecoveryCodesAction,
+  updateAccountTimezoneAction,
+} from '@/lib/actions/notifications';
+import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 
 interface ShareRow {
   id: string;
@@ -17,20 +20,47 @@ interface ShareRow {
   revokedAt: string | null;
 }
 
+interface MfaFactor {
+  id: string;
+  friendlyName: string | null;
+}
+
 export function SettingsClient({
   email,
+  initialTimezone,
+  initialMfaFactors,
   activeShares,
 }: {
   email: string;
+  initialTimezone: string;
+  initialMfaFactors: MfaFactor[];
   activeShares: ShareRow[];
 }) {
   const router = useRouter();
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
-  // TOTP MFA state
+  // G9: Timezone state + mismatch banner
+  const [timezone, setTimezone] = useState(initialTimezone);
+  const [deviceTz, setDeviceTz] = useState<string | null>(null);
+  const [tzBusy, setTzBusy] = useState(false);
+
+  useEffect(() => {
+    try {
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected && detected !== initialTimezone) {
+        setDeviceTz(detected);
+      }
+    } catch {
+      // ignore
+    }
+  }, [initialTimezone]);
+
+  // F4: Server-side TOTP MFA state
+  const [mfaFactors, setMfaFactors] = useState<MfaFactor[]>(initialMfaFactors);
   const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
   const [mfaQr, setMfaQr] = useState<string | null>(null);
+  const [mfaSecret, setMfaSecret] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
@@ -39,44 +69,73 @@ export function SettingsClient({
   const [delConfirmText, setDelConfirmText] = useState('');
   const [delBusy, setDelBusy] = useState(false);
 
+  async function saveTimezone(nextTz: string) {
+    setTzBusy(true);
+    setErr('');
+    setMsg('');
+    const res = await updateAccountTimezoneAction(nextTz);
+    setTzBusy(false);
+    if (res.error) {
+      setErr(res.error);
+      return;
+    }
+    setTimezone(nextTz);
+    setDeviceTz(null);
+    setMsg(`Time zone updated to ${nextTz}. Active medicine reminder times were recalculated.`);
+    router.refresh();
+  }
+
   async function enrollTotp() {
     setErr('');
     setMsg('');
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.mfa.enroll({
-      factorType: 'totp',
-      friendlyName: 'Medinexora Authenticator',
-    });
-    if (error || !data) {
-      setErr(error?.message || 'Could not start 2FA setup.');
+    const res = await fetch('/api/auth/mfa/enroll', { method: 'POST' });
+    const data = await res.json();
+    if (!res.ok) {
+      setErr(data.error || 'Could not start 2FA setup.');
       return;
     }
-    setMfaFactorId(data.id);
-    setMfaQr(data.totp.qr_code);
+    setMfaFactorId(data.factorId);
+    setMfaQr(data.qrCode);
+    setMfaSecret(data.secret);
   }
 
   async function verifyTotp(e: React.FormEvent) {
     e.preventDefault();
     if (!mfaFactorId) return;
     setErr('');
-    const supabase = createClient();
-    const challenge = await supabase.auth.mfa.challenge({ factorId: mfaFactorId });
-    if (challenge.error || !challenge.data) {
-      setErr(challenge.error?.message || 'Could not verify code.');
-      return;
-    }
-    const verify = await supabase.auth.mfa.verify({
-      factorId: mfaFactorId,
-      challengeId: challenge.data.id,
-      code: mfaCode,
+    const res = await fetch('/api/auth/mfa/verify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ factorId: mfaFactorId, code: mfaCode, mode: 'enroll' }),
     });
-    if (verify.error) {
-      setErr('Incorrect 6-digit code. Please try again.');
+    const data = await res.json();
+    if (!res.ok) {
+      setErr(data.error || 'Incorrect 6-digit code. Please try again.');
       return;
     }
-    setMsg('Two-factor authentication (TOTP) enabled.');
+    setMsg('Two-factor authentication (TOTP) enabled on your account.');
+    setMfaFactors((prev) => [...prev, { id: mfaFactorId, friendlyName: 'Medinexora Authenticator' }]);
     setMfaQr(null);
+    setMfaSecret(null);
     setMfaCode('');
+    router.refresh();
+  }
+
+  async function disableTotp(factorId: string) {
+    setErr('');
+    const res = await fetch('/api/auth/mfa/unenroll', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ factorId }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      setErr(data.error || 'Could not disable 2FA.');
+      return;
+    }
+    setMfaFactors((prev) => prev.filter((f) => f.id !== factorId));
+    setMsg('Two-factor authentication removed.');
+    router.refresh();
   }
 
   async function handleDeleteAccount(e: React.FormEvent) {
@@ -111,7 +170,58 @@ export function SettingsClient({
       {msg && <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{msg}</div>}
       {err && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{err}</div>}
 
-      {/* Two-Factor Authentication */}
+      {/* G9: Time Zone Setting */}
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+        <div className="flex items-center gap-2">
+          <Globe className="h-5 w-5 text-teal-700" />
+          <h2 className="text-lg font-semibold text-slate-900">Time Zone</h2>
+        </div>
+        <p className="text-sm text-slate-600">
+          Used for medicine reminders, appointments, quiet hours, and exact birthday age calculation.
+        </p>
+
+        {deviceTz && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-sm text-amber-950">
+            <span>
+              Your device is currently in <strong>{deviceTz}</strong>, while your account uses{' '}
+              <strong>{timezone}</strong>.
+            </span>
+            <button
+              type="button"
+              disabled={tzBusy}
+              onClick={() => saveTimezone(deviceTz)}
+              className="rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
+            >
+              Switch to {deviceTz}
+            </button>
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <select
+            value={timezone}
+            onChange={(e) => setTimezone(e.target.value)}
+            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+          >
+            {!COMMON_TIMEZONES.includes(timezone as (typeof COMMON_TIMEZONES)[number]) && (
+              <option value={timezone}>{timezone}</option>
+            )}
+            {COMMON_TIMEZONES.map((tz) => (
+              <option key={tz} value={tz}>{tz}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            disabled={tzBusy}
+            onClick={() => saveTimezone(timezone)}
+            className="rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+          >
+            {tzBusy ? 'Updating...' : 'Save time zone'}
+          </button>
+        </div>
+      </section>
+
+      {/* F4: Two-Factor Authentication (Server-side via HttpOnly Cookies) */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-5 w-5 text-teal-700" />
@@ -120,14 +230,37 @@ export function SettingsClient({
         <p className="text-sm text-slate-600">
           Protect your medical locker with an authenticator app (Google Authenticator, Authy, or 1Password).
         </p>
+
+        {mfaFactors.length > 0 && (
+          <div className="space-y-2">
+            {mfaFactors.map((f) => (
+              <div key={f.id} className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm">
+                <span className="font-medium text-teal-950">Enabled: {f.friendlyName || 'Authenticator App'}</span>
+                <button
+                  type="button"
+                  onClick={() => disableTotp(f.id)}
+                  className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-800"
+                >
+                  Remove
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+
         {!mfaQr ? (
           <button type="button" onClick={enrollTotp} className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white">
-            Set up authenticator app
+            {mfaFactors.length > 0 ? 'Add another authenticator app' : 'Set up authenticator app'}
           </button>
         ) : (
           <form onSubmit={verifyTotp} className="space-y-3 pt-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={mfaQr} alt="TOTP QR code" className="h-44 w-44 rounded-xl border border-slate-200 p-2" />
+            {mfaSecret && (
+              <p className="text-xs text-slate-600">
+                Manual key: <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono">{mfaSecret}</code>
+              </p>
+            )}
             <div className="flex gap-2">
               <input
                 required
@@ -152,7 +285,8 @@ export function SettingsClient({
           <h2 className="text-lg font-semibold text-slate-900">Recovery Codes</h2>
         </div>
         <p className="text-sm text-slate-600">
-          Regenerating codes invalidates your previous set. Save them safely offline.
+          One-time codes accepted during two-step login if you lose your authenticator app.
+          Regenerating invalidates your previous set.
         </p>
         <button
           type="button"
@@ -206,18 +340,19 @@ export function SettingsClient({
         )}
       </section>
 
-      {/* Download Data */}
+      {/* Complete Data Export */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
         <h2 className="text-lg font-semibold text-slate-900">Export Your Data</h2>
         <p className="text-sm text-slate-600">
-          Download a JSON archive of your account profile, dependents, allergies, folders, reminders,
-          and appointments. Binary documents can be downloaded from your Medical Folders.
+          Downloads a complete JSON archive of your account, dependent profiles, allergies, folders,
+          medicines, dose logs, appointments, share links, connected devices, notifications, audit
+          logs, and temporary 5-minute download links for stored documents.
         </p>
         <a
           href="/api/account/export"
           className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50"
         >
-          <Download className="h-4 w-4" /> Download data export (JSON)
+          <Download className="h-4 w-4" /> Download complete export (JSON)
         </a>
       </section>
 

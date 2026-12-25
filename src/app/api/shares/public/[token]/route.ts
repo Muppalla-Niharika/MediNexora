@@ -3,18 +3,25 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
 import { hashToken, verifySecret } from '@/lib/security/crypto';
 import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 /**
  * Public click-through unlock endpoint for temporary medical share links.
- * Uses POST (never GET!) so WhatsApp/Gmail link-preview crawlers cannot
- * accidentally consume view limits or expose document URLs!
+ * Stage 1 Fixes:
+ *   - F9: Per-link lockout after 5 failed PIN attempts + atomic view increment RPC
+ *   - F1: Validates every file's storage_key before generating signed URLs
+ *   - Origin check (CSRF defense)
  */
 export async function POST(
   request: NextRequest,
   context: { params: Promise<{ token: string }> },
 ) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
+
     const ip = getClientIpFromHeaders(request.headers);
     const allowed = await consumeRateLimit(`share:${ip}`, 20, 300);
     if (!allowed) {
@@ -34,7 +41,9 @@ export async function POST(
 
     const { data: share } = await admin
       .from('share_links')
-      .select('id, owner_user_id, label, file_ids, pin_hash, max_views, view_count, expires_at, revoked_at')
+      .select(
+        'id, owner_user_id, patient_profile_id, label, file_ids, pin_hash, max_views, view_count, expires_at, revoked_at, locked_at, failed_pin_attempts',
+      )
       .eq('token_hash', tokenHash)
       .maybeSingle();
 
@@ -42,6 +51,13 @@ export async function POST(
       return NextResponse.json(
         { error: 'This sharing link is invalid, expired, or has been revoked.' },
         { status: 404 },
+      );
+    }
+
+    if (share.locked_at) {
+      return NextResponse.json(
+        { error: 'This sharing link has been locked after too many incorrect PIN attempts. Ask the sender for a new link.' },
+        { status: 423 },
       );
     }
 
@@ -57,36 +73,65 @@ export async function POST(
         return NextResponse.json({ ok: false, pinRequired: true, label: share.label }, { status: 401 });
       }
       if (!verifySecret(pin, share.pin_hash)) {
+        const { data: failRes } = await admin.rpc('record_share_pin_failure', {
+          p_share_id: share.id,
+          p_max_attempts: 5,
+        });
+        const locked = (failRes as { locked?: boolean; remaining_attempts?: number })?.locked === true;
+        const remaining = (failRes as { remaining_attempts?: number })?.remaining_attempts ?? 0;
+
+        await logAuditEvent({
+          userId: share.owner_user_id,
+          eventType: locked ? 'share_link_locked_pin' : 'share_link_pin_failed',
+          entityType: 'share_link',
+          entityId: share.id,
+        });
+
         return NextResponse.json(
-          { error: 'Incorrect PIN. Please try again.', pinRequired: true },
-          { status: 403 },
+          {
+            error: locked
+              ? 'Too many incorrect PIN attempts. This link has been locked for security.'
+              : `Incorrect PIN. ${remaining} attempt${remaining === 1 ? '' : 's'} remaining before lock.`,
+            pinRequired: !locked,
+          },
+          { status: locked ? 423 : 403 },
         );
       }
     }
 
-    // Increment view count
-    await admin
-      .from('share_links')
-      .update({ view_count: share.view_count + 1 })
-      .eq('id', share.id);
+    // Atomic view-count increment (prevents concurrent race bypassing max_views!)
+    const { data: viewRes, error: viewErr } = await admin.rpc('record_share_view', {
+      p_share_id: share.id,
+    });
+    const viewInfo = viewRes as { allowed?: boolean; view_count?: number; remaining_views?: number } | null;
+
+    if (viewErr || !viewInfo?.allowed) {
+      return NextResponse.json(
+        { error: 'This sharing link has expired, been locked, or reached its maximum views.' },
+        { status: 410 },
+      );
+    }
 
     const { data: files } = await admin
       .from('medical_files')
-      .select('id, display_name, mime_type, size_bytes, storage_bucket, storage_key')
+      .select('id, owner_user_id, patient_profile_id, display_name, mime_type, size_bytes, storage_bucket, storage_key')
       .eq('owner_user_id', share.owner_user_id)
+      .eq('patient_profile_id', share.patient_profile_id)
       .eq('upload_state', 'active')
       .in('id', share.file_ids);
 
     const storage = getStorageProvider();
     const resolvedFiles = await Promise.all(
-      (files ?? []).map(async (f) => ({
-        id: f.id,
-        displayName: f.display_name,
-        mimeType: f.mime_type,
-        sizeBytes: f.size_bytes,
-        viewUrl: await storage.createSignedReadUrl(f.storage_bucket, f.storage_key, 180),
-        downloadUrl: await storage.createSignedReadUrl(f.storage_bucket, f.storage_key, 180, f.display_name),
-      })),
+      (files ?? [])
+        .filter((f) => isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key))
+        .map(async (f) => ({
+          id: f.id,
+          displayName: f.display_name,
+          mimeType: f.mime_type,
+          sizeBytes: f.size_bytes,
+          viewUrl: await storage.createSignedReadUrl(f.storage_bucket, f.storage_key, 180),
+          downloadUrl: await storage.createSignedReadUrl(f.storage_bucket, f.storage_key, 180, f.display_name),
+        })),
     );
 
     await logAuditEvent({
@@ -94,14 +139,14 @@ export async function POST(
       eventType: 'share_link_viewed',
       entityType: 'share_link',
       entityId: share.id,
-      metadata: { view_number: share.view_count + 1 },
+      metadata: { view_number: viewInfo.view_count ?? share.view_count + 1 },
     });
 
     return NextResponse.json({
       ok: true,
       label: share.label,
       expiresAt: share.expires_at,
-      remainingViews: Math.max(0, share.max_views - (share.view_count + 1)),
+      remainingViews: viewInfo.remaining_views ?? 0,
       files: resolvedFiles,
     });
   } catch {

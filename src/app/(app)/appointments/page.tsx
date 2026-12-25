@@ -42,6 +42,7 @@ export default async function AppointmentsPage() {
     <AppointmentsClient
       profileId={profileId}
       profileName={profile?.full_name ?? 'Patient'}
+      timeZone={auth.timezone}
       appointments={appointments ?? []}
       folders={folders ?? []}
       defaultAllergiesText={defaultAllergiesText}

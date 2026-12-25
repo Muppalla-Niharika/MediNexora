@@ -4,10 +4,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/domain/validation';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function POST(request: NextRequest) {
   try {
+    const originErr = rejectCrossOriginIfInvalid(request);
+    if (originErr) return originErr;
     const ip = getClientIpFromHeaders(request.headers);
     const allowed = await consumeRateLimit(`signup:${ip}`, 8, 900);
     if (!allowed) {
