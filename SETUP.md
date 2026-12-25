@@ -38,15 +38,16 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    npx.cmd supabase db push --dry-run
    npx.cmd supabase db push
    ```
-   The 6 frozen migrations applied in order are:
+   The 7 frozen migrations applied in order are:
    - `20261224000001_initial_schema.sql`
    - `20261224000002_rls_and_storage.sql`
    - `20261224000003_functions_and_cron.sql`
    - `20261225000001_stage1_security_and_reliability.sql`
    - `20261225000002_stage1_corrections.sql`
    - `20261225000003_stage1_final_corrections.sql`
+   - `20261225000004_stage1_last_fixes.sql`
 
-   > Never edit migrations 001–006 after they are frozen. All future schema changes require a new forward-only timestamped migration file (`npx.cmd supabase migration new <name>`).
+   > Never edit migrations 001–007 after they are frozen. All future schema changes require a new forward-only timestamped migration file (`npx.cmd supabase migration new <name>`).
 4. **Read-only post-push verification query:**
    Confirm that **zero** `INSERT`, `UPDATE`, `DELETE`, or `ALL` policies exist for `anon`/`authenticated` on `public` tables or `storage.objects`:
    ```sql
@@ -196,4 +197,10 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
   node scripts/restore-backup.mjs --manifest backups/backup-manifest.json
   ```
   Restoring into a non-empty target is refused. Restoring into any non-local host requires explicitly typing the target host name after reviewing the warning.
+- **Safe retry procedure for failed storage deletions (L6):**
+  Permanently failed rows remain visible in `public.storage_deletion_queue` with `status = 'failed'` (causing `/api/health` to stay degraded until resolved). After fixing the underlying storage issue, re-queue them safely using the `service_role`-only RPC:
+  ```sql
+  select public.requeue_failed_storage_deletions(30);
+  ```
+  Then trigger the purge job (or wait for the nightly run) and confirm `status = 'succeeded'` and zero remaining `failed` items.
 - **Free-tier operational note (₹0 budget):** Free Supabase projects pause after **7 days of low/zero activity**, which stops reminders until resumed from the Supabase dashboard. Monitor `/api/health`. Upgrading to a paid tier is purely **optional**.

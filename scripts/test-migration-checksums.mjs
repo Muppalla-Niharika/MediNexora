@@ -20,6 +20,8 @@ export const FROZEN_MIGRATION_CHECKSUMS = {
     'b207178cfa3877d41ba7184250b473365902274e55cf97cfdb4b59234442a4a0',
   '20261225000003_stage1_final_corrections.sql':
     'd898dd87e701d58c6f01bf926ae9e0d414e4b59dde0dbe69fc89f2003bc66b67',
+  '20261225000004_stage1_last_fixes.sql':
+    '46d7a76b195e8cb3e3b25278a884affb66804ff899a68c7ebcaeec7a652e28c7',
 };
 
 const dir = path.join(process.cwd(), 'supabase', 'migrations');
