@@ -106,10 +106,12 @@ export function isValidStorageKey(ownerId: string, profileId: string, key: strin
   if (key.includes('..') || key.includes('\\') || key.includes('//')) return false;
   const parts = key.split('/');
   if (parts.length !== 3) return false;
+  const [p0, p1, p2] = parts;
+  if (!p0 || !p1 || !p2) return false;
   return (
-    parts[0].toLowerCase() === ownerId.toLowerCase() &&
-    parts[1].toLowerCase() === profileId.toLowerCase() &&
-    /^[0-9a-f-]{36}\.(pdf|jpg|jpeg|png|webp)$/i.test(parts[2])
+    p0.toLowerCase() === ownerId.toLowerCase() &&
+    p1.toLowerCase() === profileId.toLowerCase() &&
+    /^[0-9a-f-]{36}\.(pdf|jpg|jpeg|png|webp)$/i.test(p2)
   );
 }
 
@@ -176,6 +178,7 @@ export function hhmmToMinutes(hhmm: string): number {
 
 export function addCalendarDays(dateStr: string, days: number): string {
   const [y, m, d] = dateStr.split('-').map(Number);
+  if (y === undefined || m === undefined || d === undefined) return dateStr;
   const dt = new Date(Date.UTC(y, m - 1, d + days));
   return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
 }
@@ -240,6 +243,7 @@ export function computeNextMedicineRun(
     if (endDate && candidateDate > endDate) return null;
 
     const [cy, cm, cd] = candidateDate.split('-').map(Number);
+    if (cy === undefined || cm === undefined || cd === undefined) continue;
     const dow = new Date(Date.UTC(cy, cm - 1, cd)).getUTCDay();
     if (!daySet.has(dow)) continue;
 
