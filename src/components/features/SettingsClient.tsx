@@ -75,8 +75,9 @@ export function SettingsClient({
   const [mfaCode, setMfaCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
 
-  // Complete ZIP Export state
+  // Complete ZIP Export state with live progress
   const [exportBusy, setExportBusy] = useState(false);
+  const [exportProgress, setExportProgress] = useState('');
   const [exportWarning, setExportWarning] = useState('');
 
   // Permanent deletion
@@ -155,6 +156,7 @@ export function SettingsClient({
 
   async function handleZipExport() {
     setExportBusy(true);
+    setExportProgress('Fetching account records...');
     setErr('');
     setMsg('');
     setExportWarning('');
@@ -178,7 +180,9 @@ export function SettingsClient({
       const missingFiles: string[] = [];
 
       const docs = Array.isArray(data.files) ? data.files : [];
-      for (const f of docs) {
+      for (let i = 0; i < docs.length; i++) {
+        const f = docs[i];
+        setExportProgress(`Downloading document ${i + 1} of ${docs.length}...`);
         if (!f.temporary_download_url) {
           missingFiles.push(f.display_name || f.id);
           filesMeta.push({ id: f.id, entryName: null, sizeBytes: 0, sha256: null, status: 'missing' });
@@ -226,6 +230,7 @@ export function SettingsClient({
         ),
       );
 
+      setExportProgress('Packaging ZIP archive & SHA-256 manifest...');
       const blob = await zip.generateAsync({ type: 'blob' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -247,6 +252,7 @@ export function SettingsClient({
       setErr('Network error while building your ZIP export.');
     } finally {
       setExportBusy(false);
+      setExportProgress('');
     }
   }
 
@@ -523,7 +529,7 @@ export function SettingsClient({
             className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
           >
             <Download className="h-4 w-4" />
-            {exportBusy ? 'Building ZIP export...' : 'Download complete ZIP (data + documents)'}
+            {exportBusy ? (exportProgress || 'Building ZIP export...') : 'Download complete ZIP (data + documents)'}
           </button>
           <a
             href="/api/account/export"

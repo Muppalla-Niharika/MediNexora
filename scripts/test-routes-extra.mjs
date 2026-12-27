@@ -209,10 +209,17 @@ function makeQuery(table) {
       if (table === 'accounts') mock.savedAccounts.push(row);
       return { error: null };
     },
-    insert: async (row) => {
+    insert: (row) => {
       if (table === 'dose_logs') mock.doseLogs.push({ id: 'dl-new', ...row });
-      return { error: null };
+      const resObj = { data: { id: 'dl-new' }, error: null };
+      const chain = {
+        select: () => chain,
+        single: async () => resObj,
+        then: (resolve, reject) => Promise.resolve(resObj).then(resolve, reject),
+      };
+      return chain;
     },
+    single: async () => ({ data: { id: 'dl-new' }, error: null }),
     update: (row) => { op = 'update'; payload = row; return q; },
     delete: () => { op = 'delete'; return q; },
     maybeSingle: async () => {
@@ -359,15 +366,32 @@ async function main() {
     assert.equal(mock.savedAccounts[0]?.timezone, 'America/New_York');
   });
 
-  // 4. logDoseAction: reject snoozed, reject fake slot, accept real today/yesterday slot
-  await test('logDoseAction rejects snoozed, rejects non-scheduled slot, accepts valid today slot', async () => {
+  // 4. logDoseAction: real snooze (valid duration works, invalid duration rejected, cannot snooze after taken), reject fake slot
+  await test('logDoseAction supports real snooze (10/15/30/60m), rejects invalid snooze/slot, blocks snooze after taken', async () => {
+    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
+    const validSlotIso = fromZonedTime(`${todayStr}T08:00:00`, 'Asia/Kolkata').toISOString();
+
+    const badSnoozeRes = await medicinesActions.logDoseAction(
+      mock.authContext.activeProfileId,
+      mock.medicineRow.id,
+      'snoozed',
+      validSlotIso,
+      undefined,
+      99,
+    );
+    assert.ok(badSnoozeRes.error && /10, 15, 30, or 60/i.test(badSnoozeRes.error));
+
+    mock.doseLogs = [];
     const snoozeRes = await medicinesActions.logDoseAction(
       mock.authContext.activeProfileId,
       mock.medicineRow.id,
       'snoozed',
-      new Date().toISOString(),
+      validSlotIso,
+      undefined,
+      15,
     );
-    assert.ok(snoozeRes.error && /not available/i.test(snoozeRes.error));
+    assert.equal(snoozeRes.ok, true);
+    assert.ok(snoozeRes.snoozedUntil);
 
     const fakeSlotIso = fromZonedTime('2026-12-27T11:17:00', 'Asia/Kolkata').toISOString();
     const fakeRes = await medicinesActions.logDoseAction(
@@ -378,8 +402,6 @@ async function main() {
     );
     assert.ok(fakeRes.error && /does not match/i.test(fakeRes.error));
 
-    const todayStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date());
-    const validSlotIso = fromZonedTime(`${todayStr}T08:00:00`, 'Asia/Kolkata').toISOString();
     mock.doseLogs = [];
     const okRes = await medicinesActions.logDoseAction(
       mock.authContext.activeProfileId,
@@ -389,6 +411,16 @@ async function main() {
     );
     assert.equal(okRes.ok, true);
     assert.equal(mock.doseLogs[0].status, 'taken');
+
+    const postTakenSnooze = await medicinesActions.logDoseAction(
+      mock.authContext.activeProfileId,
+      mock.medicineRow.id,
+      'snoozed',
+      validSlotIso,
+      undefined,
+      15,
+    );
+    assert.ok(postTakenSnooze.error && /cannot be snoozed/i.test(postTakenSnooze.error));
   });
 
   // 5. Real verifyPasswordWithoutMutatingSession against local HTTP mock GoTrue (127.0.0.1)

@@ -8,6 +8,7 @@ import {
   disconnectDeviceAction,
   renameDeviceAction,
 } from '@/lib/actions/notifications';
+import { PageHeader } from '@/components/ui/primitives';
 
 interface DeviceRow {
   id: string;
@@ -54,24 +55,27 @@ export function DevicesClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Device Management</h1>
-          <p className="mt-1 text-sm text-slate-600">
+      <PageHeader
+        eyebrow="Account Security"
+        title="Device Management"
+        description={
+          <>
             Active devices: <strong>{devices.length} / 2</strong>. Any two devices (for example a
             phone and laptop, two phones, or two computers) can stay signed in at once.
-          </p>
-        </div>
-        <button
-          type="button"
-          disabled={busyId !== null}
-          onClick={handleDisconnectAll}
-          className="inline-flex items-center gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-100"
-        >
-          <LogOut className="h-4 w-4" />
-          Disconnect all devices
-        </button>
-      </div>
+          </>
+        }
+        actions={
+          <button
+            type="button"
+            disabled={busyId !== null}
+            onClick={handleDisconnectAll}
+            className="inline-flex items-center gap-2 rounded-xl border border-red-300 bg-[#fef3f2] px-4 py-2 text-sm font-semibold text-[#b42318] hover:bg-red-100"
+          >
+            <LogOut className="h-4 w-4" aria-hidden="true" />
+            Disconnect all devices
+          </button>
+        }
+      />
 
       <div className="space-y-3">
         {devices.map((d) => {

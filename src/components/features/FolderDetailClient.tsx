@@ -12,38 +12,24 @@ import {
   FileText,
   Folder,
   FolderPlus,
-  Mail,
-  MessageCircle,
   Pencil,
   Share2,
   Trash2,
   Upload,
-  X,
 } from 'lucide-react';
 import { formatBytes } from '@/lib/domain/quotas';
 import { allocateUniqueZipEntryName } from '@/lib/domain/reminder-policy';
 import { prepareFileForUpload } from '@/lib/domain/image-compress';
 import { createFolderAction, trashFolderAction } from '@/lib/actions/folders';
 import { ConfirmDialog } from '@/components/ui/primitives';
+import type { FileItem, SubfolderItem } from '@/components/features/folder-detail/types';
+import {
+  DocumentPreviewModal,
+  EditFileModal,
+} from '@/components/features/folder-detail/PreviewAndEditModals';
+import { ShareDocumentsModal } from '@/components/features/folder-detail/ShareModal';
 
-export interface SubfolderItem {
-  id: string;
-  name: string;
-  hospital_name: string | null;
-  visit_date: string | null;
-  notes: string | null;
-  fileCount: number;
-}
-
-export interface FileItem {
-  id: string;
-  display_name: string;
-  mime_type: string;
-  size_bytes: number;
-  notes: string | null;
-  uploaded_at: string | null;
-  created_at: string;
-}
+export type { FileItem, SubfolderItem };
 
 export function FolderDetailClient({
   profileId,
@@ -613,196 +599,35 @@ export function FolderDetailClient({
         )}
       </section>
 
-      {/* Preview Modal */}
-      {preview && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 p-4">
-          <div className="flex h-[88vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-              <p className="truncate font-semibold text-slate-900">{preview.name}</p>
-              <button
-                type="button"
-                onClick={() => setPreview(null)}
-                className="rounded-lg p-2 hover:bg-slate-100"
-                aria-label="Close preview"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-auto bg-slate-100 p-4">
-              {preview.mimeType === 'application/pdf' ? (
-                <iframe
-                  src={preview.url}
-                  title={preview.name}
-                  className="h-full w-full rounded-lg border border-slate-200 bg-white"
-                />
-              ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={preview.url}
-                  alt={preview.name}
-                  className="mx-auto max-h-full rounded-lg object-contain"
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      <DocumentPreviewModal preview={preview} onClose={() => setPreview(null)} />
 
-      {/* Rename / Notes Modal */}
-      {editFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <form onSubmit={handleUpdateFile} className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl">
-            <h2 className="text-lg font-semibold text-slate-900">Edit file details</h2>
-            <div>
-              <label className="block text-sm font-medium text-slate-800">File name</label>
-              <input
-                required
-                value={editFileName}
-                onChange={(e) => setEditFileName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-800">Notes</label>
-              <textarea
-                rows={3}
-                value={editFileNotes}
-                onChange={(e) => setEditFileNotes(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
-            </div>
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setEditFile(null)} className="rounded-xl border border-slate-300 px-4 py-2 text-sm">
-                Cancel
-              </button>
-              <button type="submit" className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white">
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <EditFileModal
+        file={editFile}
+        name={editFileName}
+        notes={editFileNotes}
+        onNameChange={setEditFileName}
+        onNotesChange={setEditFileNotes}
+        onSubmit={handleUpdateFile}
+        onClose={() => setEditFile(null)}
+      />
 
-      {/* Secure Share Modal */}
-      {showShareModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-slate-900">Create private sharing link</h2>
-              <button type="button" onClick={() => setShowShareModal(false)} className="rounded-lg p-1.5 hover:bg-slate-100">
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            {createdShareUrl ? (
-              <div className="mt-4 space-y-4">
-                <p className="text-sm text-slate-600">
-                  Your private link is ready. It requires a click to unlock (so messaging link
-                  previews cannot consume view limits) and can be revoked anytime.
-                </p>
-                <input
-                  readOnly
-                  value={createdShareUrl}
-                  className="w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 font-mono text-xs"
-                />
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => navigator.clipboard?.writeText(createdShareUrl)}
-                    className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
-                  >
-                    Copy link
-                  </button>
-                  <a
-                    href={`https://wa.me/?text=${encodeURIComponent(`Private medical records shared via Medinexora: ${createdShareUrl}`)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-900"
-                  >
-                    <MessageCircle className="h-4 w-4" /> WhatsApp
-                  </a>
-                  <a
-                    href={`mailto:?subject=${encodeURIComponent(shareLabel)}&body=${encodeURIComponent(`Private medical documents link: ${createdShareUrl}`)}`}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-800"
-                  >
-                    <Mail className="h-4 w-4" /> Gmail / Email
-                  </a>
-                  {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
-                    <button
-                      type="button"
-                      onClick={() => navigator.share({ title: shareLabel, url: createdShareUrl }).catch(() => {})}
-                      className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm font-medium text-slate-800"
-                    >
-                      Device Share
-                    </button>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleCreateShareLink} className="mt-4 space-y-4">
-                <p className="text-xs text-slate-500">
-                  Sharing{' '}
-                  <strong>
-                    {activeSelectionFiles.length > 0 ? activeSelectionFiles.length : files.length}
-                  </strong>{' '}
-                  file(s) from <strong>{profileName}</strong>.
-                </p>
-                <div>
-                  <label className="block text-sm font-medium text-slate-800">Label</label>
-                  <input
-                    required
-                    value={shareLabel}
-                    onChange={(e) => setShareLabel(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2"
-                  />
-                </div>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700">Expires in (hours)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={168}
-                      value={shareHours}
-                      onChange={(e) => setShareHours(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700">Max views</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={50}
-                      value={shareMaxViews}
-                      onChange={(e) => setShareMaxViews(Number(e.target.value))}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700">Optional PIN</label>
-                    <input
-                      type="password"
-                      inputMode="numeric"
-                      placeholder="4–8 digits"
-                      value={sharePin}
-                      onChange={(e) => setSharePin(e.target.value)}
-                      className="mt-1 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                    />
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={shareBusy}
-                  className="w-full rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-                >
-                  {shareBusy ? 'Creating link...' : 'Generate private link'}
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
+      <ShareDocumentsModal
+        open={showShareModal}
+        profileName={profileName}
+        fileCount={activeSelectionFiles.length > 0 ? activeSelectionFiles.length : files.length}
+        shareLabel={shareLabel}
+        shareHours={shareHours}
+        shareMaxViews={shareMaxViews}
+        sharePin={sharePin}
+        createdShareUrl={createdShareUrl}
+        shareBusy={shareBusy}
+        onLabelChange={setShareLabel}
+        onHoursChange={setShareHours}
+        onMaxViewsChange={setShareMaxViews}
+        onPinChange={setSharePin}
+        onSubmit={handleCreateShareLink}
+        onClose={() => setShowShareModal(false)}
+      />
 
       <ConfirmDialog
         open={Boolean(trashFileTarget)}

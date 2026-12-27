@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Download, FileText, Folder, RotateCcw, Trash2 } from 'lucide-react';
 import { formatBytes, getDaysRemaining } from '@/lib/domain/quotas';
 import { permanentlyDeleteFolderAction, restoreFolderAction } from '@/lib/actions/folders';
-import { ConfirmDialog, StorageMeter } from '@/components/ui/primitives';
+import { ConfirmDialog, PageHeader, StorageMeter } from '@/components/ui/primitives';
 
 export interface TrashedFolder {
   id: string;
@@ -84,15 +84,13 @@ export function RecycleBinClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Recycle Bin</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Deleted files and folders remain here for <strong>30 days</strong> before automatic
-          permanent deletion. You can restore or download them anytime during that window.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Recovery Window"
+        title="Recycle Bin"
+        description="Deleted files and folders remain here for 30 days before automatic permanent deletion. You can restore or download them anytime during that window."
+      />
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5">
+      <div className="rounded-2xl border border-[#e4dfd5] bg-white p-5">
         <StorageMeter usedBytes={usedBytes} quotaBytes={quotaBytes} />
         <p className="mt-2 text-xs text-slate-500">
           Items in the Recycle Bin still count toward your 50 MB shared account quota until

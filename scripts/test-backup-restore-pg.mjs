@@ -10,7 +10,6 @@
  *  - Encrypted file manifest verify + missing file non-zero exit
  */
 import assert from 'node:assert/strict';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -32,15 +31,6 @@ function runNode(script, args, envExtra) {
     env: { ...process.env, BACKUP_ENCRYPTION_KEY: TEST_KEY, ...envExtra },
     encoding: 'utf8',
   });
-}
-
-function encryptBuf(buf) {
-  const salt = crypto.randomBytes(16);
-  const iv = crypto.randomBytes(12);
-  const key = crypto.scryptSync(TEST_KEY, salt, 32);
-  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const ct = Buffer.concat([c.update(buf), c.final()]);
-  return Buffer.concat([salt, iv, c.getAuthTag(), ct]);
 }
 
 async function addGeneratedColumnToStandin(db) {

@@ -98,12 +98,39 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 3. Delete auth user FIRST (cascades DB rows & trigger queues every file in storage_deletion_queue).
+    // 3. Immediately invalidate active caregiver grants, pending escalations,
+    //    Emergency QR tokens, and share links before deleting the auth user.
+    //    If deleteUser fails below, no documents are removed and the user is told honestly.
+    const preRevokeAt = new Date().toISOString();
+    await Promise.all([
+      admin
+        .from('caregiver_grants')
+        .update({ status: 'revoked', revoked_at: preRevokeAt })
+        .eq('owner_user_id', auth.userId)
+        .eq('status', 'active'),
+      admin
+        .from('caregiver_escalation_events')
+        .update({ status: 'cancelled', delivery_note: 'Account deletion initiated.' })
+        .eq('owner_user_id', auth.userId)
+        .eq('status', 'queued'),
+      admin
+        .from('emergency_cards')
+        .update({ revoked_at: preRevokeAt })
+        .eq('owner_user_id', auth.userId)
+        .is('revoked_at', null),
+      admin
+        .from('share_links')
+        .update({ revoked_at: preRevokeAt })
+        .eq('owner_user_id', auth.userId)
+        .is('revoked_at', null),
+    ]);
+
+    // 4. Delete auth user FIRST (cascades DB rows & trigger queues every file in storage_deletion_queue).
     // If this fails, ZERO documents in storage have been touched!
     const { error: delErr } = await admin.auth.admin.deleteUser(auth.userId);
     if (delErr) {
       return NextResponse.json(
-        { error: 'Could not delete account right now. None of your documents were removed.' },
+        { error: 'Could not delete account right now. Active shares, QR codes, and caregiver access were revoked for safety, and none of your documents were removed. Please retry.' },
         { status: 500 },
       );
     }

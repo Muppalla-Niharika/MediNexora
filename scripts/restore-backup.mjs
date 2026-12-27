@@ -137,7 +137,7 @@ if (dbEncPath) {
           [schema, name],
         );
         if (exists.rows.length === 0) {
-          throw new Error(`Target schema missing table ${tbl}. Apply tracked migrations 001-007 first.`);
+          throw new Error(`Target schema missing table ${tbl}. Apply tracked migrations 001-009 first.`);
         }
         const colRes = await client.query(
           `select column_name, is_generated

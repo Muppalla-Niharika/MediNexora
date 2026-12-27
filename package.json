@@ -19,6 +19,7 @@
     "test:assistant": "node scripts/test-assistant.mjs",
     "test:phase1": "node scripts/test-phase1.mjs",
     "test:phase2": "node scripts/test-phase2.mjs",
+    "test:phase3": "node scripts/test-phase3.mjs",
     "test:reminders": "node scripts/test-reminders-pg.mjs",
     "test:backup-rt": "node scripts/test-backup-restore-pg.mjs",
     "test:mutation": "node scripts/test-mutation-full.mjs",
