@@ -9,6 +9,7 @@ const PROTECTED_PREFIXES = [
   '/medicines',
   '/appointments',
   '/summary',
+  '/emergency-card',
   '/profile',
   '/devices',
   '/notifications',

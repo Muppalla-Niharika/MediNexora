@@ -1,7 +1,10 @@
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
-import { BrandLogo } from '@/components/ui/primitives';
+import { BrandLogo, ServiceWorkerRegistrar } from '@/components/ui/primitives';
 import { EmergencyDirectoryClient } from '@/components/features/EmergencyDirectoryClient';
+import { createServerSupabase, getActiveAuthContext } from '@/lib/supabase/server';
+
+export const dynamic = 'force-dynamic';
 
 export const metadata = {
   title: 'Emergency Helpline Directory',
@@ -9,13 +12,53 @@ export const metadata = {
     'Quick access to verified country-specific emergency numbers without signing in.',
 };
 
-export default function EmergencyPage() {
+export default async function EmergencyPage() {
+  // Gracefully load the signed-in user's emergency contacts under RLS when authenticated.
+  // Public unauthenticated visitors continue to get the full helpline directory immediately.
+  let savedContacts: Array<{ id: string; full_name: string; relationship: string; phone: string }> = [];
+  let profileName: string | null = null;
+  let signedIn = false;
+
+  try {
+    const auth = await getActiveAuthContext();
+    if (auth && auth.activeProfileId) {
+      signedIn = true;
+      const supabase = await createServerSupabase();
+      const [{ data: prof }, { data: contacts }] = await Promise.all([
+        supabase
+          .from('patient_profiles')
+          .select('full_name')
+          .eq('id', auth.activeProfileId)
+          .eq('owner_user_id', auth.userId)
+          .maybeSingle(),
+        supabase
+          .from('emergency_contacts')
+          .select('id, full_name, relationship, phone')
+          .eq('owner_user_id', auth.userId)
+          .eq('patient_profile_id', auth.activeProfileId),
+      ]);
+      profileName = prof?.full_name ?? null;
+      savedContacts = contacts ?? [];
+    }
+  } catch {
+    // Public fallback — never block emergency helpline numbers on auth/env errors
+  }
+
   return (
     <div className="min-h-screen bg-[#f8f6f2] text-[#102a43]">
+      <ServiceWorkerRegistrar />
       <header className="sticky top-0 z-20 border-b border-[#e4dfd5] bg-[#faf8f4]/95 backdrop-blur-xs">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
           <BrandLogo href="/" showTagline />
           <div className="flex items-center gap-3">
+            {signedIn && (
+              <Link
+                href="/emergency-card"
+                className="hidden text-xs font-semibold text-teal-800 hover:underline sm:inline"
+              >
+                Emergency Card &amp; QR
+              </Link>
+            )}
             <Link
               href="/dashboard"
               className="hidden text-xs font-semibold text-[#486581] hover:text-[#102a43] hover:underline sm:inline"
@@ -34,7 +77,11 @@ export default function EmergencyPage() {
       </header>
 
       <main id="main-content" className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-10">
-        <EmergencyDirectoryClient />
+        <EmergencyDirectoryClient
+          signedIn={signedIn}
+          profileName={profileName}
+          savedContacts={savedContacts}
+        />
       </main>
     </div>
   );

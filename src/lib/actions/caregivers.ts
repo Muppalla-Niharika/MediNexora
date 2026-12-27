@@ -204,6 +204,16 @@ export async function checkCaregiverEscalationsAction(profileId: string) {
   if (!auth) return { error: 'Authentication required.' };
 
   const admin = createAdminClient();
+  const { data: prefs } = await admin
+    .from('notification_preferences')
+    .select('caregiver_alerts_enabled')
+    .eq('user_id', auth.userId)
+    .maybeSingle();
+
+  if (prefs?.caregiver_alerts_enabled === false) {
+    return { ok: true, queuedCount: 0 };
+  }
+
   const [{ data: grants }, { data: logs }, { data: existing }] = await Promise.all([
     admin
       .from('caregiver_grants')

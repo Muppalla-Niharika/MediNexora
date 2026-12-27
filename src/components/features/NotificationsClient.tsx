@@ -13,6 +13,8 @@ interface Prefs {
   push_enabled: boolean;
   medicine_reminders_enabled: boolean;
   appointment_reminders_enabled: boolean;
+  refill_alerts_enabled: boolean;
+  caregiver_alerts_enabled: boolean;
   show_sensitive_details: boolean;
   lifestyle_enabled: boolean;
   lifestyle_delivery_mode: 'in_app' | 'push';
@@ -135,6 +137,8 @@ export function NotificationsClient({
     const res = await saveNotificationPreferencesAction({
       medicineRemindersEnabled: p.medicine_reminders_enabled,
       appointmentRemindersEnabled: p.appointment_reminders_enabled,
+      refillAlertsEnabled: p.refill_alerts_enabled,
+      caregiverAlertsEnabled: p.caregiver_alerts_enabled,
       showSensitiveDetails: p.show_sensitive_details,
       lifestyleEnabled: p.lifestyle_enabled,
       lifestyleDeliveryMode: p.lifestyle_delivery_mode,
@@ -249,6 +253,17 @@ export function NotificationsClient({
             <span><strong>Appointment reminders</strong> (separate from medicines)</span>
             <input type="checkbox" checked={p.appointment_reminders_enabled} onChange={(e) => setP({ ...p, appointment_reminders_enabled: e.target.checked })} className="h-5 w-5 accent-teal-700" />
           </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-sm">
+            <span><strong>Medicine refill alerts</strong> (in-app low-supply notifications)</span>
+            <input type="checkbox" checked={p.refill_alerts_enabled} onChange={(e) => setP({ ...p, refill_alerts_enabled: e.target.checked })} className="h-5 w-5 accent-teal-700" />
+          </label>
+          <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-sm">
+            <span><strong>Caregiver escalation alerts</strong> (queued only for active consented caregivers)</span>
+            <input type="checkbox" checked={p.caregiver_alerts_enabled} onChange={(e) => setP({ ...p, caregiver_alerts_enabled: e.target.checked })} className="h-5 w-5 accent-teal-700" />
+          </label>
+          <p className="text-xs text-[#486581]">
+            Time zone: <strong>{timeZone}</strong> · Quiet hours for lifestyle nudges: <strong>{p.bedtime} → {p.wake_time}</strong>. Critical medicine reminders follow your prescribed schedule.
+          </p>
           <label className="flex items-start justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-sm">
             <span>
               <strong>Show medicine &amp; hospital names on lock screen</strong>

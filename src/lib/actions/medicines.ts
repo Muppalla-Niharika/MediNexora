@@ -445,42 +445,55 @@ export async function logDoseAction(
         ? new Date(med.last_refill_alert_at).getTime()
         : 0;
       if (refill.needsRefill && now.getTime() - lastAlertMs >= 24 * 60 * 60_000) {
-        await admin
-          .from('medicines')
-          .update({ last_refill_alert_at: nowIso })
-          .eq('id', medicineId)
-          .eq('owner_user_id', auth.userId);
+        const { data: prefs } = await admin
+          .from('notification_preferences')
+          .select('refill_alerts_enabled, caregiver_alerts_enabled')
+          .eq('user_id', auth.userId)
+          .maybeSingle();
 
-        await admin.from('in_app_notifications').insert({
-          user_id: auth.userId,
-          category: 'medicine',
-          title: 'Medicine Refill Reminder',
-          body: `${med.name} is running low (${refill.reason ?? `${updatedQty} ${med.quantity_unit} left`}).`,
-        });
+        const refillEnabled = prefs?.refill_alerts_enabled !== false;
+        const caregiverEnabled = prefs?.caregiver_alerts_enabled !== false;
 
-        // Queue honest refill alert for active caregivers with refill permission
-        const { data: refillGrants } = await admin
-          .from('caregiver_grants')
-          .select('id')
-          .eq('owner_user_id', auth.userId)
-          .eq('patient_profile_id', profileId)
-          .eq('status', 'active')
-          .eq('can_receive_refill_alerts', true);
+        if (refillEnabled) {
+          await admin
+            .from('medicines')
+            .update({ last_refill_alert_at: nowIso })
+            .eq('id', medicineId)
+            .eq('owner_user_id', auth.userId);
 
-        if (refillGrants && refillGrants.length > 0) {
-          await admin.from('caregiver_escalation_events').insert(
-            refillGrants.map((g) => ({
-              owner_user_id: auth.userId,
-              patient_profile_id: profileId,
-              caregiver_grant_id: g.id,
-              medicine_id: medicineId,
-              dose_log_id: null,
-              event_type: 'refill_alert',
-              status: 'queued',
-              reason: `${med.name}: ${refill.reason ?? 'Low supply'}`,
-              delivery_note: 'Queued in MediNexora — external email/SMS delivery requires live notification setup.',
-            })),
-          );
+          await admin.from('in_app_notifications').insert({
+            user_id: auth.userId,
+            category: 'medicine',
+            title: 'Medicine Refill Reminder',
+            body: `${med.name} is running low (${refill.reason ?? `${updatedQty} ${med.quantity_unit} left`}).`,
+          });
+
+          if (caregiverEnabled) {
+            // Queue honest refill alert for active caregivers with refill permission
+            const { data: refillGrants } = await admin
+              .from('caregiver_grants')
+              .select('id')
+              .eq('owner_user_id', auth.userId)
+              .eq('patient_profile_id', profileId)
+              .eq('status', 'active')
+              .eq('can_receive_refill_alerts', true);
+
+            if (refillGrants && refillGrants.length > 0) {
+              await admin.from('caregiver_escalation_events').insert(
+                refillGrants.map((g) => ({
+                  owner_user_id: auth.userId,
+                  patient_profile_id: profileId,
+                  caregiver_grant_id: g.id,
+                  medicine_id: medicineId,
+                  dose_log_id: null,
+                  event_type: 'refill_alert',
+                  status: 'queued',
+                  reason: `${med.name}: ${refill.reason ?? 'Low supply'}`,
+                  delivery_note: 'Queued in MediNexora — external email/SMS delivery requires live notification setup.',
+                })),
+              );
+            }
+          }
         }
       }
     }

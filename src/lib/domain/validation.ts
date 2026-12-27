@@ -194,6 +194,8 @@ export const shareLinkSchema = z.object({
 export const notificationPrefsSchema = z.object({
   medicineRemindersEnabled: z.boolean(),
   appointmentRemindersEnabled: z.boolean(),
+  refillAlertsEnabled: z.boolean().default(true),
+  caregiverAlertsEnabled: z.boolean().default(true),
   showSensitiveDetails: z.boolean(),
   lifestyleEnabled: z.boolean(),
   lifestyleDeliveryMode: z.enum(['in_app', 'push']),
@@ -209,4 +211,28 @@ export const notificationPrefsSchema = z.object({
   wakeTime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
   bedtime: z.string().regex(/^([01]\d|2[0-3]):([0-5]\d)$/),
   maxLifestylePerDay: z.number().int().min(1).max(8),
+});
+
+export const emergencyCardSchema = z.object({
+  includeBloodGroup: z.boolean(),
+  includeAllergies: z.boolean(),
+  includeMedicines: z.boolean(),
+  includeConditions: z.boolean(),
+  includeSurgeries: z.boolean(),
+  includeEmergencyContact: z.boolean(),
+  emergencyNote: z.string().trim().max(400).optional().or(z.literal('')),
+  expiresInDays: z.number().int().min(1).max(365).nullable().optional(),
+});
+
+export const doctorSummaryRequestSchema = z.object({
+  includeDemographics: z.boolean().default(true),
+  includeAllergies: z.boolean().default(true),
+  includeConditions: z.boolean().default(true),
+  includeSurgeries: z.boolean().default(true),
+  includeMedicines: z.boolean().default(true),
+  includeEmergencyContact: z.boolean().default(true),
+  includeExperienceNotes: z.boolean().default(false),
+  selectedAppointmentIds: z.array(z.string().uuid()).max(20).default([]),
+  selectedFileIds: z.array(z.string().uuid()).max(30).default([]),
+  doctorQuestions: z.string().trim().max(1500).optional().or(z.literal('')),
 });

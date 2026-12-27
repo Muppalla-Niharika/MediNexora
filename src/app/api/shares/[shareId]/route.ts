@@ -15,14 +15,28 @@ export async function DELETE(
 
   const { shareId } = await context.params;
   const admin = createAdminClient();
-  const { error } = await admin
+  const { data: revoked, error } = await admin
     .from('share_links')
     .update({ revoked_at: new Date().toISOString() })
     .eq('id', shareId)
-    .eq('owner_user_id', auth.userId);
+    .eq('owner_user_id', auth.userId)
+    .select('id, patient_profile_id')
+    .maybeSingle();
 
-  if (error) {
-    return NextResponse.json({ error: 'Could not revoke share link.' }, { status: 500 });
+  if (error || !revoked) {
+    return NextResponse.json({ error: error ? 'Could not revoke share link.' : 'Share link not found.' }, { status: error ? 500 : 404 });
+  }
+
+  try {
+    await admin.from('share_access_events').insert({
+      share_link_id: revoked.id,
+      owner_user_id: auth.userId,
+      patient_profile_id: revoked.patient_profile_id,
+      event_type: 'revoked',
+      viewer_hint: 'Revoked by account owner',
+    });
+  } catch {
+    // non-blocking access log
   }
 
   await logAuditEvent({

@@ -6,6 +6,7 @@ import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-li
 import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
+import { parseUserAgent } from '@/lib/security/device-session';
 
 /**
  * Public click-through unlock endpoint for temporary medical share links.
@@ -38,6 +39,28 @@ export async function POST(
     const admin = createAdminClient();
     const tokenHash = hashToken(token);
     const nowIso = new Date().toISOString();
+    const uaInfo = parseUserAgent(request.headers.get('user-agent'));
+    const viewerHint =
+      uaInfo.browserFamily && uaInfo.osFamily
+        ? `${uaInfo.browserFamily} on ${uaInfo.osFamily}`
+        : uaInfo.deviceLabel || null;
+
+    const recordAccessEvent = async (
+      shareRow: { id: string; owner_user_id: string; patient_profile_id: string },
+      eventType: 'viewed' | 'pin_failed' | 'locked' | 'expired_attempt',
+    ) => {
+      try {
+        await admin.from('share_access_events').insert({
+          share_link_id: shareRow.id,
+          owner_user_id: shareRow.owner_user_id,
+          patient_profile_id: shareRow.patient_profile_id,
+          event_type: eventType,
+          viewer_hint: viewerHint ? viewerHint.slice(0, 120) : null,
+        });
+      } catch {
+        // non-blocking access log
+      }
+    };
 
     const { data: share } = await admin
       .from('share_links')
@@ -48,6 +71,9 @@ export async function POST(
       .maybeSingle();
 
     if (!share || share.revoked_at || share.expires_at <= nowIso) {
+      if (share && !share.revoked_at && share.expires_at <= nowIso) {
+        await recordAccessEvent(share, 'expired_attempt');
+      }
       return NextResponse.json(
         { error: 'This sharing link is invalid, expired, or has been revoked.' },
         { status: 404 },
@@ -99,6 +125,7 @@ export async function POST(
         const locked = reservation.locked === true;
         const remaining = reservation.remaining_attempts ?? 0;
 
+        await recordAccessEvent(share, locked ? 'locked' : 'pin_failed');
         await logAuditEvent({
           userId: share.owner_user_id,
           eventType: locked ? 'share_link_locked_pin' : 'share_link_pin_failed',
@@ -156,6 +183,7 @@ export async function POST(
         })),
     );
 
+    await recordAccessEvent(share, 'viewed');
     await logAuditEvent({
       userId: share.owner_user_id,
       eventType: 'share_link_viewed',

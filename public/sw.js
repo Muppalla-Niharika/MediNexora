@@ -1,13 +1,68 @@
 // Medinexora Service Worker
-// iOS Safari requirement: every push event MUST immediately call showNotification()
-// or Safari can permanently revoke Web Push permission for this origin.
+// 1. iOS Safari requirement: every push event MUST immediately call showNotification().
+// 2. Offline Emergency Assistance: caches ONLY the public /emergency page & icons.
+//    NEVER caches private authenticated routes (/dashboard, /folders, /api/*, /card/*).
 
-self.addEventListener('install', () => {
-  self.skipWaiting();
+const EMERGENCY_CACHE = 'mnx-emergency-v1';
+const PUBLIC_OFFLINE_ASSETS = ['/emergency', '/manifest.json', '/icons/icon-192.svg'];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(EMERGENCY_CACHE)
+      .then((cache) => cache.addAll(PUBLIC_OFFLINE_ASSETS).catch(() => {}))
+      .then(() => self.skipWaiting()),
+  );
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim());
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('mnx-emergency-') && k !== EMERGENCY_CACHE)
+            .map((k) => caches.delete(k)),
+        ),
+      )
+      .then(() => self.clients.claim()),
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+
+  let url;
+  try {
+    url = new URL(req.url);
+  } catch {
+    return;
+  }
+  if (url.origin !== self.location.origin) return;
+
+  // Strictly limit offline caching to the public /emergency route & manifest/icon
+  if (url.pathname === '/emergency') {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const clone = res.clone();
+            caches.open(EMERGENCY_CACHE).then((cache) => cache.put('/emergency', clone)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => caches.match('/emergency').then((cached) => cached || new Response('Offline — please dial your local emergency number directly (112, 911, 999, or 000).', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } }))),
+    );
+    return;
+  }
+
+  if (url.pathname === '/manifest.json' || url.pathname === '/icons/icon-192.svg') {
+    event.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req)),
+    );
+  }
 });
 
 self.addEventListener('push', (event) => {

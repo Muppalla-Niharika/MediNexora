@@ -11,6 +11,13 @@ import {
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 import { allocateUniqueZipEntryName } from '@/lib/domain/reminder-policy';
 
+interface ShareAccessEvent {
+  id: string;
+  eventType: string;
+  accessedAt: string;
+  viewerHint: string | null;
+}
+
 interface ShareRow {
   id: string;
   label: string;
@@ -20,6 +27,8 @@ interface ShareRow {
   maxViews: number;
   expiresAt: string;
   revokedAt: string | null;
+  lockedAt?: string | null;
+  events?: ShareAccessEvent[];
 }
 
 interface MfaFactor {
@@ -408,37 +417,87 @@ export function SettingsClient({
         )}
       </section>
 
-      {/* Active Sharing Links */}
-      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Temporary Sharing Links</h2>
+      {/* Active Sharing Links & Access History */}
+      <section className="space-y-3 rounded-2xl border border-[#e4dfd5] bg-white p-6">
+        <h2 className="text-lg font-semibold text-[#102a43]">
+          Temporary Sharing Links &amp; Access History
+        </h2>
+        <p className="text-xs text-[#486581]">
+          Viewer browser/device hints are shown only when sent by the viewer’s browser. Raw IP
+          addresses and public document URLs are never exposed.
+        </p>
         {activeShares.length === 0 ? (
-          <p className="text-sm text-slate-500">No sharing links created yet.</p>
+          <p className="text-sm text-[#627d98]">No sharing links created yet.</p>
         ) : (
-          <div className="space-y-2">
-            {activeShares.map((s) => (
-              <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3.5 text-sm">
-                <div>
-                  <p className="font-semibold text-slate-900">{s.label}</p>
-                  <p className="text-xs text-slate-500">
-                    {s.fileCount} file(s) · {s.hasPin ? 'PIN protected' : 'No PIN'} · Views: {s.viewCount}/{s.maxViews} · Expires {new Date(s.expiresAt).toLocaleString('en-IN', { timeZone: timezone })} ({timezone})
-                  </p>
+          <div className="space-y-3">
+            {activeShares.map((s) => {
+              const isExpired = new Date(s.expiresAt).getTime() <= Date.now();
+              const statusLabel = s.revokedAt
+                ? 'Revoked'
+                : s.lockedAt
+                  ? 'Locked (PIN)'
+                  : isExpired
+                    ? 'Expired'
+                    : 'Active';
+              const statusClass = s.revokedAt || s.lockedAt
+                ? 'bg-red-100 text-red-800'
+                : isExpired
+                  ? 'bg-slate-200 text-slate-700'
+                  : 'bg-[#eefaf7] text-teal-900';
+
+              return (
+                <div key={s.id} className="space-y-2.5 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-semibold text-[#102a43]">{s.label}</p>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${statusClass}`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-[#486581]">
+                        {s.fileCount} file(s) · {s.hasPin ? 'PIN protected' : 'No PIN'} · Views: {s.viewCount}/{s.maxViews} · Expires {new Date(s.expiresAt).toLocaleString('en-IN', { timeZone: timezone })} ({timezone})
+                      </p>
+                    </div>
+                    {!s.revokedAt && !isExpired && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch(`/api/shares/${s.id}`, { method: 'DELETE' });
+                          router.refresh();
+                        }}
+                        className="rounded-lg border border-red-200 bg-[#fef3f2] px-3 py-1.5 text-xs font-semibold text-[#b42318] hover:bg-red-100"
+                      >
+                        Revoke now
+                      </button>
+                    )}
+                  </div>
+
+                  {s.events && s.events.length > 0 && (
+                    <div className="border-t border-[#e4dfd5] pt-2">
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#627d98]">
+                        Access History ({s.events.length})
+                      </p>
+                      <ul className="mt-1.5 space-y-1 text-xs text-[#334e68]">
+                        {s.events.slice(0, 8).map((ev) => (
+                          <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2">
+                            <span>
+                              <strong className="uppercase text-[#102a43]">
+                                {ev.eventType.replace('_', ' ')}
+                              </strong>
+                              {ev.viewerHint ? ` · ${ev.viewerHint}` : ' · Device info unavailable'}
+                            </span>
+                            <span className="text-[11px] text-[#627d98]">
+                              {new Date(ev.accessedAt).toLocaleString('en-IN', { timeZone: timezone })}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
                 </div>
-                {s.revokedAt ? (
-                  <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-xs font-semibold text-slate-700">Revoked</span>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await fetch(`/api/shares/${s.id}`, { method: 'DELETE' });
-                      router.refresh();
-                    }}
-                    className="rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-800"
-                  >
-                    Revoke now
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

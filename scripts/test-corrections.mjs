@@ -233,7 +233,8 @@ test('N3: Migrations 004 & 005 never set active medicines next_run_at = now()', 
 
 test('N5: Dashboard, Appointments, Medicines, Summary pass explicit timeZone', () => {
   assert.match(fs.readFileSync('src/app/(app)/dashboard/page.tsx', 'utf8'), /timeZone:\s*userTimeZone/);
-  assert.match(fs.readFileSync('src/app/(app)/summary/page.tsx', 'utf8'), /timeZone:\s*auth\.timezone/);
+  assert.match(fs.readFileSync('src/app/(app)/summary/page.tsx', 'utf8'), /timeZone=\{auth\.timezone\}/);
+  assert.match(fs.readFileSync('src/components/features/SummaryClient.tsx', 'utf8'), /timeZone,\s*dateStyle:/);
   assert.match(fs.readFileSync('src/components/features/AppointmentsClient.tsx', 'utf8'), /timeZone,\s*dateStyle:/);
 });
 

@@ -25,6 +25,8 @@ export async function saveNotificationPreferencesAction(raw: Record<string, unkn
       user_id: auth.userId,
       medicine_reminders_enabled: d.medicineRemindersEnabled,
       appointment_reminders_enabled: d.appointmentRemindersEnabled,
+      refill_alerts_enabled: d.refillAlertsEnabled,
+      caregiver_alerts_enabled: d.caregiverAlertsEnabled,
       show_sensitive_details: d.showSensitiveDetails,
       lifestyle_enabled: d.lifestyleEnabled,
       lifestyle_delivery_mode: d.lifestyleDeliveryMode,

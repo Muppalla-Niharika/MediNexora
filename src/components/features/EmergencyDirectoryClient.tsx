@@ -35,11 +35,28 @@ const CATEGORY_LABEL: Record<string, { label: string; style: string }> = {
   },
 };
 
-export function EmergencyDirectoryClient() {
+export function EmergencyDirectoryClient({
+  signedIn = false,
+  profileName = null,
+  savedContacts = [],
+}: {
+  signedIn?: boolean;
+  profileName?: string | null;
+  savedContacts?: Array<{ id: string; full_name: string; relationship: string; phone: string }>;
+}) {
   const [countryCode, setCountryCode] = useState('IN');
+  const [isOffline, setIsOffline] = useState(false);
 
   useEffect(() => {
     setCountryCode(detectDefaultCountryCode());
+    const syncOnline = () => setIsOffline(!navigator.onLine);
+    syncOnline();
+    window.addEventListener('online', syncOnline);
+    window.addEventListener('offline', syncOnline);
+    return () => {
+      window.removeEventListener('online', syncOnline);
+      window.removeEventListener('offline', syncOnline);
+    };
   }, []);
 
   const selected =
@@ -50,6 +67,41 @@ export function EmergencyDirectoryClient() {
   return (
     <div className="space-y-6">
       {/* Immediate Call Alert */}
+      {isOffline && (
+        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-xs font-semibold text-amber-950">
+          You appear to be offline. Cached national emergency numbers remain available below — dial
+          directly using your phone app. Private records are never cached offline for security.
+        </div>
+      )}
+
+      {signedIn && savedContacts.length > 0 && (
+        <section className="rounded-2xl border border-teal-200 bg-[#eefaf7] p-5">
+          <h2 className="text-sm font-bold text-teal-950">
+            Saved Emergency Contacts {profileName ? `— ${profileName}` : ''}
+          </h2>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {savedContacts.map((c) => (
+              <div
+                key={c.id}
+                className="flex items-center justify-between gap-3 rounded-xl border border-teal-200 bg-white px-4 py-3"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-[#102a43]">{c.full_name}</p>
+                  <p className="text-xs text-[#486581]">{c.relationship}</p>
+                </div>
+                <a
+                  href={`tel:${c.phone}`}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#102a43] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1d3e5e]"
+                >
+                  <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+                  {c.phone}
+                </a>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <div className="rounded-3xl border border-red-300 bg-[#fef3f2] p-6 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
@@ -184,6 +236,14 @@ export function EmergencyDirectoryClient() {
             </p>
           </div>
           <div className="mt-4 flex flex-wrap gap-2.5">
+            {signedIn && (
+              <Link
+                href="/emergency-card"
+                className="rounded-xl bg-[#b42318] px-4 py-2 text-sm font-semibold text-white hover:bg-[#912018]"
+              >
+                Emergency Card &amp; QR
+              </Link>
+            )}
             <Link
               href="/summary"
               className="rounded-xl bg-[#102a43] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1d3e5e]"
@@ -209,7 +269,8 @@ export function EmergencyDirectoryClient() {
         <p className="mt-1.5">
           Regional numbers and state services can change; verify local numbers with official
           government directories. Medinexora does not dispatch ambulances or provide medical
-          diagnosis. Offline caching of this emergency directory is planned next.
+          diagnosis. This public helpline page is cached for offline use by your browser’s service
+          worker once visited; private account data is never cached offline.
         </p>
       </div>
     </div>
