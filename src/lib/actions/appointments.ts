@@ -61,6 +61,8 @@ export async function saveAppointmentAction(
     folder_id: parsed.data.folderId || null,
     relevant_allergies: parsed.data.relevantAllergies || null,
     notes: parsed.data.notes || null,
+    experience_notes: parsed.data.experienceNotes || null,
+    experience_notes_shareable: Boolean(parsed.data.experienceNotesShareable),
     reminder_minutes_before: parsed.data.reminderMinutesBefore,
     needs_time_review: false,
   };

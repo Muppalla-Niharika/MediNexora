@@ -12,6 +12,10 @@ import {
   updateProfileAction,
 } from '@/lib/actions/profiles';
 import { calculateExactAge, isTeen15To17 } from '@/lib/domain/age';
+import {
+  CaregiverGrantsSection,
+  type CaregiverGrantRow,
+} from '@/components/features/CaregiverGrantsSection';
 
 interface ProfileRow {
   id: string;
@@ -51,6 +55,7 @@ export function ProfileClient({
   activeProfile,
   emergencyContact,
   allergies,
+  caregiverGrants = [],
 }: {
   email: string;
   timeZone: string;
@@ -58,6 +63,7 @@ export function ProfileClient({
   activeProfile: ProfileRow;
   emergencyContact: ContactRow | null;
   allergies: AllergyRow[];
+  caregiverGrants?: CaregiverGrantRow[];
 }) {
   const router = useRouter();
   const [msg, setMsg] = useState('');
@@ -370,6 +376,14 @@ export function ProfileClient({
           Save emergency contact
         </button>
       </form>
+
+      {/* Caregiver Access, Consent & Revocation */}
+      <CaregiverGrantsSection
+        profileId={activeProfile.id}
+        profileName={activeProfile.full_name}
+        timeZone={timeZone}
+        grants={caregiverGrants}
+      />
 
       {/* Allergies Section */}
       <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">

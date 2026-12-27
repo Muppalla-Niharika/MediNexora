@@ -1,16 +1,39 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Check, Pause, Play, Plus, Square, Trash2, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  BellRing,
+  Check,
+  Clock,
+  PackagePlus,
+  Pause,
+  Play,
+  Plus,
+  Square,
+  Trash2,
+  X,
+} from 'lucide-react';
 import {
   confirmMedicineScheduleAction,
   deleteMedicineAction,
   logDoseAction,
+  refillMedicineAction,
   saveMedicineAction,
   setMedicineStatusAction,
 } from '@/lib/actions/medicines';
+import {
+  cancelEscalationEventAction,
+  checkCaregiverEscalationsAction,
+} from '@/lib/actions/caregivers';
 import { computeUpcomingDoseSlots, DAY_LABELS } from '@/lib/domain/schedule';
+import {
+  ALLOWED_SNOOZE_MINUTES,
+  buildWeeklyAdherence,
+  calculateRefillEstimate,
+  MAX_SNOOZES_PER_DOSE,
+} from '@/lib/domain/adherence';
 
 interface MedicineRow {
   id: string;
@@ -25,17 +48,46 @@ interface MedicineRow {
   status: 'active' | 'paused' | 'stopped';
   next_run_at: string | null;
   needs_schedule_review?: boolean;
+  quantity_remaining?: number | string | null;
+  quantity_unit?: string | null;
+  dose_quantity?: number | string | null;
+  refill_threshold?: number | string | null;
+  refill_threshold_days?: number | null;
 }
 
 interface DoseLogRow {
   id: string;
   medicine_id: string;
   scheduled_for: string;
-  status: 'taken' | 'missed' | 'skipped' | 'reminded' | 'unconfirmed' | 'delivery_failed';
+  status: 'taken' | 'missed' | 'skipped' | 'snoozed' | 'reminded' | 'unconfirmed' | 'delivery_failed';
   delivery_status: string;
   delivery_attempts: number;
   last_delivery_error: string | null;
   acted_at: string;
+  snoozed_until?: string | null;
+  snooze_count?: number | null;
+}
+
+interface ActiveCaregiverRow {
+  id: string;
+  caregiver_name: string;
+  relationship: string;
+  status: string;
+  can_receive_missed_dose_alerts: boolean;
+  can_receive_refill_alerts: boolean;
+  escalation_delay_minutes: number;
+}
+
+interface EscalationEventRow {
+  id: string;
+  caregiver_grant_id: string;
+  medicine_id: string | null;
+  event_type: string;
+  status: string;
+  reason: string;
+  scheduled_for: string | null;
+  escalated_at: string;
+  delivery_note: string | null;
 }
 
 export function MedicinesClient({
@@ -45,6 +97,8 @@ export function MedicinesClient({
   medicines,
   doseLogs,
   folders,
+  activeCaregivers = [],
+  escalationEvents = [],
 }: {
   profileId: string;
   profileName: string;
@@ -52,6 +106,8 @@ export function MedicinesClient({
   medicines: MedicineRow[];
   doseLogs: DoseLogRow[];
   folders: Array<{ id: string; name: string }>;
+  activeCaregivers?: ActiveCaregiverRow[];
+  escalationEvents?: EscalationEventRow[];
 }) {
   const router = useRouter();
   const [showForm, setShowForm] = useState(false);
@@ -65,11 +121,59 @@ export function MedicinesClient({
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
   const [endDate, setEndDate] = useState('');
+  const [quantityRemaining, setQuantityRemaining] = useState('');
+  const [quantityUnit, setQuantityUnit] = useState<'tablets' | 'capsules' | 'ml' | 'drops' | 'doses'>('tablets');
+  const [doseQuantity, setDoseQuantity] = useState('1');
+  const [refillThreshold, setRefillThreshold] = useState('');
+  const [refillThresholdDays, setRefillThresholdDays] = useState('5');
+  const [refillInputMap, setRefillInputMap] = useState<Record<string, string>>({});
+  const [snoozeOpenKey, setSnoozeOpenKey] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
   const medNameMap = new Map(medicines.map((m) => [m.id, m.name]));
-  const logLookup = new Map(doseLogs.map((l) => [`${l.medicine_id}:${new Date(l.scheduled_for).toISOString()}`, l]));
+  const caregiverNameMap = new Map(activeCaregivers.map((c) => [c.id, c.caregiver_name]));
+  const logLookup = new Map(
+    doseLogs.map((l) => [`${l.medicine_id}:${new Date(l.scheduled_for).toISOString()}`, l]),
+  );
+
+  const weekly = useMemo(
+    () =>
+      buildWeeklyAdherence({
+        medicines,
+        doseLogs,
+        timeZone,
+      }),
+    [medicines, doseLogs, timeZone],
+  );
+
+  const refillAlerts = useMemo(
+    () =>
+      medicines
+        .map((m) => ({
+          medicine: m,
+          estimate: calculateRefillEstimate({
+            quantityRemaining:
+              m.quantity_remaining !== null && m.quantity_remaining !== undefined
+                ? Number(m.quantity_remaining)
+                : null,
+            quantityUnit: m.quantity_unit ?? 'tablets',
+            doseQuantity: Number(m.dose_quantity ?? 1),
+            timesOfDay: m.times_of_day,
+            daysOfWeek: m.days_of_week,
+            refillThreshold:
+              m.refill_threshold !== null && m.refill_threshold !== undefined
+                ? Number(m.refill_threshold)
+                : null,
+            refillThresholdDays: Number(m.refill_threshold_days ?? 5),
+            timeZone,
+            status: m.status,
+            endDate: m.end_date,
+          }),
+        }))
+        .filter((x) => x.estimate.needsRefill),
+    [medicines, timeZone],
+  );
 
   function resetForm() {
     setEditId(null);
@@ -81,6 +185,11 @@ export function MedicinesClient({
     setDaysOfWeek([0, 1, 2, 3, 4, 5, 6]);
     setStartDate(new Date().toISOString().slice(0, 10));
     setEndDate('');
+    setQuantityRemaining('');
+    setQuantityUnit('tablets');
+    setDoseQuantity('1');
+    setRefillThreshold('');
+    setRefillThresholdDays('5');
     setShowForm(false);
   }
 
@@ -94,6 +203,19 @@ export function MedicinesClient({
     setDaysOfWeek(m.days_of_week);
     setStartDate(m.start_date);
     setEndDate(m.end_date ?? '');
+    setQuantityRemaining(
+      m.quantity_remaining !== null && m.quantity_remaining !== undefined
+        ? String(m.quantity_remaining)
+        : '',
+    );
+    setQuantityUnit((m.quantity_unit as typeof quantityUnit) ?? 'tablets');
+    setDoseQuantity(String(m.dose_quantity ?? 1));
+    setRefillThreshold(
+      m.refill_threshold !== null && m.refill_threshold !== undefined
+        ? String(m.refill_threshold)
+        : '',
+    );
+    setRefillThresholdDays(String(m.refill_threshold_days ?? 5));
     setShowForm(true);
   }
 
@@ -112,6 +234,9 @@ export function MedicinesClient({
     e.preventDefault();
     setError('');
     setMsg('');
+    const parsedQty = quantityRemaining.trim() === '' ? null : Number(quantityRemaining);
+    const parsedThreshold = refillThreshold.trim() === '' ? null : Number(refillThreshold);
+
     const res = await saveMedicineAction(profileId, editId, {
       name,
       dosage,
@@ -121,6 +246,11 @@ export function MedicinesClient({
       daysOfWeek,
       startDate,
       endDate,
+      quantityRemaining: parsedQty,
+      quantityUnit,
+      doseQuantity: Number(doseQuantity || 1),
+      refillThreshold: parsedThreshold,
+      refillThresholdDays: Number(refillThresholdDays || 5),
     });
     if (res.error) {
       setError(res.error);
@@ -134,14 +264,35 @@ export function MedicinesClient({
   async function handleLogDose(
     medicineId: string,
     scheduledForIso: string,
-    status: 'taken' | 'missed' | 'skipped',
+    status: 'taken' | 'missed' | 'skipped' | 'snoozed',
+    snoozeMinutes?: number,
   ) {
     setError('');
-    const res = await logDoseAction(profileId, medicineId, status, scheduledForIso);
+    setMsg('');
+    const res = await logDoseAction(profileId, medicineId, status, scheduledForIso, undefined, snoozeMinutes);
     if (res.error) {
       setError(res.error);
       return;
     }
+    setSnoozeOpenKey(null);
+    if (status === 'snoozed' && snoozeMinutes) {
+      setMsg(`Dose snoozed for ${snoozeMinutes} minutes.`);
+    }
+    router.refresh();
+  }
+
+  async function handleRefill(medicineId: string) {
+    const raw = refillInputMap[medicineId] ?? '';
+    const amount = Number(raw);
+    setError('');
+    setMsg('');
+    const res = await refillMedicineAction(medicineId, amount);
+    if (res.error) {
+      setError(res.error);
+      return;
+    }
+    setRefillInputMap((prev) => ({ ...prev, [medicineId]: '' }));
+    setMsg(`Supply updated to ${res.quantityRemaining} ${res.unit}.`);
     router.refresh();
   }
 
@@ -149,50 +300,153 @@ export function MedicinesClient({
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Medicine Reminders</h1>
-          <p className="text-sm text-slate-600">
+          <h1 className="text-2xl font-bold text-[#102a43]">Medicine Reminders</h1>
+          <p className="text-sm text-[#486581]">
             Schedule for <strong>{profileName}</strong> ({timeZone}). Enter only medicines and
-            dosages prescribed by your doctor. Every response is linked to its exact scheduled dose.
+            dosages prescribed by your doctor. Track supply, snooze doses, and review weekly adherence.
           </p>
         </div>
         <button
           type="button"
           onClick={() => (showForm ? resetForm() : setShowForm(true))}
-          className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+          className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1d3e5e]"
         >
           <Plus className="h-4 w-4" />
           Add medicine
         </button>
       </div>
 
-      {msg && <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{msg}</div>}
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      {msg && (
+        <div className="rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">
+          {msg}
+        </div>
+      )}
+      {error && (
+        <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
+          {error}
+        </div>
+      )}
+
+      {/* Refill Alerts Summary */}
+      {refillAlerts.length > 0 && (
+        <section className="rounded-2xl border border-amber-300 bg-amber-50 p-5">
+          <div className="flex items-center gap-2 text-amber-950">
+            <AlertTriangle className="h-5 w-5 text-amber-700" aria-hidden="true" />
+            <h2 className="text-base font-semibold">
+              Refill Alerts ({refillAlerts.length})
+            </h2>
+          </div>
+          <ul className="mt-3 space-y-2 text-sm text-amber-950">
+            {refillAlerts.map(({ medicine, estimate }) => (
+              <li
+                key={medicine.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2.5"
+              >
+                <div>
+                  <strong>{medicine.name}</strong> —{' '}
+                  <span className={estimate.severity === 'critical' ? 'font-semibold text-[#b42318]' : 'text-amber-900'}>
+                    {estimate.reason}
+                  </span>
+                  {estimate.estimatedRunOutDate && (
+                    <span className="ml-2 text-xs text-[#627d98]">
+                      (Est. run-out: {estimate.estimatedRunOutDate})
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                    estimate.severity === 'critical'
+                      ? 'bg-red-100 text-red-800'
+                      : 'bg-amber-100 text-amber-900'
+                  }`}
+                >
+                  {estimate.severity}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {/* 7-Day Rolling Weekly Adherence View */}
+      <section className="rounded-2xl border border-[#e4dfd5] bg-white p-5 sm:p-6">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-base font-semibold text-[#102a43]">
+              7-Day Adherence View ({timeZone})
+            </h2>
+            <p className="text-xs text-[#486581]">
+              Unconfirmed and delivery-failed alerts stay separate from genuinely missed doses.
+            </p>
+          </div>
+          <div className="rounded-xl bg-[#eefaf7] px-3.5 py-1.5 text-sm font-bold text-teal-900">
+            {weekly.adherencePct !== null
+              ? `${weekly.adherencePct}% taken (${weekly.taken}/${weekly.totalDue})`
+              : 'No due doses yet'}
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-7 gap-2">
+          {weekly.days.map((d) => {
+            const pct =
+              d.totalScheduled - d.upcoming > 0
+                ? Math.round((d.taken / (d.totalScheduled - d.upcoming)) * 100)
+                : null;
+            return (
+              <div
+                key={d.dateStr}
+                className={`rounded-xl border p-2.5 text-center ${
+                  d.isToday ? 'border-teal-500 bg-[#eefaf7]' : 'border-[#e4dfd5] bg-[#faf8f4]'
+                }`}
+              >
+                <p className="text-[11px] font-bold uppercase text-[#102a43]">{d.dayLabel}</p>
+                <p className="text-[10px] text-[#627d98]">{d.dateStr.slice(5)}</p>
+                <p className="mt-1.5 text-sm font-bold text-[#102a43]">
+                  {pct !== null ? `${pct}%` : '—'}
+                </p>
+                <p className="mt-0.5 text-[10px] text-[#486581]">
+                  {d.taken}✓ {d.missed}✕ {d.unconfirmed}?
+                </p>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2 text-[11px] font-medium text-[#334e68]">
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-emerald-900">Taken: {weekly.taken}</span>
+          <span className="rounded-full bg-red-50 px-2.5 py-1 text-red-800">Missed: {weekly.missed}</span>
+          <span className="rounded-full bg-slate-100 px-2.5 py-1 text-slate-700">Skipped: {weekly.skipped}</span>
+          <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-indigo-800">Snoozed: {weekly.snoozed}</span>
+          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-amber-900">Unconfirmed: {weekly.unconfirmed}</span>
+          <span className="rounded-full bg-rose-50 px-2.5 py-1 text-rose-900">Delivery failed: {weekly.deliveryFailed}</span>
+        </div>
+      </section>
 
       {showForm && (
         <form onSubmit={handleSave} className="space-y-4 rounded-2xl border border-teal-200 bg-white p-6 shadow-xs">
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-[#102a43]">
             {editId ? 'Edit medicine reminder' : `New medicine reminder (${profileName})`}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-700">Medicine name *</label>
-              <input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+              <label className="block text-sm font-medium text-[#334e68]">Medicine name *</label>
+              <input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700">Prescribed dosage *</label>
-              <input required value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="As prescribed (e.g., 1 tablet)" className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+              <label className="block text-sm font-medium text-[#334e68]">Prescribed dosage *</label>
+              <input required value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="As prescribed (e.g., 1 tablet)" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700">Start date *</label>
-              <input type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+              <label className="block text-sm font-medium text-[#334e68]">Start date *</label>
+              <input type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700">End date (optional)</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+              <label className="block text-sm font-medium text-[#334e68]">End date (optional)</label>
+              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700">Related folder (optional)</label>
-              <select value={folderId} onChange={(e) => setFolderId(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5">
+              <label className="block text-sm font-medium text-[#334e68]">Related folder (optional)</label>
+              <select value={folderId} onChange={(e) => setFolderId(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2.5">
                 <option value="">None</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>{f.name}</option>
@@ -200,14 +454,83 @@ export function MedicinesClient({
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700">Notes / instructions</label>
-              <input value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g., After breakfast" className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+              <label className="block text-sm font-medium text-[#334e68]">Notes / instructions</label>
+              <input value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g., After breakfast" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
+            </div>
+          </div>
+
+          {/* Quantity Tracking & Refill Alert Settings */}
+          <div className="space-y-3 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-4">
+            <p className="text-sm font-semibold text-[#102a43]">
+              Tablet / Supply Quantity &amp; Refill Alert (Optional)
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <div>
+                <label className="block text-xs font-medium text-[#486581]">Remaining qty</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={quantityRemaining}
+                  onChange={(e) => setQuantityRemaining(e.target.value)}
+                  placeholder="e.g., 30"
+                  className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#486581]">Unit</label>
+                <select
+                  value={quantityUnit}
+                  onChange={(e) => setQuantityUnit(e.target.value as typeof quantityUnit)}
+                  className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
+                >
+                  <option value="tablets">tablets</option>
+                  <option value="capsules">capsules</option>
+                  <option value="ml">ml</option>
+                  <option value="drops">drops</option>
+                  <option value="doses">doses</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#486581]">Qty per dose</label>
+                <input
+                  type="number"
+                  min={0.1}
+                  step="any"
+                  value={doseQuantity}
+                  onChange={(e) => setDoseQuantity(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#486581]">Alert at qty ≤</label>
+                <input
+                  type="number"
+                  min={0}
+                  step="any"
+                  value={refillThreshold}
+                  onChange={(e) => setRefillThreshold(e.target.value)}
+                  placeholder="Optional"
+                  className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-[#486581]">Alert days left ≤</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={refillThresholdDays}
+                  onChange={(e) => setRefillThresholdDays(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
+                />
+              </div>
             </div>
           </div>
 
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-slate-700">Days of the week *</label>
+              <label className="text-sm font-medium text-[#334e68]">Days of the week *</label>
               <button type="button" onClick={() => setDaysOfWeek([0, 1, 2, 3, 4, 5, 6])} className="text-xs font-semibold text-teal-800 hover:underline">
                 Select all 7 days
               </button>
@@ -220,8 +543,8 @@ export function MedicinesClient({
                   onClick={() => toggleDay(idx)}
                   className={`rounded-xl border px-3.5 py-2 text-sm font-semibold transition ${
                     daysOfWeek.includes(idx)
-                      ? 'border-teal-700 bg-teal-700 text-white'
-                      : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                      ? 'border-[#102a43] bg-[#102a43] text-white'
+                      : 'border-[#d9d2c5] bg-white text-[#334e68] hover:bg-[#f8f6f2]'
                   }`}
                 >
                   {label}
@@ -231,14 +554,14 @@ export function MedicinesClient({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-700">Reminder times *</label>
+            <label className="block text-sm font-medium text-[#334e68]">Reminder times *</label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <input type="time" value={timeInput} onChange={(e) => setTimeInput(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-              <button type="button" onClick={addTime} className="rounded-xl border border-teal-300 bg-teal-50 px-3 py-2 text-sm font-semibold text-teal-900">
+              <input type="time" value={timeInput} onChange={(e) => setTimeInput(e.target.value)} className="rounded-xl border border-[#d9d2c5] px-3 py-2 text-sm" />
+              <button type="button" onClick={addTime} className="rounded-xl border border-teal-300 bg-[#eefaf7] px-3 py-2 text-sm font-semibold text-teal-900">
                 Add time
               </button>
               {timesOfDay.map((t) => (
-                <span key={t} className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-800">
+                <span key={t} className="inline-flex items-center gap-1 rounded-full bg-[#f1ede6] px-3 py-1 text-sm font-medium text-[#102a43]">
                   {t}
                   {timesOfDay.length > 1 && (
                     <button type="button" onClick={() => setTimesOfDay((prev) => prev.filter((x) => x !== t))} aria-label={`Remove time ${t}`}>
@@ -251,10 +574,10 @@ export function MedicinesClient({
           </div>
 
           <div className="flex gap-2">
-            <button type="submit" className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white">
+            <button type="submit" className="rounded-xl bg-[#102a43] px-5 py-2.5 text-sm font-semibold text-white">
               {editId ? 'Update reminder' : 'Save reminder'}
             </button>
-            <button type="button" onClick={resetForm} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm">
+            <button type="button" onClick={resetForm} className="rounded-xl border border-[#d9d2c5] px-4 py-2.5 text-sm">
               Cancel
             </button>
           </div>
@@ -263,7 +586,7 @@ export function MedicinesClient({
 
       <div className="space-y-4">
         {medicines.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          <p className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-8 text-center text-sm text-[#486581]">
             No medicine reminders added for {profileName} yet.
           </p>
         ) : (
@@ -280,16 +603,35 @@ export function MedicinesClient({
                   })
                 : [];
 
+            const refill = calculateRefillEstimate({
+              quantityRemaining:
+                m.quantity_remaining !== null && m.quantity_remaining !== undefined
+                  ? Number(m.quantity_remaining)
+                  : null,
+              quantityUnit: m.quantity_unit ?? 'tablets',
+              doseQuantity: Number(m.dose_quantity ?? 1),
+              timesOfDay: m.times_of_day,
+              daysOfWeek: m.days_of_week,
+              refillThreshold:
+                m.refill_threshold !== null && m.refill_threshold !== undefined
+                  ? Number(m.refill_threshold)
+                  : null,
+              refillThresholdDays: Number(m.refill_threshold_days ?? 5),
+              timeZone,
+              status: m.status,
+              endDate: m.end_date,
+            });
+
             return (
-              <div key={m.id} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
+              <div key={m.id} className="space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-5">
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-lg font-semibold text-slate-900">{m.name}</h3>
+                      <h3 className="text-lg font-semibold text-[#102a43]">{m.name}</h3>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${
                           m.status === 'active'
-                            ? 'bg-teal-100 text-teal-900'
+                            ? 'bg-[#eefaf7] text-teal-900'
                             : m.status === 'paused'
                               ? 'bg-amber-100 text-amber-900'
                               : 'bg-slate-200 text-slate-700'
@@ -297,22 +639,66 @@ export function MedicinesClient({
                       >
                         {m.status}
                       </span>
+                      {refill.needsRefill && (
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            refill.severity === 'critical'
+                              ? 'bg-red-100 text-red-800'
+                              : 'bg-amber-100 text-amber-900'
+                          }`}
+                        >
+                          Refill {refill.severity}
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-1 text-sm text-slate-700">
+                    <p className="mt-1 text-sm text-[#334e68]">
                       Dosage: <strong>{m.dosage}</strong> {m.instructions ? `· ${m.instructions}` : ''}
                     </p>
-                    <p className="mt-1 text-xs text-slate-600">
+                    <p className="mt-1 text-xs text-[#486581]">
                       Times: <strong>{m.times_of_day.join(', ')}</strong> · Days:{' '}
                       {m.days_of_week.length === 7
                         ? 'Every day'
                         : m.days_of_week.map((d) => DAY_LABELS[d]).join(', ')}
                     </p>
-                    <p className="mt-0.5 text-xs text-slate-500">
+                    <p className="mt-0.5 text-xs text-[#627d98]">
                       {m.start_date} → {m.end_date || 'Ongoing'}
                       {m.next_run_at && m.status === 'active'
                         ? ` · Next reminder: ${new Date(m.next_run_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })} (${timeZone})`
                         : ''}
                     </p>
+
+                    {refill.trackingEnabled && (
+                      <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] px-3 py-2 text-xs text-[#334e68]">
+                        <span>
+                          Supply: <strong>{m.quantity_remaining} {m.quantity_unit ?? 'tablets'}</strong>
+                          {refill.estimatedDaysRemaining !== null
+                            ? ` (~${refill.estimatedDaysRemaining} day${refill.estimatedDaysRemaining === 1 ? '' : 's'} left)`
+                            : ''}
+                          {refill.estimatedRunOutDate ? ` · Est. run-out: ${refill.estimatedRunOutDate}` : ''}
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="number"
+                            min={1}
+                            placeholder="+Add"
+                            value={refillInputMap[m.id] ?? ''}
+                            onChange={(e) =>
+                              setRefillInputMap((prev) => ({ ...prev, [m.id]: e.target.value }))
+                            }
+                            className="w-20 rounded-lg border border-[#d9d2c5] bg-white px-2 py-1 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleRefill(m.id)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-[#eefaf7] px-2 py-1 text-xs font-semibold text-teal-900"
+                          >
+                            <PackagePlus className="h-3.5 w-3.5" aria-hidden="true" />
+                            Refill
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
                     {m.needs_schedule_review && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
                         <span>
@@ -333,77 +719,120 @@ export function MedicinesClient({
                   </div>
 
                   <div className="flex flex-wrap gap-1.5">
-                    <button type="button" onClick={() => startEdit(m)} className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium">
+                    <button type="button" onClick={() => startEdit(m)} className="rounded-lg border border-[#d9d2c5] px-2.5 py-1.5 text-xs font-medium">
                       Edit
                     </button>
                     {m.status === 'active' ? (
-                      <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'paused'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                      <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'paused'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-[#d9d2c5] px-2.5 py-1.5 text-xs">
                         <Pause className="h-3.5 w-3.5" /> Pause
                       </button>
                     ) : (
-                      <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'active'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1.5 text-xs text-teal-900">
+                      <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'active'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-[#eefaf7] px-2.5 py-1.5 text-xs text-teal-900">
                         <Play className="h-3.5 w-3.5" /> Resume
                       </button>
                     )}
-                    <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'stopped'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
+                    <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'stopped'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-[#d9d2c5] px-2.5 py-1.5 text-xs">
                       <Square className="h-3.5 w-3.5" /> Stop
                     </button>
-                    <button type="button" aria-label={`Delete ${m.name}`} onClick={async () => { await deleteMedicineAction(m.id); router.refresh(); }} className="rounded-lg p-1.5 text-red-700 hover:bg-red-50">
+                    <button type="button" aria-label={`Delete ${m.name}`} onClick={async () => { await deleteMedicineAction(m.id); router.refresh(); }} className="rounded-lg p-1.5 text-[#b42318] hover:bg-red-50">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
 
-                {/* G3 fix: Per-slot scheduled doses today */}
+                {/* Per-slot scheduled doses today with REAL Snooze */}
                 {todaySlots.length > 0 && (
-                  <div className="space-y-2 border-t border-slate-100 pt-3">
-                    <p className="text-xs font-semibold uppercase text-slate-500">
+                  <div className="space-y-2 border-t border-[#f1ede6] pt-3">
+                    <p className="text-xs font-semibold uppercase text-[#627d98]">
                       Today’s scheduled doses ({timeZone})
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
                       {todaySlots.map((slot) => {
-                        const existing = logLookup.get(`${m.id}:${slot.scheduledForIso}`);
+                        const slotKey = `${m.id}:${slot.scheduledForIso}`;
+                        const existing = logLookup.get(slotKey);
+                        const snoozeCount = Number(existing?.snooze_count ?? 0);
+                        const canSnooze =
+                          (!existing || (existing.status !== 'taken' && existing.status !== 'skipped')) &&
+                          snoozeCount < MAX_SNOOZES_PER_DOSE;
+
                         return (
                           <div
                             key={slot.scheduledForIso}
-                            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5"
+                            className="space-y-2 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] px-3.5 py-2.5"
                           >
-                            <div>
-                              <span className="text-sm font-semibold text-slate-900">
-                                {slot.localTime}
-                              </span>
-                              {existing && (
-                                <span className="ml-2 text-xs text-slate-600">
-                                  ({existing.status.replace('_', ' ')} · push:{' '}
-                                  {existing.delivery_status === 'sent'
-                                    ? 'sent (accepted by push service)'
-                                    : existing.delivery_status.replace('_', ' ')})
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div>
+                                <span className="text-sm font-semibold text-[#102a43]">
+                                  {slot.localTime}
                                 </span>
-                              )}
+                                {existing && (
+                                  <span className="ml-2 text-xs text-[#486581]">
+                                    ({existing.status.replace('_', ' ')}
+                                    {existing.status === 'snoozed' && existing.snoozed_until
+                                      ? ` until ${new Date(existing.snoozed_until).toLocaleTimeString('en-IN', { timeZone, hour: '2-digit', minute: '2-digit' })}`
+                                      : ''}
+                                    {' '}· push:{' '}
+                                    {existing.delivery_status === 'sent'
+                                      ? 'sent'
+                                      : existing.delivery_status.replace('_', ' ')})
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex flex-wrap gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'taken')}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white"
+                                >
+                                  <Check className="h-3 w-3" /> Taken
+                                </button>
+                                {canSnooze && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setSnoozeOpenKey((k) => (k === slotKey ? null : slotKey))
+                                    }
+                                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-900"
+                                  >
+                                    <Clock className="h-3 w-3" /> Snooze
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'skipped')}
+                                  className="rounded-lg border border-[#d9d2c5] bg-white px-2 py-1 text-xs font-medium text-[#334e68]"
+                                >
+                                  Skip
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'missed')}
+                                  className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
+                                >
+                                  Missed
+                                </button>
+                              </div>
                             </div>
-                            <div className="flex gap-1">
-                              <button
-                                type="button"
-                                onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'taken')}
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white"
-                              >
-                                <Check className="h-3 w-3" /> Taken
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'skipped')}
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700"
-                              >
-                                Skip
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'missed')}
-                                className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
-                              >
-                                Missed
-                              </button>
-                            </div>
+
+                            {snoozeOpenKey === slotKey && (
+                              <div className="flex flex-wrap items-center gap-1.5 border-t border-[#e4dfd5] pt-2 text-xs">
+                                <span className="text-[#486581]">
+                                  Remind again in ({MAX_SNOOZES_PER_DOSE - snoozeCount} left):
+                                </span>
+                                {ALLOWED_SNOOZE_MINUTES.map((mins) => (
+                                  <button
+                                    key={mins}
+                                    type="button"
+                                    onClick={() =>
+                                      handleLogDose(m.id, slot.scheduledForIso, 'snoozed', mins)
+                                    }
+                                    className="rounded-lg border border-indigo-300 bg-white px-2.5 py-1 font-semibold text-indigo-900 hover:bg-indigo-100"
+                                  >
+                                    {mins} min
+                                  </button>
+                                ))}
+                              </div>
+                            )}
                           </div>
                         );
                       })}
@@ -416,25 +845,109 @@ export function MedicinesClient({
         )}
       </div>
 
-      {/* History separating response vs delivery status */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-base font-semibold text-slate-900">Recent Dose &amp; Delivery History</h2>
-        {doseLogs.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500">No logged doses yet.</p>
+      {/* Consented Caregiver Escalation Panel */}
+      <section className="space-y-3 rounded-2xl border border-[#e4dfd5] bg-white p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="flex items-center gap-2 text-base font-semibold text-[#102a43]">
+              <BellRing className="h-4.5 w-4.5 text-teal-800" aria-hidden="true" />
+              Caregiver Escalations ({activeCaregivers.length} active caregiver{activeCaregivers.length === 1 ? '' : 's'})
+            </h2>
+            <p className="text-xs text-[#486581]">
+              Queues honest missed-dose or refill alerts only for active consented caregivers.
+            </p>
+          </div>
+          {activeCaregivers.length > 0 && (
+            <button
+              type="button"
+              onClick={async () => {
+                setError('');
+                setMsg('');
+                const res = await checkCaregiverEscalationsAction(profileId);
+                if (res.error) setError(res.error);
+                else {
+                  setMsg(
+                    res.queuedCount && res.queuedCount > 0
+                      ? `Queued ${res.queuedCount} caregiver escalation alert(s).`
+                      : 'No overdue unconfirmed or missed doses need escalation right now.',
+                  );
+                  router.refresh();
+                }
+              }}
+              className="rounded-xl border border-[#d9d2c5] bg-[#faf8f4] px-3.5 py-2 text-xs font-semibold text-[#102a43] hover:bg-[#eefaf7]"
+            >
+              Check due escalations
+            </button>
+          )}
+        </div>
+
+        {escalationEvents.length === 0 ? (
+          <p className="text-xs text-[#627d98]">
+            No caregiver escalation events recorded yet. Manage consented caregivers on your Profile page.
+          </p>
         ) : (
-          <ul className="mt-3 divide-y divide-slate-100 text-sm">
-            {doseLogs.map((log) => (
+          <ul className="divide-y divide-[#f1ede6] text-xs">
+            {escalationEvents.map((ev) => (
+              <li key={ev.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                <div>
+                  <span className="font-semibold text-[#102a43]">
+                    {caregiverNameMap.get(ev.caregiver_grant_id) ?? 'Caregiver'}
+                  </span>{' '}
+                  · <span className="uppercase">{ev.event_type.replace('_', ' ')}</span> — {ev.reason}
+                  {ev.delivery_note && (
+                    <p className="text-[11px] text-[#627d98]">{ev.delivery_note}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      ev.status === 'sent'
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : ev.status === 'queued'
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {ev.status}
+                  </span>
+                  {ev.status === 'queued' && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        await cancelEscalationEventAction(ev.id);
+                        router.refresh();
+                      }}
+                      className="text-[11px] font-semibold text-[#b42318] hover:underline"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* History separating response vs delivery status */}
+      <section className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
+        <h2 className="text-base font-semibold text-[#102a43]">Recent Dose &amp; Delivery History</h2>
+        {doseLogs.length === 0 ? (
+          <p className="mt-2 text-sm text-[#627d98]">No logged doses yet.</p>
+        ) : (
+          <ul className="mt-3 divide-y divide-[#f1ede6] text-sm">
+            {doseLogs.slice(0, 40).map((log) => (
               <li key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                 <div>
-                  <span className="font-medium text-slate-900">
+                  <span className="font-medium text-[#102a43]">
                     {medNameMap.get(log.medicine_id) ?? 'Medicine'}
                   </span>
-                  <span className="ml-2 text-xs text-slate-500">
+                  <span className="ml-2 text-xs text-[#627d98]">
                     Scheduled: {new Date(log.scheduled_for).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                  <span className="rounded-full bg-[#f1ede6] px-2 py-0.5 text-[11px] font-medium text-[#486581]">
                     Delivery: {log.delivery_status.replace('_', ' ')}
                     {log.delivery_attempts > 1 ? ` (${log.delivery_attempts} tries)` : ''}
                   </span>
@@ -444,9 +957,11 @@ export function MedicinesClient({
                         ? 'bg-emerald-100 text-emerald-900'
                         : log.status === 'missed' || log.status === 'delivery_failed'
                           ? 'bg-red-100 text-red-800'
-                          : log.status === 'unconfirmed'
-                            ? 'bg-amber-100 text-amber-900'
-                            : 'bg-slate-100 text-slate-700'
+                          : log.status === 'snoozed'
+                            ? 'bg-indigo-100 text-indigo-900'
+                            : log.status === 'unconfirmed'
+                              ? 'bg-amber-100 text-amber-900'
+                              : 'bg-slate-100 text-slate-700'
                     }`}
                   >
                     {log.status.replace('_', ' ')}

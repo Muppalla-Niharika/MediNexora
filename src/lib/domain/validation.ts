@@ -100,7 +100,60 @@ export const medicineSchema = z.object({
     .regex(/^\d{4}-\d{2}-\d{2}$/)
     .optional()
     .or(z.literal('')),
+  quantityRemaining: z
+    .number()
+    .finite()
+    .min(0, 'Remaining quantity cannot be negative.')
+    .max(100000)
+    .nullable()
+    .optional(),
+  quantityUnit: z.enum(['tablets', 'capsules', 'ml', 'drops', 'doses']).optional(),
+  doseQuantity: z.number().finite().positive('Dose quantity must be greater than 0.').max(500).optional(),
+  refillThreshold: z
+    .number()
+    .finite()
+    .min(0, 'Refill threshold cannot be negative.')
+    .max(100000)
+    .nullable()
+    .optional(),
+  refillThresholdDays: z.number().int().min(1).max(60).optional(),
 });
+
+export const caregiverGrantSchema = z
+  .object({
+    caregiverName: z.string().trim().min(1, 'Caregiver name is required.').max(120),
+    caregiverEmail: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email('Enter a valid caregiver email.')
+      .max(160)
+      .optional()
+      .or(z.literal('')),
+    caregiverPhone: z
+      .string()
+      .trim()
+      .min(7, 'Enter a valid caregiver phone number.')
+      .max(20)
+      .optional()
+      .or(z.literal('')),
+    relationship: z.string().trim().min(1, 'Relationship is required.').max(60),
+    canReceiveMissedDoseAlerts: z.boolean().default(true),
+    canReceiveRefillAlerts: z.boolean().default(false),
+    canViewEmergencySummary: z.boolean().default(false),
+    escalationDelayMinutes: z.number().int().min(15).max(720).default(60),
+    consentConfirmed: z.literal(true, {
+      message: 'Please explicitly confirm consent before adding a caregiver.',
+    }),
+    consentNote: z.string().trim().max(500).optional(),
+  })
+  .refine(
+    (d) => Boolean((d.caregiverEmail && d.caregiverEmail.length > 0) || (d.caregiverPhone && d.caregiverPhone.length > 0)),
+    {
+      message: 'Provide at least a caregiver email address or phone number.',
+      path: ['caregiverPhone'],
+    },
+  );
 
 export const appointmentSchema = z.object({
   hospitalName: z.string().trim().min(1, 'Hospital name is required.').max(160),
@@ -112,6 +165,16 @@ export const appointmentSchema = z.object({
   folderId: z.string().uuid().nullable().optional(),
   relevantAllergies: z.string().trim().max(500).optional(),
   notes: z.string().trim().max(1000).optional(),
+  experienceNotes: z
+    .string()
+    .trim()
+    .max(2500, 'Experience notes are too long.')
+    .refine(
+      (val) => !val || val.split(/\s+/).length <= 250,
+      'Experience notes must be 250 words or fewer.',
+    )
+    .optional(),
+  experienceNotesShareable: z.boolean().optional(),
   reminderMinutesBefore: z.number().int().min(5).max(10080).default(60),
 });
 

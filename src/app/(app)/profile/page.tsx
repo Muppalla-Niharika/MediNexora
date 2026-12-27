@@ -20,7 +20,7 @@ export default async function ProfilePage() {
   const activeProfile = list.find((p) => p.id === auth.activeProfileId) ?? list[0];
   if (!activeProfile) return null;
 
-  const [{ data: contacts }, { data: allergies }] = await Promise.all([
+  const [{ data: contacts }, { data: allergies }, { data: caregiverGrants }] = await Promise.all([
     admin
       .from('emergency_contacts')
       .select('id, full_name, phone, relationship')
@@ -30,6 +30,12 @@ export default async function ProfilePage() {
     admin
       .from('allergies')
       .select('id, name, allergy_type, reaction, severity, notes')
+      .eq('owner_user_id', auth.userId)
+      .eq('patient_profile_id', activeProfile.id)
+      .order('created_at', { ascending: false }),
+    admin
+      .from('caregiver_grants')
+      .select('*')
       .eq('owner_user_id', auth.userId)
       .eq('patient_profile_id', activeProfile.id)
       .order('created_at', { ascending: false }),
@@ -44,6 +50,7 @@ export default async function ProfilePage() {
       activeProfile={activeProfile}
       emergencyContact={contacts?.[0] ?? null}
       allergies={allergies ?? []}
+      caregiverGrants={caregiverGrants ?? []}
     />
   );
 }

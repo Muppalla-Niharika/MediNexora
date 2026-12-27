@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { CalendarClock, CheckCircle2, Plus, Trash2, XCircle } from 'lucide-react';
+import { CalendarClock, CheckCircle2, Lock, Plus, Trash2, XCircle } from 'lucide-react';
 import {
   confirmAppointmentTimeAction,
   deleteAppointmentAction,
   saveAppointmentAction,
   setAppointmentStatusAction,
 } from '@/lib/actions/appointments';
+import { countWords, MAX_EXPERIENCE_NOTE_WORDS } from '@/lib/domain/adherence';
 
 interface ApptRow {
   id: string;
@@ -20,6 +21,8 @@ interface ApptRow {
   relevant_allergies: string | null;
   folder_id: string | null;
   notes: string | null;
+  experience_notes?: string | null;
+  experience_notes_shareable?: boolean;
   status: 'upcoming' | 'completed' | 'cancelled' | 'rescheduled';
   reminder_minutes_before: number;
   needs_time_review?: boolean;
@@ -52,8 +55,13 @@ export function AppointmentsClient({
   const [folderId, setFolderId] = useState('');
   const [relevantAllergies, setRelevantAllergies] = useState(defaultAllergiesText);
   const [notes, setNotes] = useState('');
+  const [experienceNotes, setExperienceNotes] = useState('');
+  const [experienceNotesShareable, setExperienceNotesShareable] = useState(false);
   const [reminderMins, setReminderMins] = useState(60);
   const [error, setError] = useState('');
+
+  const experienceWordCount = countWords(experienceNotes);
+  const experienceOverLimit = experienceWordCount > MAX_EXPERIENCE_NOTE_WORDS;
 
   const upcoming = appointments.filter((a) => a.status === 'upcoming' || a.status === 'rescheduled');
   const past = appointments.filter((a) => a.status === 'completed' || a.status === 'cancelled');
@@ -67,6 +75,8 @@ export function AppointmentsClient({
     setFolderId('');
     setRelevantAllergies(defaultAllergiesText);
     setNotes('');
+    setExperienceNotes('');
+    setExperienceNotesShareable(false);
     setReminderMins(60);
     setShowForm(false);
   }
@@ -90,6 +100,8 @@ export function AppointmentsClient({
     setFolderId(a.folder_id ?? '');
     setRelevantAllergies(a.relevant_allergies ?? '');
     setNotes(a.notes ?? '');
+    setExperienceNotes(a.experience_notes ?? '');
+    setExperienceNotesShareable(Boolean(a.experience_notes_shareable));
     setReminderMins(a.reminder_minutes_before);
     setShowForm(true);
   }
@@ -97,6 +109,10 @@ export function AppointmentsClient({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (experienceOverLimit) {
+      setError(`Experience notes must be ${MAX_EXPERIENCE_NOTE_WORDS} words or fewer.`);
+      return;
+    }
     const res = await saveAppointmentAction(profileId, editId, {
       hospitalName,
       doctorName,
@@ -107,6 +123,8 @@ export function AppointmentsClient({
       folderId: folderId || null,
       relevantAllergies,
       notes,
+      experienceNotes,
+      experienceNotesShareable,
       reminderMinutesBefore: reminderMins,
     });
     if (res.error) {
@@ -168,7 +186,35 @@ export function AppointmentsClient({
               <option value={1440}>Remind 1 day before</option>
             </select>
             <input placeholder="Relevant allergies" value={relevantAllergies} onChange={(e) => setRelevantAllergies(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5 sm:col-span-2" />
-            <textarea rows={2} placeholder="Additional notes" value={notes} onChange={(e) => setNotes(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5 sm:col-span-2" />
+            <textarea rows={2} placeholder="Additional notes (preparation, questions...)" value={notes} onChange={(e) => setNotes(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5 sm:col-span-2" />
+            <div className="space-y-2 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-4 sm:col-span-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label htmlFor="experience-notes" className="flex items-center gap-1.5 text-sm font-semibold text-[#102a43]">
+                  <Lock className="h-4 w-4 text-teal-800" aria-hidden="true" />
+                  Personal Experience Notes (Private)
+                </label>
+                <span className={`text-xs font-semibold ${experienceOverLimit ? 'text-[#b42318]' : 'text-[#486581]'}`}>
+                  {experienceWordCount} / {MAX_EXPERIENCE_NOTE_WORDS} words
+                </span>
+              </div>
+              <textarea
+                id="experience-notes"
+                rows={4}
+                placeholder="How did the visit go? Note what you felt, doctor guidance you want to remember, or follow-up impressions (max 250 words)..."
+                value={experienceNotes}
+                onChange={(e) => setExperienceNotes(e.target.value)}
+                className="w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2.5 text-sm"
+              />
+              <label className="flex items-center gap-2 text-xs text-[#486581]">
+                <input
+                  type="checkbox"
+                  checked={experienceNotesShareable}
+                  onChange={(e) => setExperienceNotesShareable(e.target.checked)}
+                  className="h-4 w-4 accent-teal-700"
+                />
+                Allow including this note when generating my Doctor Visit Summary (off by default for privacy)
+              </label>
+            </div>
           </div>
           <div className="flex gap-2">
             <button type="submit" className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white">Save appointment</button>
@@ -220,6 +266,14 @@ export function AppointmentsClient({
                     <p className="mt-1 text-xs text-amber-800">Allergies: {a.relevant_allergies}</p>
                   )}
                   {a.notes && <p className="mt-1 text-xs text-slate-600">{a.notes}</p>}
+                  {a.experience_notes && (
+                    <div className="mt-2 rounded-lg border border-[#e4dfd5] bg-[#faf8f4] p-2.5 text-xs text-[#334e68]">
+                      <span className="font-semibold text-[#102a43]">
+                        Experience note ({a.experience_notes_shareable ? 'Shareable in summary' : 'Private'}):
+                      </span>{' '}
+                      {a.experience_notes}
+                    </div>
+                  )}
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   <button
@@ -270,6 +324,14 @@ export function AppointmentsClient({
                 <p className="text-xs text-slate-500">
                   {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}
                 </p>
+                {a.experience_notes && (
+                  <p className="mt-1 max-w-2xl text-xs text-[#486581]">
+                    <span className="font-semibold text-[#102a43]">
+                      Experience ({a.experience_notes_shareable ? 'Summary-eligible' : 'Private'}):
+                    </span>{' '}
+                    {a.experience_notes}
+                  </p>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold uppercase text-slate-700">
