@@ -462,22 +462,8 @@ async function main() {
     if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2') {`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_pw_or_token_required', 'App', 'src/app/api/auth/reset-password/route.ts',
-      `    if (!authorizedByRecoveryToken) {
-      const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
-      if (!currentPassword) {
-        return NextResponse.json(
-          { error: 'For security, enter your current password or open a fresh password-reset link from your email.' },
-          { status: 403 },
-        );
-      }`,
-      `    if (!authorizedByRecoveryToken) {
-      const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
-      if (!currentPassword && false) {
-        return NextResponse.json(
-          { error: 'For security, enter your current password or open a fresh password-reset link from your email.' },
-          { status: 403 },
-        );
-      }`,
+      `    if (!authorizedByRecoveryToken) {`,
+      `    if (false && !authorizedByRecoveryToken) {`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_resumable_recovery', 'App', 'src/lib/security/recovery-ops.ts',
       'if (op.password_change_requested && !op.password_changed_at) {',
@@ -504,10 +490,17 @@ async function main() {
     runSubRepoMutation('l11_resume_pw_validation', 'App', 'src/app/api/auth/recovery/route.ts',
       `      if (parsed.data.newPassword !== undefined && parsed.data.newPassword !== '') {
         const pw = passwordSchema.safeParse(parsed.data.newPassword);
-        if (!pw.success) {`,
-      `      if (parsed.data.newPassword !== undefined && parsed.data.newPassword !== '') {
-        const pw = passwordSchema.safeParse(parsed.data.newPassword);
-        if (!pw.success && false) {`,
+        if (!pw.success) {
+          return NextResponse.json(
+            { error: pw.error.issues[0]?.message ?? 'Invalid password.' },
+            { status: 400 },
+          );
+        }
+        if (parsed.data.newPassword !== parsed.data.confirmPassword) {
+          return NextResponse.json({ error: 'Passwords do not match.' }, { status: 400 });
+        }
+      }`,
+      `      /* L11 mutation: validation removed */`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('l13_repeatable_read', 'Backup', 'scripts/backup-db.mjs',
       'begin isolation level repeatable read, read only',
