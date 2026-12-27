@@ -280,7 +280,7 @@ try {
       const link = document.querySelector('a[href="/reset-password"]');
       window.fetch = origFetch;
       return {
-        hasWarning: /2 recovery codes remaining|2 or fewer recovery codes/i.test(text),
+        hasWarning: /Low recovery codes \(2 remaining\)/i.test(text),
         hasResetLink: Boolean(link),
       };
     })()`,
