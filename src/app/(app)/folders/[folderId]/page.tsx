@@ -70,6 +70,7 @@ export default async function FolderDetailPage({
       parentFolder={parent}
       subfolders={(subfolders ?? []).map((s) => ({ ...s, fileCount: countMap.get(s.id) ?? 0 }))}
       files={files ?? []}
+      timeZone={auth.timezone}
     />
   );
 }

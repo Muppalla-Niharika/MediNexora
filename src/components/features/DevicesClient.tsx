@@ -122,7 +122,7 @@ export function DevicesClient({
                     {new Date(d.last_active_at).toLocaleString('en-IN', { timeZone })} ({timeZone})
                   </p>
                   <p className="text-[11px] text-slate-500">
-                    Auto-expires after 30 days of inactivity ({new Date(d.expires_at).toLocaleDateString('en-IN')})
+                    Auto-expires after 30 days of inactivity ({new Date(d.expires_at).toLocaleDateString('en-IN', { timeZone })} {timeZone})
                   </p>
                 </div>
               </div>

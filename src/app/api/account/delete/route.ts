@@ -9,6 +9,16 @@ import { verifyPasswordWithoutMutatingSession } from '@/lib/security/ephemeral-a
 
 const PAGE_SIZE = 500;
 
+/**
+ * L7 fix: Safe permanent account deletion order:
+ *   1. Verify password using isolated non-mutating client (R5).
+ *   2. Read and validate the COMPLETE paginated file list. Stop immediately if listing fails.
+ *   3. Write irreversible deletion tombstone (if configured) and check its error.
+ *   4. Delete the account via admin API FIRST. If account deletion fails, ZERO documents are touched!
+ *   5. DB trigger `trg_medical_files_enqueue_storage_delete` atomically queues every cascaded file.
+ *   6. Attempt immediate best-effort file removal; mark successfully removed queue items 'succeeded'.
+ *   7. Any remaining storage errors stay 'pending' in `storage_deletion_queue` for automatic retries.
+ */
 export async function POST(request: NextRequest) {
   try {
     const originErr = rejectCrossOriginIfInvalid(request);
@@ -30,8 +40,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Please enter your password to confirm deletion.' }, { status: 400 });
     }
 
-    // R5 fix: Verify password using an isolated non-mutating client so a wrong
-    // password never signs the user out or replaces their session cookies.
     const pwCheck = await verifyPasswordWithoutMutatingSession(auth.email, password);
     if (!pwCheck.ok) {
       return NextResponse.json({ error: 'Incorrect password. Account was not deleted.' }, { status: 403 });
@@ -40,8 +48,7 @@ export async function POST(request: NextRequest) {
     const admin = createAdminClient();
     const storage = getStorageProvider();
 
-    // A1 fix: Read ALL pages of medical_files and STOP immediately without deleting
-    // anything if listing fails!
+    // 1. Read & validate COMPLETE file list BEFORE deleting anything
     const allFiles: Array<{
       owner_user_id: string;
       patient_profile_id: string;
@@ -77,8 +84,31 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // 1. Attempt best-effort blob removal FIRST (plus the DB trigger trg_medical_files_enqueue_storage_delete
-    // guarantees any remaining blobs are queued in storage_deletion_queue with retries when rows cascade!).
+    // 2. Write irreversible tombstone hash and check its error BEFORE deleting account
+    if (process.env.TOMBSTONE_PEPPER) {
+      const tombstoneHash = computeDeletionTombstoneHash(auth.userId);
+      const { error: tombErr } = await admin
+        .from('deletion_tombstones')
+        .upsert({ account_hash: tombstoneHash }, { onConflict: 'account_hash' });
+      if (tombErr) {
+        return NextResponse.json(
+          { error: 'Could not record deletion safeguard right now. Your account and documents were NOT deleted.' },
+          { status: 500 },
+        );
+      }
+    }
+
+    // 3. Delete auth user FIRST (cascades DB rows & trigger queues every file in storage_deletion_queue).
+    // If this fails, ZERO documents in storage have been touched!
+    const { error: delErr } = await admin.auth.admin.deleteUser(auth.userId);
+    if (delErr) {
+      return NextResponse.json(
+        { error: 'Could not delete account right now. None of your documents were removed.' },
+        { status: 500 },
+      );
+    }
+
+    // 4. Best-effort immediate removal of queued files; mark successfully removed queue items 'succeeded'
     const byBucket = new Map<string, string[]>();
     for (const f of allFiles) {
       if (!isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)) {
@@ -88,28 +118,24 @@ export async function POST(request: NextRequest) {
       list.push(f.storage_key);
       byBucket.set(f.storage_bucket, list);
     }
+
+    let queuedForRetry = 0;
+    const nowIso = new Date().toISOString();
     for (const [bucket, keys] of byBucket.entries()) {
       for (let i = 0; i < keys.length; i += 100) {
+        const chunk = keys.slice(i, i + 100);
         try {
-          await storage.deleteObjects(bucket, keys.slice(i, i + 100));
+          await storage.deleteObjects(bucket, chunk);
+          const { error: qDoneErr } = await admin
+            .from('storage_deletion_queue')
+            .update({ status: 'succeeded', completed_at: nowIso, last_error: null })
+            .eq('bucket', bucket)
+            .in('storage_key', chunk);
+          if (qDoneErr) queuedForRetry += chunk.length;
         } catch {
-          // DB trigger will enqueue the key in storage_deletion_queue for retry
+          queuedForRetry += chunk.length;
         }
       }
-    }
-
-    // 2. Write irreversible tombstone hash (if configured) to prevent accidental restore resurrection
-    if (process.env.TOMBSTONE_PEPPER) {
-      const tombstoneHash = computeDeletionTombstoneHash(auth.userId);
-      await admin
-        .from('deletion_tombstones')
-        .upsert({ account_hash: tombstoneHash }, { onConflict: 'account_hash' });
-    }
-
-    // 3. Delete auth user (cascades accounts, profiles, folders, files, reminders, appointments, sessions, push subs)
-    const { error: delErr } = await admin.auth.admin.deleteUser(auth.userId);
-    if (delErr) {
-      return NextResponse.json({ error: 'Could not delete account right now.' }, { status: 500 });
     }
 
     const supabase = await createServerSupabase();
@@ -117,7 +143,11 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      message: 'Your Medinexora account and associated files have been permanently deleted.',
+      queuedForRetry,
+      message:
+        queuedForRetry > 0
+          ? 'Your Medinexora account has been permanently deleted. Remaining stored documents are queued for automatic removal.'
+          : 'Your Medinexora account and associated files have been permanently deleted.',
     });
   } catch {
     return NextResponse.json({ error: 'Could not complete permanent account deletion.' }, { status: 500 });

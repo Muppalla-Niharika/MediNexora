@@ -52,6 +52,7 @@ export function FolderDetailClient({
   parentFolder,
   subfolders,
   files,
+  timeZone = 'Asia/Kolkata',
 }: {
   profileId: string;
   profileName: string;
@@ -66,6 +67,7 @@ export function FolderDetailClient({
   parentFolder: { id: string; name: string } | null;
   subfolders: SubfolderItem[];
   files: FileItem[];
+  timeZone?: string;
 }) {
   const router = useRouter();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -563,7 +565,7 @@ export function FolderDetailClient({
                       <p className="truncate font-medium text-slate-900">{file.display_name}</p>
                       <p className="text-xs text-slate-500">
                         {formatBytes(file.size_bytes)} · Uploaded{' '}
-                        {new Date(file.uploaded_at || file.created_at).toLocaleDateString('en-IN')}
+                        {new Date(file.uploaded_at || file.created_at).toLocaleDateString('en-IN', { timeZone })} ({timeZone})
                       </p>
                       {file.notes && <p className="mt-0.5 text-xs text-slate-600">{file.notes}</p>}
                     </div>
