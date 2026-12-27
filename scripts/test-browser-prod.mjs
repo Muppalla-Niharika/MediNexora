@@ -207,6 +207,90 @@ try {
   assert.equal(cspViolations.length, 0, `CSP violations on login submit: ${cspViolations.join(' | ')}`);
   console.log('PASS BROWSER INTERACTIVE: /login form hydrated and dispatched real POST /api/auth/login with strict CSP.');
 
+  // 4. L9: /signup has EXACTLY ONE timezone select (#timezone) and submits its chosen value
+  networkRequests.length = 0;
+  let signupPostBody = null;
+  ws.addEventListener('message', (ev) => {
+    const msg = JSON.parse(String(ev.data));
+    if (msg.method === 'Network.requestWillBeSent' && msg.params.request.url.endsWith('/api/auth/signup')) {
+      signupPostBody = msg.params.request.postData ?? null;
+    }
+  });
+  await send('Page.navigate', { url: `${BASE_URL}/signup` });
+  await new Promise((r) => setTimeout(r, 1200));
+  const tzCheck = await send('Runtime.evaluate', {
+    expression: `(() => {
+      const tzEls = document.querySelectorAll('#timezone');
+      const selects = document.querySelectorAll('select');
+      if (tzEls.length !== 1 || selects.length !== 1) {
+        return { ok: false, count: tzEls.length, selectCount: selects.length };
+      }
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      const selSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(document.querySelector('#email'), 'tz-browser@example.invalid');
+      document.querySelector('#email').dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(document.querySelector('#password'), 'ValidPass1234');
+      document.querySelector('#password').dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(document.querySelector('#confirmPassword'), 'ValidPass1234');
+      document.querySelector('#confirmPassword').dispatchEvent(new Event('input', { bubbles: true }));
+      selSetter.call(tzEls[0], 'America/New_York');
+      tzEls[0].dispatchEvent(new Event('change', { bubbles: true }));
+      document.querySelectorAll('input[type="checkbox"]').forEach((cb) => cb.click());
+      document.querySelector('button[type="submit"]').click();
+      return { ok: true, count: tzEls.length, value: tzEls[0].value };
+    })()`,
+    returnByValue: true,
+  });
+  assert.equal(tzCheck.result.value.ok, true, `L9 failed: duplicate or missing timezone select: ${JSON.stringify(tzCheck.result.value)}`);
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.ok(signupPostBody && JSON.parse(signupPostBody).timezone === 'America/New_York', `L9 failed: expected America/New_York in signup POST body, got ${signupPostBody}`);
+  console.log('PASS BROWSER L9: /signup has exactly 1 #timezone select and submits selected timezone.');
+
+  // 5. L12: /login displays low-recovery-codes warning & /reset-password link when 2 codes remain
+  await send('Page.navigate', { url: `${BASE_URL}/login` });
+  await new Promise((r) => setTimeout(r, 1200));
+  const l12Check = await send('Runtime.evaluate', {
+    expression: `(async () => {
+      const origFetch = window.fetch;
+      window.fetch = async (url, opts) => {
+        if (String(url).includes('/api/auth/login')) {
+          return new Response(JSON.stringify({ ok: true, status: 'mfa_required', factorId: 'f1111111-1111-1111-1111-111111111111' }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (String(url).includes('/api/auth/mfa/verify')) {
+          return new Response(JSON.stringify({ ok: true, status: 'authenticated', redirectTo: '/dashboard', remainingCodes: 2, lowRecoveryCodesWarning: true }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
+        return origFetch(url, opts);
+      };
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(document.querySelector('#email'), 'l12@example.invalid');
+      document.querySelector('#email').dispatchEvent(new Event('input', { bubbles: true }));
+      setter.call(document.querySelector('#password'), 'ValidPass1234');
+      document.querySelector('#password').dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('button[type="submit"]').click();
+      await new Promise((r) => setTimeout(r, 300));
+      const buttons = [...document.querySelectorAll('button')];
+      const recBtn = buttons.find((b) => /recovery code/i.test(b.textContent || ''));
+      if (recBtn) recBtn.click();
+      await new Promise((r) => setTimeout(r, 200));
+      setter.call(document.querySelector('#mfa-code'), 'ALPHA-12345');
+      document.querySelector('#mfa-code').dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('button[type="submit"]').click();
+      await new Promise((r) => setTimeout(r, 400));
+      const text = document.body.innerText;
+      const link = document.querySelector('a[href="/reset-password"]');
+      window.fetch = origFetch;
+      return {
+        hasWarning: /2 recovery codes remaining|2 or fewer recovery codes/i.test(text),
+        hasResetLink: Boolean(link),
+      };
+    })()`,
+    awaitPromise: true,
+    returnByValue: true,
+  });
+  assert.equal(l12Check.result.value.hasWarning, true, `L12 warning missing: ${JSON.stringify(l12Check.result.value)}`);
+  assert.equal(l12Check.result.value.hasResetLink, true, 'L12 /reset-password link missing');
+  console.log('PASS BROWSER L12: /login displays low recovery-code warning and /reset-password link.');
+
   ws.close();
 } finally {
   if (process.platform === 'win32') {

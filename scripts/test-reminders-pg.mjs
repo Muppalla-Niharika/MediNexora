@@ -48,7 +48,7 @@ fs.writeFileSync(
 execSync(`npx.cmd tsc -p "${path.join(tempSrcDir, 'tsconfig.json')}"`, { cwd: REPO_ROOT, stdio: 'pipe' });
 
 const rules = req(path.join(OUT_DIR, 'dist/reminder-rules.js'));
-const { runDispatchJob } = req(path.join(OUT_DIR, 'dist/dispatch-handler.js'));
+const { runDispatchJob, defaultSendUserPush } = req(path.join(OUT_DIR, 'dist/dispatch-handler.js'));
 
 /**
  * Lightweight Supabase-JS query builder backed by a REAL PostgreSQL 17 pool,
@@ -281,6 +281,7 @@ async function main() {
         const medAfter = (await pool.query(`select next_run_at from public.medicines where id = $1`, [medId])).rows[0];
         const expectedNext = fromZonedTime('2026-12-25T20:00:00', 'Asia/Kolkata').toISOString();
         assert.equal(new Date(medAfter.next_run_at).toISOString(), expectedNext, 'Must advance to NEXT evening 20:00 IST (not +2 days!)');
+        await pool.query(`update public.medicines set status = 'paused' where id = $1`, [medId]);
       });
 
       // Test 2: Early Taken before reminder time -> NO push sent, Taken preserved!
@@ -310,6 +311,7 @@ async function main() {
         assert.equal(sentCount, 0, 'Must NOT push a dose already marked Taken early');
         const dl = (await pool.query(`select status from public.dose_logs where medicine_id = $1`, [medId])).rows[0];
         assert.equal(dl.status, 'taken');
+        await pool.query(`update public.medicines set status = 'paused' where id = $1`, [medId]);
       });
 
       // Test 3: Patient answers Taken during retry -> delivery_failed NEVER overwrites Taken!
@@ -404,7 +406,7 @@ async function main() {
         let sentCount = 0;
         const res = await runDispatchJob(
           {
-            supabase: makePgSupabaseAdapter(pool, { shouldFail: (op, tbl) => op === 'upsert' && tbl === 'dose_logs' }),
+            supabase: makePgSupabaseAdapter(pool, { shouldFail: (op, tbl) => (op === 'insert' || op === 'upsert') && tbl === 'dose_logs' }),
             zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
             now: () => new Date(),
             sendUserPush: async () => { sentCount += 1; return { sent: 1, failed: 0, lastError: null, hasActiveSubs: true }; },
@@ -462,7 +464,7 @@ async function main() {
             }),
             zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
             now: () => new Date(),
-            sendUserPush: async () => ({ sent: 0, failed: 0, lastError: null, hasActiveSubs: false }),
+            sendUserPush: async () => ({ sent: 0, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: false }),
           },
           'purge',
         );
@@ -472,6 +474,201 @@ async function main() {
         const q2 = (await pool.query(`select status, attempts from public.storage_deletion_queue where id = 'd0000000-0000-0000-0000-000000000002'`)).rows[0];
         assert.equal(q2.status, 'pending');
         assert.equal(q2.attempts, 1);
+      });
+
+      // Test 9 (L3): defaultSendUserPush returns explicit readError & updateErrors; wellness push readError fails job
+      await test('L3: defaultSendUserPush reports readError/updateErrors and wellness read error marks job failed', async () => {
+        const readFailRes = await defaultSendUserPush(
+          makePgSupabaseAdapter(pool, { shouldFail: (op, tbl) => op === 'select' && tbl === 'push_subscriptions' }),
+          'a0000000-0000-0000-0000-000000000001',
+          { title: 'T', body: 'B', tag: 'tag', url: '/notifications', category: 'lifestyle' },
+          async () => {},
+          new Date().toISOString(),
+          true,
+        );
+        assert.equal(readFailRes.readError, true);
+
+        await pool.query(`
+          update public.notification_preferences
+          set lifestyle_enabled = true, lifestyle_delivery_mode = 'push', push_enabled = true,
+              morning_enabled = true, afternoon_enabled = true, evening_enabled = true, night_enabled = true, water_enabled = true,
+              wake_time = '00:00', bedtime = '23:59', max_lifestyle_per_day = 8,
+              next_lifestyle_at = now() - interval '1 minute'
+          where user_id = 'a0000000-0000-0000-0000-000000000001';
+        `);
+        const jobRes = await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => ({ sent: 0, failed: 0, readError: true, updateErrors: 0, lastError: 'push_subscriptions_read_error', hasActiveSubs: true }),
+          },
+          'dispatch',
+        );
+        assert.equal(jobRes.body.status, 'partial_failure');
+        await pool.query(`update public.notification_preferences set lifestyle_enabled = false where user_id = 'a0000000-0000-0000-0000-000000000001'`);
+      });
+
+      // Test 10 (L4): 8 consecutive result-save failures -> at most 4 sends! Push+save fail once -> retries!
+      await test('L4: 8 consecutive save failures send at most 4 times; push+save failure stays retryable', async () => {
+        const medId = 'c0000000-0000-0000-0000-000000000010';
+        const slot = new Date(Date.now() - 5 * 60_000).toISOString();
+        await pool.query(
+          `insert into public.medicines (id, owner_user_id, patient_profile_id, name, dosage, times_of_day, days_of_week, start_date, status, next_run_at)
+           values ($1, 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Cap Med', '1 tab', array['08:00'], array[0,1,2,3,4,5,6]::smallint[], '2026-01-01', 'active', $2)`,
+          [medId, slot],
+        );
+        let sends = 0;
+        for (let i = 0; i < 8; i++) {
+          await pool.query(`update public.dose_logs set next_retry_at = now() - interval '1 minute', claimed_at = null where medicine_id = $1`, [medId]);
+          await pool.query(`update public.medicines set dispatch_claimed_at = null where id = $1`, [medId]);
+          await runDispatchJob(
+            {
+              supabase: makePgSupabaseAdapter(pool, {
+                shouldFail: (op, tbl) => op === 'update' && tbl === 'dose_logs' && i === 0 && false,
+                beforeExec: async (op, tbl, payload) => {
+                  if (op === 'update' && tbl === 'dose_logs' && payload?.delivery_status === 'sent') {
+                    // Simulate failing result save AFTER push succeeded!
+                    throw new Error('simulated post-send result save failure');
+                  }
+                },
+              }),
+              zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+              now: () => new Date(),
+              sendUserPush: async () => {
+                sends += 1;
+                return { sent: 1, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: true };
+              },
+            },
+            'dispatch',
+          );
+        }
+        assert.equal(sends <= 4, true, `L4 violated: sent ${sends} times across 8 runs (max 4!)`);
+
+        // Both push AND result save fail once -> dose stays retry_scheduled with next_retry_at!
+        const med2 = 'c0000000-0000-0000-0000-000000000011';
+        await pool.query(
+          `insert into public.medicines (id, owner_user_id, patient_profile_id, name, dosage, times_of_day, days_of_week, start_date, status, next_run_at)
+           values ($1, 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Retry Both Fail', '1 tab', array['08:00'], array[0,1,2,3,4,5,6]::smallint[], '2026-01-01', 'active', now() - interval '2 minutes')`,
+          [med2],
+        );
+        await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool, {
+              beforeExec: async (op, tbl, payload) => {
+                if (op === 'update' && tbl === 'dose_logs' && payload?.last_delivery_error === 'HTTP 503') {
+                  throw new Error('simulated result save failure');
+                }
+              },
+            }),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => ({ sent: 0, failed: 1, readError: false, updateErrors: 0, lastError: 'HTTP 503', hasActiveSubs: true }),
+          },
+          'dispatch',
+        );
+        const dl2 = (await pool.query(`select delivery_status, next_retry_at, delivery_attempts from public.dose_logs where medicine_id = $1`, [med2])).rows[0];
+        assert.equal(dl2.delivery_status, 'retry_scheduled');
+        assert.ok(dl2.next_retry_at, 'next_retry_at must remain scheduled even when post-send save failed!');
+        assert.equal(dl2.delivery_attempts, 1);
+      });
+
+      // Test 11 (L5): Follow-up waits 30m from last_sent_at (NOT created_at); NULL last_sent_at ignored!
+      await test('L5: Follow-up measures 30m from last_sent_at; older NULL rows ignored; max 1 accepted', async () => {
+        const medId = 'c0000000-0000-0000-0000-000000000012';
+        await pool.query(
+          `insert into public.medicines (id, owner_user_id, patient_profile_id, name, dosage, times_of_day, days_of_week, start_date, status, next_run_at)
+           values ($1, 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'FU Med', '1 tab', array['08:00'], array[0,1,2,3,4,5,6]::smallint[], '2026-01-01', 'active', now() + interval '1 day')`,
+          [medId],
+        );
+        // Legacy row created 65m ago, last_sent_at NULL -> MUST NOT trigger follow-up!
+        await pool.query(
+          `insert into public.dose_logs (owner_user_id, patient_profile_id, medicine_id, scheduled_for, status, delivery_status, created_at, last_sent_at)
+           values ('a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', $1, now() - interval '65 minutes', 'unconfirmed', 'sent', now() - interval '65 minutes', null)`,
+          [medId],
+        );
+        // Retry accepted just NOW (65m after dose!) -> NO follow-up yet!
+        await pool.query(
+          `insert into public.dose_logs (owner_user_id, patient_profile_id, medicine_id, scheduled_for, status, delivery_status, created_at, last_sent_at)
+           values ('a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', $1, now() - interval '60 minutes', 'unconfirmed', 'sent', now() - interval '65 minutes', now())`,
+          [medId],
+        );
+        let fuSends = 0;
+        await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => { fuSends += 1; return { sent: 1, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: true }; },
+          },
+          'dispatch',
+        );
+        assert.equal(fuSends, 0, 'No follow-up immediately after retry accepted or for NULL last_sent_at');
+
+        // Advance last_sent_at to 31m ago -> exactly 1 follow-up fires!
+        await pool.query(
+          `update public.dose_logs set last_sent_at = now() - interval '31 minutes', claimed_at = null where medicine_id = $1 and last_sent_at is not null`,
+          [medId],
+        );
+        await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => { fuSends += 1; return { sent: 1, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: true }; },
+          },
+          'dispatch',
+        );
+        assert.equal(fuSends, 1, 'Exactly one follow-up must fire 30m after last_sent_at');
+      });
+
+      // Test 12 (L6 + L14): 300 queued files drain cleanly; permanently failed stays degraded; active file untouched!
+      await test('L6 & L14: 300 queued files clear across batches; active file untouched; permanent failure prevents succeeded', async () => {
+        await pool.query(`delete from public.storage_deletion_queue`);
+        // Queue 300 items
+        await pool.query(`
+          insert into public.storage_deletion_queue (bucket, storage_key, status)
+          select 'medical-records', 'a0000000-0000-0000-0000-000000000001/b0000000-0000-0000-0000-000000000001/' || gen_random_uuid()::text || '.pdf', 'pending'
+          from generate_series(1, 300);
+        `);
+        // Add 1 active medical_files row + queue its exact key (L14!)
+        const activeKey = 'a0000000-0000-0000-0000-000000000001/b0000000-0000-0000-0000-000000000001/99999999-9999-9999-9999-999999999999.pdf';
+        await pool.query(`
+          insert into public.folders (id, owner_user_id, patient_profile_id, name)
+          values ('f0000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Active Folder')
+        `);
+        await pool.query(`
+          insert into public.medical_files (id, owner_user_id, patient_profile_id, folder_id, original_name, display_name, mime_type, size_bytes, storage_key, upload_state)
+          values ('99999999-9999-9999-9999-999999999999', 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'f0000000-0000-0000-0000-000000000001', 'keep.pdf', 'keep.pdf', 'application/pdf', 100, $1, 'active')
+        `, [activeKey]);
+        await pool.query(`insert into public.storage_deletion_queue (bucket, storage_key, status) values ('medical-records', $1, 'pending')`, [activeKey]);
+        // Add 1 permanently failed item (L6)
+        await pool.query(`
+          insert into public.storage_deletion_queue (bucket, storage_key, status, attempts, max_attempts)
+          values ('medical-records', 'a0000000-0000-0000-0000-000000000001/b0000000-0000-0000-0000-000000000001/88888888-8888-8888-8888-888888888888.pdf', 'failed', 10, 10);
+        `);
+
+        const removedKeys = [];
+        const res = await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool, {
+              onStorageRemove: async (_b, keys) => {
+                removedKeys.push(...keys);
+                return { data: keys, error: null };
+              },
+            }),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => ({ sent: 0, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: false }),
+          },
+          'purge',
+        );
+        assert.equal(res.body.queuedDeleted, 300, 'All 300 queued files must clear in one multi-batch purge run');
+        assert.equal(res.body.skippedActiveRefs, 1, 'L14: active file must be skipped');
+        assert.equal(removedKeys.includes(activeKey), false, 'L14: active file blob MUST NOT be removed!');
+        assert.equal(res.body.permanentlyFailedItems, 1, 'L6: permanently failed item must be reported');
+        assert.equal(res.body.remainingQueueItems, 0);
+        assert.equal(res.body.status, 'partial_failure', 'L6: permanent failure must NEVER report succeeded');
       });
     } finally {
       await pool.end();

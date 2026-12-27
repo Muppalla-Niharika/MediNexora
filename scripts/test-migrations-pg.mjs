@@ -146,8 +146,8 @@ async function captureSchemaSignature(client) {
 
 async function main() {
   const migrations = readMigrationFiles(REPO_ROOT);
-  assert.equal(migrations.length, 6, `Expected 6 migration files, found ${migrations.length}`);
-  const [m001, m002, m003, m004, m005, m006] = migrations;
+  assert.equal(migrations.length, 7, `Expected 7 migration files, found ${migrations.length}`);
+  const [m001, m002, m003, m004, m005, m006, m007] = migrations;
   const orig004Sql = readOriginal004FromGit(REPO_ROOT);
   const broken005Sql = readBroken005FromGit(REPO_ROOT);
 
@@ -173,8 +173,8 @@ async function main() {
       });
     });
 
-    // Path 1: Fresh 001 -> 006
-    await test('Path 1: Fresh DB 001 -> 006 succeeds with zero unsafe policies', async () => {
+    // Path 1: Fresh 001 -> 007
+    await test('Path 1: Fresh DB 001 -> 007 succeeds with zero unsafe policies', async () => {
       const db = await pgEnv.createDisposableDb('mnx_path1_fresh');
       await db.withClient(async (c) => {
         for (const m of migrations) await applyMigrationInTx(c, m.sql);
@@ -192,15 +192,15 @@ async function main() {
       });
     });
 
-    // Path 2: Existing data at 003 -> 004..006
-    await test('Path 2: Existing data at 003 -> 004..006 keeps good schedules, repairs evening bug, flags appointments safely', async () => {
+    // Path 2: Existing data at 003 -> 004..007
+    await test('Path 2: Existing data at 003 -> 004..007 keeps good schedules, repairs evening bug, flags appointments safely', async () => {
       const db = await pgEnv.createDisposableDb('mnx_path2_003');
       await db.withClient(async (c) => {
         for (const m of [m001, m002, m003]) await applyMigrationInTx(c, m.sql);
         await seedExistingDataAt003(c);
         const before = await capturePatientSnapshot(c, false);
 
-        for (const m of [m004, m005, m006]) await applyMigrationInTx(c, m.sql);
+        for (const m of [m004, m005, m006, m007]) await applyMigrationInTx(c, m.sql);
         const after = await capturePatientSnapshot(c);
 
         // Zero dose logs created
@@ -243,6 +243,7 @@ async function main() {
         await applyMigrationInTx(c, orig004Sql);
         await applyMigrationInTx(c, m005.sql);
         await applyMigrationInTx(c, m006.sql);
+        await applyMigrationInTx(c, m007.sql);
 
         const afterAppt = (await c.query(`select id, appointment_at from public.appointments order by id`)).rows;
         assert.deepEqual(afterAppt, beforeAppt, 'Appointments must never change');
@@ -269,19 +270,21 @@ async function main() {
         await applyMigrationInTx(c, broken005Sql.slice(0, partialIdx));
         await applyMigrationInTx(c, m005.sql);
         await applyMigrationInTx(c, m006.sql);
+        await applyMigrationInTx(c, m007.sql);
         schemaSignatures.path4 = await captureSchemaSignature(c);
       });
     });
 
-    // Path 5: 006 run twice -> second run changes ZERO data & does NOT flag new appointment
-    await test('Path 5: 006 run twice changes zero data and does not flag newly created appointments', async () => {
-      const db = await pgEnv.createDisposableDb('mnx_path5_rerun006');
+    // Path 5: Already at 006 -> apply 007 -> apply 007 a SECOND time (idempotent!)
+    await test('Path 5: DB at 006 -> 007 applied twice changes zero data and stays identical', async () => {
+      const db = await pgEnv.createDisposableDb('mnx_path5_007_twice');
       await db.withClient(async (c) => {
         for (const m of [m001, m002, m003]) await applyMigrationInTx(c, m.sql);
         await seedExistingDataAt003(c);
         for (const m of [m004, m005, m006]) await applyMigrationInTx(c, m.sql);
+        await applyMigrationInTx(c, m007.sql);
 
-        // Insert a brand new future evening appointment AFTER first 006 run
+        // Insert a brand new future evening appointment AFTER 006/007 run
         await c.query(`
           insert into public.appointments (id, owner_user_id, patient_profile_id, hospital_name, reason, appointment_at, status)
           values (
@@ -297,8 +300,9 @@ async function main() {
         const before = await capturePatientSnapshot(c);
         const repairCountBefore = (await c.query(`select count(*)::int as cnt from public.medicine_schedule_repairs`)).rows[0].cnt;
 
-        // Second run of 006
+        // Second run of 006 + 007
         await applyMigrationInTx(c, m006.sql);
+        await applyMigrationInTx(c, m007.sql);
 
         const after = await capturePatientSnapshot(c);
         const repairCountAfter = (await c.query(`select count(*)::int as cnt from public.medicine_schedule_repairs`)).rows[0].cnt;
@@ -310,8 +314,8 @@ async function main() {
       });
     });
 
-    // Path 6: All files re-run on finished DB (continuing after any failure) -> 006 closes every unsafe policy
-    await test('Path 6 (R7): Re-running 001..006 on finished DB leaves ZERO unsafe policies after 006', async () => {
+    // Path 6: All files re-run on finished DB (continuing after any failure) -> 006 & 007 close every unsafe policy
+    await test('Path 6 (R7): Re-running 001..007 on finished DB leaves ZERO unsafe policies', async () => {
       const db = await pgEnv.createDisposableDb('mnx_path6_replay');
       await db.withClient(async (c) => {
         for (const m of migrations) await applyMigrationInTx(c, m.sql);

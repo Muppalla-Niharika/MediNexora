@@ -15,11 +15,12 @@
     "test:checksums": "node scripts/test-migration-checksums.mjs",
     "test:migrations": "node scripts/test-migrations-pg.mjs",
     "test:auth-routes": "node scripts/test-recovery-and-routes.mjs",
+    "test:routes-extra": "node scripts/test-routes-extra.mjs",
     "test:reminders": "node scripts/test-reminders-pg.mjs",
     "test:backup-rt": "node scripts/test-backup-restore-pg.mjs",
     "test:mutation": "node scripts/test-mutation-full.mjs",
     "test:browser": "node scripts/test-browser-prod.mjs",
-    "verify:stage1": "npm run typecheck && npm run lint && npm run build && npm run test:checksums && npm run test:security && npm run test:stage1 && npm run test:corrections && npm run test:migrations && npm run test:auth-routes && npm run test:reminders && npm run test:backup-rt && npm run test:browser && npm run test:mutation",
+    "verify:stage1": "npm run typecheck && npm run lint && npm run build && npm run test:checksums && npm run test:security && npm run test:stage1 && npm run test:corrections && npm run test:migrations && npm run test:auth-routes && npm run test:routes-extra && npm run test:reminders && npm run test:backup-rt && npm run test:browser && npm run test:mutation",
     "backup:db": "node scripts/backup-db.mjs",
     "backup:files": "node scripts/backup-files.mjs",
     "backup:restore": "node scripts/restore-backup.mjs"
