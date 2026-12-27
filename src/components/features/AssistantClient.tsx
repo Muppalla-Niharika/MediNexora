@@ -214,7 +214,7 @@ export function AssistantClient({
       </div>
 
       {/* Chat Surface */}
-      <div className="flex min-h-[460px] flex-col overflow-hidden rounded-3xl border border-[#e4dfd5] bg-white shadow-[0_4px_18px_rgba(16,42,67,0.05)]">
+      <div className="flex min-h-[460px] flex-col overflow-hidden rounded-2xl border border-[#e4dfd5] bg-white shadow-[0_4px_18px_rgba(16,42,67,0.05)]">
         <div className="flex-1 space-y-4 overflow-y-auto p-5 sm:p-6">
           {messages.length === 0 ? (
             <div className="flex h-full flex-col items-center justify-center py-8 text-center">

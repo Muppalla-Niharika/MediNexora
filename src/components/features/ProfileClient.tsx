@@ -16,6 +16,7 @@ import {
   CaregiverGrantsSection,
   type CaregiverGrantRow,
 } from '@/components/features/CaregiverGrantsSection';
+import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
 
 interface ProfileRow {
   id: string;
@@ -89,6 +90,8 @@ export function ProfileClient({
   const [aType, setAType] = useState('Medication');
   const [aReaction, setAReaction] = useState('');
   const [aSeverity, setASeverity] = useState<'mild' | 'moderate' | 'severe'>('mild');
+  const [deleteAllergyTarget, setDeleteAllergyTarget] = useState<AllergyRow | null>(null);
+  const [savingBusy, setSavingBusy] = useState(false);
 
   // Dependent form (0-17)
   const [showDepForm, setShowDepForm] = useState(false);
@@ -194,30 +197,33 @@ export function ProfileClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Profile, Family &amp; Allergies</h1>
-        <p className="text-sm text-slate-600">
-          Registered email: <strong>{email}</strong> · Age updates automatically from the complete
-          date of birth (day, month, and year).
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Patient & Family"
+        title="Profile, Family & Allergies"
+        description={
+          <>
+            Registered email: <strong>{email}</strong> · Age updates automatically from the complete
+            date of birth (day, month, and year).
+          </>
+        }
+      />
 
-      {msg && <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{msg}</div>}
-      {err && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{err}</div>}
+      {msg && <div className="rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">{msg}</div>}
+      {err && <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">{err}</div>}
 
       {/* Family Profiles Switcher + Add Child (0-17) */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Users className="h-5 w-5 text-teal-700" />
-            <h2 className="text-lg font-semibold text-slate-900">Family Profiles</h2>
+            <Users className="h-5 w-5 text-teal-800" aria-hidden="true" />
+            <h2 className="text-lg font-semibold text-[#102a43]">Family Profiles</h2>
           </div>
           <button
             type="button"
             onClick={() => setShowDepForm((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-700 px-3.5 py-2 text-sm font-semibold text-white hover:bg-indigo-800"
+            className="mnx-btn-primary text-sm"
           >
-            <UserPlus className="h-4 w-4" />
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
             Add child profile (0–17)
           </button>
         </div>
@@ -235,17 +241,17 @@ export function ProfileClient({
                   router.refresh();
                 }}
                 className={`rounded-xl border p-4 text-left transition ${
-                  active ? 'border-teal-500 bg-teal-50/70' : 'border-slate-200 hover:bg-slate-50'
+                  active ? 'border-teal-600 bg-[#eefaf7]' : 'border-[#e4dfd5] bg-[#faf8f4] hover:border-[#bfb7a7]'
                 }`}
               >
-                <span className="rounded bg-white px-2 py-0.5 text-[11px] font-bold uppercase text-slate-700">
+                <span className="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold uppercase text-[#334e68] ring-1 ring-[#e4dfd5]">
                   {p.profile_type === 'dependent' ? 'Child (0–17)' : 'Adult Account'}
                 </span>
-                <p className="mt-2 font-semibold text-slate-900">{p.full_name}</p>
-                <p className="text-xs text-slate-600">
+                <p className="mt-2 font-semibold text-[#102a43]">{p.full_name}</p>
+                <p className="text-xs text-[#486581]">
                   Age {age} · {p.blood_group === 'unknown' ? 'Blood unset' : p.blood_group}
                 </p>
-                <p className="mt-1 font-mono text-[11px] text-slate-500">{p.patient_id}</p>
+                <p className="mt-1 font-mono text-[11px] text-[#627d98]">{p.patient_id}</p>
               </button>
             );
           })}
@@ -254,39 +260,57 @@ export function ProfileClient({
         {showDepForm && (
           <form
             onSubmit={handleAddDependent}
-            className="mt-5 space-y-4 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-5"
+            className="mt-5 space-y-4 rounded-2xl border border-[#c6d6e6] bg-[#f2f6fa] p-5"
           >
-            <h3 className="text-base font-semibold text-slate-900">
+            <h3 className="text-base font-semibold text-[#102a43]">
               Create Guardian-Managed Child Profile (Ages 0–17)
             </h3>
-            <p className="text-xs text-slate-600">
+            <p className="text-xs text-[#486581]">
               Children do not receive separate login credentials. All records, folders, reminders,
               and Patient ID stay completely separate from your own profile.
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <input required placeholder="Child's full name" value={depName} onChange={(e) => setDepName(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" />
-              <input required type="date" value={depDob} onChange={(e) => setDepDob(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" />
-              <select value={depGender} onChange={(e) => setDepGender(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
-                <option value="female">Female</option>
-                <option value="male">Male</option>
-                <option value="other">Other</option>
-                <option value="prefer_not_to_say">Prefer not to say</option>
-              </select>
-              <select value={depBlood} onChange={(e) => setDepBlood(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
-                {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'].map((bg) => (
-                  <option key={bg} value={bg}>{bg === 'unknown' ? 'Blood group unknown' : bg}</option>
-                ))}
-              </select>
-              <input value={depRel} onChange={(e) => setDepRel(e.target.value)} placeholder="Relationship (Son, Daughter, Ward...)" className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm" />
-              <select value={depAccent} onChange={(e) => setDepAccent(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm">
-                <option value="indigo">Indigo banner</option>
-                <option value="emerald">Emerald banner</option>
-                <option value="amber">Amber banner</option>
-                <option value="rose">Rose banner</option>
-              </select>
+              <div>
+                <label htmlFor="dep-name" className="mnx-label text-xs">Child&apos;s full name *</label>
+                <input id="dep-name" required value={depName} onChange={(e) => setDepName(e.target.value)} className="mnx-input mt-1 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="dep-dob" className="mnx-label text-xs">Date of birth *</label>
+                <input id="dep-dob" required type="date" value={depDob} onChange={(e) => setDepDob(e.target.value)} className="mnx-input mt-1 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="dep-gender" className="mnx-label text-xs">Gender</label>
+                <select id="dep-gender" value={depGender} onChange={(e) => setDepGender(e.target.value)} className="mnx-input mt-1 text-sm">
+                  <option value="female">Female</option>
+                  <option value="male">Male</option>
+                  <option value="other">Other</option>
+                  <option value="prefer_not_to_say">Prefer not to say</option>
+                </select>
+              </div>
+              <div>
+                <label htmlFor="dep-blood" className="mnx-label text-xs">Blood group</label>
+                <select id="dep-blood" value={depBlood} onChange={(e) => setDepBlood(e.target.value)} className="mnx-input mt-1 text-sm">
+                  {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'].map((bg) => (
+                    <option key={bg} value={bg}>{bg === 'unknown' ? 'Blood group unknown' : bg}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="dep-rel" className="mnx-label text-xs">Relationship</label>
+                <input id="dep-rel" value={depRel} onChange={(e) => setDepRel(e.target.value)} placeholder="Son, Daughter, Ward..." className="mnx-input mt-1 text-sm" />
+              </div>
+              <div>
+                <label htmlFor="dep-accent" className="mnx-label text-xs">Banner colour</label>
+                <select id="dep-accent" value={depAccent} onChange={(e) => setDepAccent(e.target.value)} className="mnx-input mt-1 text-sm">
+                  <option value="indigo">Indigo banner</option>
+                  <option value="emerald">Emerald banner</option>
+                  <option value="amber">Amber banner</option>
+                  <option value="rose">Rose banner</option>
+                </select>
+              </div>
             </div>
-            <label className="flex items-start gap-2 text-xs text-slate-800">
-              <input type="checkbox" checked={guardianAttested} onChange={(e) => setGuardianAttested(e.target.checked)} className="mt-0.5 h-4 w-4 accent-indigo-700" />
+            <label className="flex items-start gap-2 text-xs text-[#102a43]">
+              <input type="checkbox" checked={guardianAttested} onChange={(e) => setGuardianAttested(e.target.checked)} className="mt-0.5 h-4 w-4 accent-teal-700" />
               <span>I confirm I am the parent or lawful guardian authorized to store and manage medical records for this minor (0–17).</span>
             </label>
             {depIsTeen && (
@@ -297,36 +321,36 @@ export function ProfileClient({
                 </span>
               </label>
             )}
-            <div className="flex gap-2">
-              <button type="submit" className="rounded-xl bg-indigo-700 px-4 py-2 text-sm font-semibold text-white">Create child profile</button>
-              <button type="button" onClick={() => setShowDepForm(false)} className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm">Cancel</button>
+            <div className="flex flex-wrap gap-2">
+              <button type="submit" className="mnx-btn-primary">Create child profile</button>
+              <button type="button" onClick={() => setShowDepForm(false)} className="mnx-btn-secondary">Cancel</button>
             </div>
           </form>
         )}
       </section>
 
       {/* Active Patient Profile Edit */}
-      <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-[#102a43]">
             Patient Details — {activeProfile.full_name}
           </h2>
-          <span className="rounded-lg bg-slate-100 px-3 py-1 font-mono text-xs font-semibold text-slate-800">
+          <span className="rounded-lg bg-[#f1ede6] px-3 py-1 font-mono text-xs font-semibold text-[#102a43]">
             ID: {activeProfile.patient_id} · Age {exactAge}
           </span>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-sm font-medium text-slate-700">Full name</label>
-            <input required value={fullName} onChange={(e) => setFullName(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+            <label htmlFor="pf-name" className="mnx-label">Full name *</label>
+            <input id="pf-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700">Date of birth</label>
-            <input required type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+            <label htmlFor="pf-dob" className="mnx-label">Date of birth *</label>
+            <input id="pf-dob" required type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700">Gender</label>
-            <select value={gender} onChange={(e) => setGender(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5">
+            <label htmlFor="pf-gender" className="mnx-label">Gender</label>
+            <select id="pf-gender" value={gender} onChange={(e) => setGender(e.target.value)} className="mnx-input mt-1">
               <option value="female">Female</option>
               <option value="male">Male</option>
               <option value="non_binary">Non-binary</option>
@@ -335,44 +359,53 @@ export function ProfileClient({
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700">Blood group</label>
-            <select value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5">
+            <label htmlFor="pf-blood" className="mnx-label">Blood group</label>
+            <select id="pf-blood" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mnx-input mt-1">
               {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'].map((bg) => (
                 <option key={bg} value={bg}>{bg === 'unknown' ? 'Unknown' : bg}</option>
               ))}
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700">Phone number</label>
-            <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+            <label htmlFor="pf-phone" className="mnx-label">Phone number</label>
+            <input id="pf-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-slate-700">Existing medical conditions (for Medical Summary)</label>
-            <textarea rows={2} value={conditions} onChange={(e) => setConditions(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+            <label htmlFor="pf-cond" className="mnx-label">Existing medical conditions (for Medical Summary)</label>
+            <textarea id="pf-cond" rows={2} value={conditions} onChange={(e) => setConditions(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div className="sm:col-span-2">
-            <label className="block text-sm font-medium text-slate-700">Previous surgeries (optional)</label>
-            <textarea rows={2} value={surgeries} onChange={(e) => setSurgeries(e.target.value)} className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5" />
+            <label htmlFor="pf-surg" className="mnx-label">Previous surgeries (optional)</label>
+            <textarea id="pf-surg" rows={2} value={surgeries} onChange={(e) => setSurgeries(e.target.value)} className="mnx-input mt-1" />
           </div>
         </div>
-        <button type="submit" className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
+        <button type="submit" className="mnx-btn-primary">
           Save patient details
         </button>
       </form>
 
       {/* Emergency Contact */}
-      <form onSubmit={saveContact} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Emergency Contact ({activeProfile.full_name})</h2>
+      <form onSubmit={saveContact} className="space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
+        <h2 className="text-lg font-semibold text-[#102a43]">Emergency Contact ({activeProfile.full_name})</h2>
         <div className="grid gap-4 sm:grid-cols-3">
-          <input required placeholder="Full name" value={ecName} onChange={(e) => setEcName(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-          <input required type="tel" placeholder="Phone number" value={ecPhone} onChange={(e) => setEcPhone(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-          <select value={ecRel} onChange={(e) => setEcRel(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5">
-            {['Father', 'Mother', 'Brother', 'Sister', 'Spouse', 'Friend', 'Other'].map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
+          <div>
+            <label htmlFor="ec-name" className="mnx-label">Full name *</label>
+            <input id="ec-name" required value={ecName} onChange={(e) => setEcName(e.target.value)} className="mnx-input mt-1" />
+          </div>
+          <div>
+            <label htmlFor="ec-phone" className="mnx-label">Phone number *</label>
+            <input id="ec-phone" required type="tel" value={ecPhone} onChange={(e) => setEcPhone(e.target.value)} className="mnx-input mt-1" />
+          </div>
+          <div>
+            <label htmlFor="ec-rel" className="mnx-label">Relationship *</label>
+            <select id="ec-rel" value={ecRel} onChange={(e) => setEcRel(e.target.value)} className="mnx-input mt-1">
+              {['Father', 'Mother', 'Brother', 'Sister', 'Spouse', 'Friend', 'Other'].map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          </div>
         </div>
-        <button type="submit" className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800">
+        <button type="submit" className="mnx-btn-primary">
           Save emergency contact
         </button>
       </form>
@@ -386,13 +419,13 @@ export function ProfileClient({
       />
 
       {/* Allergies Section */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <section className="space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
         <div className="flex items-start gap-2">
-          <AlertTriangle className="mt-0.5 h-5 w-5 text-amber-600" />
+          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
           <div>
-            <h2 className="text-lg font-semibold text-slate-900">Allergies ({activeProfile.full_name})</h2>
-            <p className="text-xs text-slate-500">
-              Medinexora stores only what you enter and does not automatically diagnose allergies or determine severity.
+            <h2 className="text-lg font-semibold text-[#102a43]">Allergies ({activeProfile.full_name})</h2>
+            <p className="text-xs text-[#486581]">
+              MediNexora stores only what you enter and does not automatically diagnose allergies or determine severity.
             </p>
           </div>
         </div>
@@ -400,12 +433,12 @@ export function ProfileClient({
         {allergies.length > 0 && (
           <div className="space-y-2.5">
             {allergies.map((a) => (
-              <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5">
+              <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5">
                 <div>
-                  <p className="font-semibold text-slate-900">
-                    {a.name} <span className="text-xs font-normal text-slate-600">({a.allergy_type})</span>
+                  <p className="font-semibold text-[#102a43]">
+                    {a.name} <span className="text-xs font-normal text-[#486581]">({a.allergy_type})</span>
                   </p>
-                  <p className="text-xs text-slate-600">Reaction: {a.reaction}</p>
+                  <p className="text-xs text-[#486581]">Reaction: {a.reaction}</p>
                 </div>
                 <div className="flex items-center gap-2">
                   <span
@@ -414,7 +447,7 @@ export function ProfileClient({
                         ? 'bg-red-100 text-red-800'
                         : a.severity === 'moderate'
                           ? 'bg-amber-100 text-amber-900'
-                          : 'bg-teal-100 text-teal-900'
+                          : 'bg-[#eefaf7] text-teal-900'
                     }`}
                   >
                     {a.severity}
@@ -428,20 +461,17 @@ export function ProfileClient({
                       setAReaction(a.reaction);
                       setASeverity(a.severity);
                     }}
-                    className="text-xs font-semibold text-teal-800 hover:underline"
+                    className="rounded-lg px-2 py-1 text-xs font-semibold text-teal-800 hover:bg-[#eefaf7]"
                   >
                     Edit
                   </button>
                   <button
                     type="button"
                     aria-label={`Delete ${a.name}`}
-                    onClick={async () => {
-                      await deleteAllergyAction(a.id);
-                      router.refresh();
-                    }}
-                    className="rounded-lg p-1 text-red-700 hover:bg-red-50"
+                    onClick={() => setDeleteAllergyTarget(a)}
+                    className="rounded-lg p-1.5 text-[#b42318] hover:bg-red-50"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </div>
               </div>
@@ -449,21 +479,53 @@ export function ProfileClient({
           </div>
         )}
 
-        <form onSubmit={saveAllergy} className="grid gap-3 border-t border-slate-200 pt-4 sm:grid-cols-2 lg:grid-cols-5">
-          <input required placeholder="Allergy name" value={aName} onChange={(e) => setAName(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          <input required placeholder="Type (Food, Drug...)" value={aType} onChange={(e) => setAType(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          <input required placeholder="Reaction experienced" value={aReaction} onChange={(e) => setAReaction(e.target.value)} className="rounded-xl border border-slate-300 px-3 py-2 text-sm" />
-          <select value={aSeverity} onChange={(e) => setASeverity(e.target.value as 'mild' | 'moderate' | 'severe')} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
-            <option value="mild">Mild</option>
-            <option value="moderate">Moderate</option>
-            <option value="severe">Severe</option>
-          </select>
-          <button type="submit" className="inline-flex items-center justify-center gap-1 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white">
-            <Plus className="h-4 w-4" />
-            {aId ? 'Update' : 'Add allergy'}
-          </button>
+        <form onSubmit={saveAllergy} className="grid gap-3 border-t border-[#e4dfd5] pt-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div>
+            <label htmlFor="al-name" className="mnx-label text-xs">Allergy name *</label>
+            <input id="al-name" required value={aName} onChange={(e) => setAName(e.target.value)} className="mnx-input mt-1 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="al-type" className="mnx-label text-xs">Type *</label>
+            <input id="al-type" required value={aType} onChange={(e) => setAType(e.target.value)} className="mnx-input mt-1 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="al-reaction" className="mnx-label text-xs">Reaction experienced *</label>
+            <input id="al-reaction" required value={aReaction} onChange={(e) => setAReaction(e.target.value)} className="mnx-input mt-1 text-sm" />
+          </div>
+          <div>
+            <label htmlFor="al-sev" className="mnx-label text-xs">Severity *</label>
+            <select id="al-sev" value={aSeverity} onChange={(e) => setASeverity(e.target.value as 'mild' | 'moderate' | 'severe')} className="mnx-input mt-1 text-sm">
+              <option value="mild">Mild</option>
+              <option value="moderate">Moderate</option>
+              <option value="severe">Severe</option>
+            </select>
+          </div>
+          <div className="flex items-end">
+            <button type="submit" className="mnx-btn-primary w-full text-sm">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              {aId ? 'Update' : 'Add allergy'}
+            </button>
+          </div>
         </form>
       </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteAllergyTarget)}
+        title="Delete allergy entry?"
+        message={`Remove "${deleteAllergyTarget?.name}" from ${activeProfile.full_name}'s profile?`}
+        confirmLabel="Delete allergy"
+        danger
+        busy={savingBusy}
+        onCancel={() => setDeleteAllergyTarget(null)}
+        onConfirm={async () => {
+          if (!deleteAllergyTarget) return;
+          setSavingBusy(true);
+          await deleteAllergyAction(deleteAllergyTarget.id);
+          setSavingBusy(false);
+          setDeleteAllergyTarget(null);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

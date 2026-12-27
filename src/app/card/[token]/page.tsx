@@ -112,7 +112,7 @@ export default async function PublicEmergencyCardPage({
       </header>
 
       <main id="main-content" className="mx-auto max-w-3xl space-y-5 px-4 py-8">
-        <article className="overflow-hidden rounded-3xl border border-red-200 bg-white shadow-sm">
+        <article className="overflow-hidden rounded-2xl border border-red-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 bg-[#b42318] px-6 py-5 text-white">
             <div>
               <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-red-100">

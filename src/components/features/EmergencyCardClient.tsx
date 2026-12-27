@@ -284,7 +284,7 @@ export function EmergencyCardClient({
         </section>
 
         {/* Right: Printable Card + QR Preview */}
-        <section className="print-card space-y-4 rounded-3xl border border-red-200 bg-white p-6 shadow-xs lg:col-span-5">
+        <section className="print-card space-y-4 rounded-2xl border border-red-200 bg-white p-6 shadow-xs lg:col-span-5">
           <div className="rounded-2xl bg-[#b42318] p-4 text-white">
             <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-red-100">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />

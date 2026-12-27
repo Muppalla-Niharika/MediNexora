@@ -135,7 +135,7 @@ export function FoldersClient({
       />
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
           {error}
         </div>
       )}
@@ -143,9 +143,9 @@ export function FoldersClient({
       {creating && (
         <form
           onSubmit={handleCreate}
-          className="space-y-3 rounded-2xl border border-teal-200 bg-teal-50/50 p-5"
+          className="space-y-3 rounded-2xl border border-teal-200 bg-[#eefaf7]/70 p-5"
         >
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-[#102a43]">
             Create Health Issue Folder for {profileName}
           </h2>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -154,28 +154,20 @@ export function FoldersClient({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="e.g., Migraine, Fever, Dental Treatment"
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+              className="mnx-input text-sm"
             />
             <input
               value={newNotes}
               onChange={(e) => setNewNotes(e.target.value)}
               placeholder="Optional short note"
-              className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm"
+              className="mnx-input text-sm"
             />
           </div>
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              disabled={busy}
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-            >
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={busy} className="mnx-btn-primary text-sm">
               {busy ? 'Creating...' : 'Create folder'}
             </button>
-            <button
-              type="button"
-              onClick={() => setCreating(false)}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700"
-            >
+            <button type="button" onClick={() => setCreating(false)} className="mnx-btn-secondary text-sm">
               Cancel
             </button>
           </div>
@@ -184,26 +176,26 @@ export function FoldersClient({
 
       {/* Search across folders and files */}
       <div className="relative">
-        <Search className="pointer-events-none absolute top-3 left-3.5 h-5 w-5 text-slate-400" />
+        <Search className="pointer-events-none absolute top-3.5 left-3.5 h-5 w-5 text-[#627d98]" />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search health folders, hospital subfolders, or medical files..."
-          className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pr-4 pl-11 text-base"
+          className="mnx-input pl-11"
         />
       </div>
 
       {q && fileHits.length > 0 && (
-        <div className="rounded-2xl border border-slate-200 bg-white p-5">
-          <h2 className="text-sm font-semibold text-slate-800">Matching files ({fileHits.length})</h2>
-          <ul className="mt-3 divide-y divide-slate-100">
+        <div className="rounded-2xl border border-[#e4dfd5] bg-white p-5">
+          <h2 className="text-sm font-semibold text-[#102a43]">Matching files ({fileHits.length})</h2>
+          <ul className="mt-3 divide-y divide-[#f1ede6]">
             {fileHits.slice(0, 12).map((hit) => (
-              <li key={hit.id} className="flex items-center justify-between py-2.5 text-sm">
+              <li key={hit.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
                 <div className="flex items-center gap-2.5">
                   <FileText className="h-4 w-4 text-teal-700" />
-                  <span className="font-medium text-slate-900">{hit.display_name}</span>
-                  <span className="text-xs text-slate-500">in {hit.folder_name}</span>
+                  <span className="font-medium text-[#102a43]">{hit.display_name}</span>
+                  <span className="text-xs text-[#627d98]">in {hit.folder_name}</span>
                 </div>
                 <Link href={`/folders/${hit.folder_id}`} className="text-xs font-semibold text-teal-800 hover:underline">
                   Open folder
@@ -215,12 +207,12 @@ export function FoldersClient({
       )}
 
       {filteredFolders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <Folder className="mx-auto h-10 w-10 text-slate-400" />
-          <p className="mt-3 text-base font-medium text-slate-800">
+        <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-10 text-center">
+          <Folder className="mx-auto h-10 w-10 text-[#829ab1]" />
+          <p className="mt-3 text-base font-medium text-[#102a43]">
             {q ? 'No folders matched your search.' : 'No medical folders yet.'}
           </p>
-          <p className="mt-1 text-sm text-slate-500">
+          <p className="mt-1 text-sm text-[#486581]">
             Create folders such as Migraine, Fever, Dental Treatment, or Skin Allergy.
           </p>
         </div>
@@ -233,23 +225,23 @@ export function FoldersClient({
             >
               <Link href={`/folders/${folder.id}`} className="group flex-1">
                 <div className="flex items-start gap-3">
-                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-700">
+                  <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#eefaf7] text-teal-800">
                     <Folder className="h-6 w-6" />
                   </span>
                   <div className="min-w-0">
-                    <h2 className="truncate text-lg font-semibold text-slate-900 group-hover:text-teal-800">
+                    <h2 className="truncate text-lg font-semibold text-[#102a43] group-hover:text-teal-800">
                       {folder.name}
                     </h2>
-                    <p className="text-xs text-slate-500">
+                    <p className="text-xs text-[#486581]">
                       {folder.subfolderCount} hospital/visit subfolders · {folder.fileCount} files
                     </p>
                     {folder.notes && (
-                      <p className="mt-1.5 line-clamp-2 text-sm text-slate-600">{folder.notes}</p>
+                      <p className="mt-1.5 line-clamp-2 text-sm text-[#486581]">{folder.notes}</p>
                     )}
                   </div>
                 </div>
               </Link>
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+              <div className="mt-4 flex items-center justify-between border-t border-[#f1ede6] pt-3">
                 <Link
                   href={`/folders/${folder.id}`}
                   className="text-sm font-semibold text-teal-800 hover:underline"
@@ -265,7 +257,7 @@ export function FoldersClient({
                       setEditName(folder.name);
                       setEditNotes(folder.notes ?? '');
                     }}
-                    className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                    className="rounded-lg p-2 text-[#486581] hover:bg-[#f1ede6]"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
@@ -273,7 +265,7 @@ export function FoldersClient({
                     type="button"
                     aria-label={`Delete ${folder.name}`}
                     onClick={() => setTrashTarget(folder)}
-                    className="rounded-lg p-2 text-red-700 hover:bg-red-50"
+                    className="rounded-lg p-2 text-[#b42318] hover:bg-red-50"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -285,43 +277,37 @@ export function FoldersClient({
       )}
 
       {editing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0b1f33]/55 p-4 backdrop-blur-xs">
           <form
             onSubmit={handleUpdate}
-            className="w-full max-w-md space-y-4 rounded-2xl bg-white p-6 shadow-xl"
+            className="w-full max-w-md space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-2xl"
           >
-            <h2 className="text-lg font-semibold text-slate-900">Edit folder</h2>
+            <h2 className="text-lg font-semibold text-[#102a43]">Edit folder</h2>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Folder name</label>
+              <label htmlFor="edit-folder-name" className="mnx-label">Folder name</label>
               <input
+                id="edit-folder-name"
                 required
                 value={editName}
                 onChange={(e) => setEditName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
+                className="mnx-input mt-1"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Notes</label>
+              <label htmlFor="edit-folder-notes" className="mnx-label">Notes</label>
               <textarea
+                id="edit-folder-notes"
                 rows={3}
                 value={editNotes}
                 onChange={(e) => setEditNotes(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
+                className="mnx-input mt-1"
               />
             </div>
             <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setEditing(null)}
-                className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium"
-              >
+              <button type="button" onClick={() => setEditing(null)} className="mnx-btn-secondary text-sm">
                 Cancel
               </button>
-              <button
-                type="submit"
-                disabled={busy}
-                className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white"
-              >
+              <button type="submit" disabled={busy} className="mnx-btn-primary text-sm">
                 Save changes
               </button>
             </div>

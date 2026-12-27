@@ -62,15 +62,15 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
-      <h1 className="text-2xl font-bold text-slate-900">Choose a new password</h1>
-      <p className="mt-1.5 text-sm text-slate-600">
+    <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Choose a new password</h1>
+      <p className="mt-1.5 text-sm text-[#486581]">
         For security, resetting your password disconnects all previously active devices.
       </p>
 
       {message ? (
         <div className="mt-6 space-y-4">
-          <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+          <div className="rounded-xl border border-teal-200 bg-[#eefaf7] p-4 text-sm text-teal-950">
             {message}
           </div>
           {lowCodesWarning && (
@@ -79,24 +79,21 @@ export default function ResetPasswordPage() {
               in Settings.
             </div>
           )}
-          <Link
-            href="/login"
-            className="block w-full rounded-xl bg-teal-700 px-4 py-3 text-center text-base font-semibold text-white hover:bg-teal-800"
-          >
+          <Link href="/login" className="mnx-btn-primary w-full text-base">
             Log in now
           </Link>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+            <div className="rounded-xl border border-red-200 bg-[#fef3f2] p-4 text-sm text-[#b42318]">
               {error}
             </div>
           )}
           <div>
-            <label htmlFor="currentPassword" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="currentPassword" className="mnx-label">
               Current password{' '}
-              <span className="text-xs font-normal text-slate-500">
+              <span className="text-xs font-normal text-[#627d98]">
                 (leave blank if opened from email reset link)
               </span>
             </label>
@@ -105,11 +102,11 @@ export default function ResetPasswordPage() {
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              className="mnx-input mt-1.5"
             />
           </div>
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="password" className="mnx-label">
               New password
             </label>
             <input
@@ -118,11 +115,11 @@ export default function ResetPasswordPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              className="mnx-input mt-1.5"
             />
           </div>
           <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="confirmPassword" className="mnx-label">
               Confirm new password
             </label>
             <input
@@ -131,7 +128,7 @@ export default function ResetPasswordPage() {
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              className="mnx-input mt-1.5"
             />
           </div>
 
@@ -158,16 +155,12 @@ export default function ResetPasswordPage() {
                 value={mfaCode}
                 onChange={(e) => setMfaCode(e.target.value)}
                 placeholder={useRecoveryCode ? 'XXXXX-XXXXX' : '123456'}
-                className="w-full rounded-xl border border-amber-300 bg-white px-3.5 py-2 font-mono text-sm"
+                className="mnx-input font-mono text-sm"
               />
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
             {loading ? 'Updating...' : resumable ? 'Resume recovery & finish' : 'Update password'}
           </button>
         </form>

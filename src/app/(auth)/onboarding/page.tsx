@@ -55,16 +55,18 @@ export default function OnboardingPage() {
 
   if (recoveryCodes) {
     return (
-      <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
+      <div className="w-full max-w-lg rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
         <div className="flex items-center gap-2 text-teal-700">
-          <CheckCircle2 className="h-6 w-6" />
-          <h1 className="text-2xl font-bold text-slate-900">Profile created — save your recovery codes</h1>
+          <CheckCircle2 className="h-6 w-6 shrink-0" />
+          <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">
+            Profile created — save your recovery codes
+          </h1>
         </div>
-        <p className="mt-2 text-sm text-slate-600">
+        <p className="mt-2 text-sm text-[#486581]">
           Keep these 8 one-time recovery codes somewhere safe offline. They are shown only once and
           can help if you lose access to your email.
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm font-semibold text-slate-900">
+        <div className="mt-5 grid grid-cols-2 gap-2 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-4 font-mono text-sm font-semibold text-[#102a43]">
           {recoveryCodes.map((code) => (
             <span key={code}>{code}</span>
           ))}
@@ -76,7 +78,7 @@ export default function OnboardingPage() {
               navigator.clipboard?.writeText(recoveryCodes.join('\n')).catch(() => {});
               setCopied(true);
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
+            className="mnx-btn-secondary"
           >
             <Copy className="h-4 w-4" />
             {copied ? 'Copied!' : 'Copy codes'}
@@ -84,7 +86,7 @@ export default function OnboardingPage() {
           <button
             type="button"
             onClick={() => router.push('/dashboard')}
-            className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
+            className="mnx-btn-primary"
           >
             I have saved them — open Dashboard
           </button>
@@ -94,49 +96,34 @@ export default function OnboardingPage() {
   }
 
   return (
-    <div className="w-full max-w-2xl rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
-      <h1 className="text-2xl font-bold text-slate-900">Complete your patient profile</h1>
-      <p className="mt-1.5 text-sm text-slate-600">
+    <div className="w-full max-w-2xl rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Complete your patient profile</h1>
+      <p className="mt-1.5 text-sm text-[#486581]">
         Your unique Patient ID is generated automatically. Your age is calculated exactly from your
         complete date of birth.
       </p>
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] p-4 text-sm text-[#b42318]">
           {error}
         </div>
       )}
 
       <form onSubmit={onSubmit} className="mt-6 space-y-6">
         <fieldset className="space-y-4">
-          <legend className="text-base font-semibold text-slate-900">1. Patient Details (18+ Account Holder)</legend>
+          <legend className="text-base font-semibold text-[#102a43]">1. Patient Details (18+ Account Holder)</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-slate-800">Full name *</label>
-              <input
-                required
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-name" className="mnx-label">Full name *</label>
+              <input id="ob-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Date of birth *</label>
-              <input
-                type="date"
-                required
-                value={dateOfBirth}
-                onChange={(e) => setDateOfBirth(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-dob" className="mnx-label">Date of birth *</label>
+              <input id="ob-dob" type="date" required value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Gender *</label>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5"
-              >
+              <label htmlFor="ob-gender" className="mnx-label">Gender *</label>
+              <select id="ob-gender" value={gender} onChange={(e) => setGender(e.target.value)} className="mnx-input mt-1">
                 <option value="female">Female</option>
                 <option value="male">Male</option>
                 <option value="non_binary">Non-binary</option>
@@ -145,12 +132,8 @@ export default function OnboardingPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Blood group *</label>
-              <select
-                value={bloodGroup}
-                onChange={(e) => setBloodGroup(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5"
-              >
+              <label htmlFor="ob-blood" className="mnx-label">Blood group *</label>
+              <select id="ob-blood" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mnx-input mt-1">
                 {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'].map((bg) => (
                   <option key={bg} value={bg}>
                     {bg === 'unknown' ? 'Unknown' : bg}
@@ -159,47 +142,26 @@ export default function OnboardingPage() {
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Phone number</label>
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+91 ..."
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-phone" className="mnx-label">Phone number</label>
+              <input id="ob-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 ..." className="mnx-input mt-1" />
             </div>
           </div>
         </fieldset>
 
-        <fieldset className="space-y-4 border-t border-slate-200 pt-5">
-          <legend className="text-base font-semibold text-slate-900">2. Emergency Contact *</legend>
+        <fieldset className="space-y-4 border-t border-[#e4dfd5] pt-5">
+          <legend className="pr-3 text-base font-semibold text-[#102a43]">2. Emergency Contact *</legend>
           <div className="grid gap-4 sm:grid-cols-3">
             <div>
-              <label className="block text-sm font-medium text-slate-800">Full name *</label>
-              <input
-                required
-                value={ecName}
-                onChange={(e) => setEcName(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-ec-name" className="mnx-label">Full name *</label>
+              <input id="ob-ec-name" required value={ecName} onChange={(e) => setEcName(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Phone *</label>
-              <input
-                type="tel"
-                required
-                value={ecPhone}
-                onChange={(e) => setEcPhone(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-ec-phone" className="mnx-label">Phone *</label>
+              <input id="ob-ec-phone" type="tel" required value={ecPhone} onChange={(e) => setEcPhone(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Relationship *</label>
-              <select
-                value={ecRelation}
-                onChange={(e) => setEcRelation(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5"
-              >
+              <label htmlFor="ob-ec-rel" className="mnx-label">Relationship *</label>
+              <select id="ob-ec-rel" value={ecRelation} onChange={(e) => setEcRelation(e.target.value)} className="mnx-input mt-1">
                 {['Father', 'Mother', 'Brother', 'Sister', 'Spouse', 'Friend', 'Other'].map((r) => (
                   <option key={r} value={r}>{r}</option>
                 ))}
@@ -208,47 +170,28 @@ export default function OnboardingPage() {
           </div>
         </fieldset>
 
-        <fieldset className="space-y-4 border-t border-slate-200 pt-5">
-          <legend className="text-base font-semibold text-slate-900">3. First Allergy Entry (Optional)</legend>
-          <p className="text-xs text-slate-500">
-            You can add, edit, or delete multiple allergies anytime from your profile. Medinexora
+        <fieldset className="space-y-4 border-t border-[#e4dfd5] pt-5">
+          <legend className="pr-3 text-base font-semibold text-[#102a43]">3. First Allergy Entry (Optional)</legend>
+          <p className="text-xs text-[#627d98]">
+            You can add, edit, or delete multiple allergies anytime from your profile. MediNexora
             does not diagnose allergies or determine severity automatically.
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-slate-800">Allergy name</label>
-              <input
-                value={allergyName}
-                onChange={(e) => setAllergyName(e.target.value)}
-                placeholder="e.g., Penicillin"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-al-name" className="mnx-label">Allergy name</label>
+              <input id="ob-al-name" value={allergyName} onChange={(e) => setAllergyName(e.target.value)} placeholder="e.g., Penicillin" className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Type</label>
-              <input
-                value={allergyType}
-                onChange={(e) => setAllergyType(e.target.value)}
-                placeholder="Medication, Food, Dust..."
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-al-type" className="mnx-label">Type</label>
+              <input id="ob-al-type" value={allergyType} onChange={(e) => setAllergyType(e.target.value)} placeholder="Medication, Food, Dust..." className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Reaction experienced</label>
-              <input
-                value={allergyReaction}
-                onChange={(e) => setAllergyReaction(e.target.value)}
-                placeholder="e.g., Skin rash"
-                className="mt-1 w-full rounded-xl border border-slate-300 px-3.5 py-2.5"
-              />
+              <label htmlFor="ob-al-react" className="mnx-label">Reaction experienced</label>
+              <input id="ob-al-react" value={allergyReaction} onChange={(e) => setAllergyReaction(e.target.value)} placeholder="e.g., Skin rash" className="mnx-input mt-1" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-800">Severity</label>
-              <select
-                value={allergySeverity}
-                onChange={(e) => setAllergySeverity(e.target.value as 'mild' | 'moderate' | 'severe')}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5"
-              >
+              <label htmlFor="ob-al-sev" className="mnx-label">Severity</label>
+              <select id="ob-al-sev" value={allergySeverity} onChange={(e) => setAllergySeverity(e.target.value as 'mild' | 'moderate' | 'severe')} className="mnx-input mt-1">
                 <option value="mild">Mild</option>
                 <option value="moderate">Moderate</option>
                 <option value="severe">Severe</option>
@@ -257,11 +200,7 @@ export default function OnboardingPage() {
           </div>
         </fieldset>
 
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-xl bg-teal-700 px-5 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-        >
+        <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
           {loading ? 'Saving profile...' : 'Save profile & continue'}
         </button>
       </form>

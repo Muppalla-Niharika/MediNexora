@@ -10,6 +10,7 @@ import {
   setAppointmentStatusAction,
 } from '@/lib/actions/appointments';
 import { countWords, MAX_EXPERIENCE_NOTE_WORDS } from '@/lib/domain/adherence';
+import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
 
 interface ApptRow {
   id: string;
@@ -58,6 +59,7 @@ export function AppointmentsClient({
   const [experienceNotes, setExperienceNotes] = useState('');
   const [experienceNotesShareable, setExperienceNotesShareable] = useState(false);
   const [reminderMins, setReminderMins] = useState(60);
+  const [deleteApptTarget, setDeleteApptTarget] = useState<ApptRow | null>(null);
   const [error, setError] = useState('');
 
   const experienceWordCount = countWords(experienceNotes);
@@ -137,56 +139,85 @@ export function AppointmentsClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">
-            Appointments{' '}
-            <span className="ml-2 rounded-full bg-sky-100 px-3 py-0.5 text-sm font-semibold text-sky-900">
-              {upcoming.length} upcoming
-            </span>
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Hospital visits for <strong>{profileName}</strong> — kept separate from medicine reminders.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => (showForm ? resetForm() : setShowForm(true))}
-          className="inline-flex items-center gap-2 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-800"
-        >
-          <Plus className="h-4 w-4" />
-          Add appointment
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Hospital Visits"
+        title="Appointments"
+        description={
+          <>
+            <strong>{upcoming.length} upcoming</strong> for <strong>{profileName}</strong> — kept
+            separate from medicine reminders ({timeZone}).
+          </>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => (showForm ? resetForm() : setShowForm(true))}
+            className="mnx-btn-primary"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add appointment
+          </button>
+        }
+      />
 
-      {error && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</div>}
+      {error && <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">{error}</div>}
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-teal-200 bg-white p-6">
-          <h2 className="text-lg font-semibold text-slate-900">
+        <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-teal-200 bg-white p-6 shadow-xs">
+          <h2 className="text-lg font-semibold text-[#102a43]">
             {editId ? 'Reschedule / edit appointment' : `New appointment (${profileName})`}
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
-            <input required placeholder="Hospital name *" value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-            <input placeholder="Doctor name (optional)" value={doctorName} onChange={(e) => setDoctorName(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-            <input placeholder="Department (optional)" value={department} onChange={(e) => setDepartment(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-            <input required placeholder="Reason for appointment *" value={reason} onChange={(e) => setReason(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-            <input type="date" required value={appointmentDate} onChange={(e) => setAppointmentDate(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-            <input type="time" required value={appointmentTime} onChange={(e) => setAppointmentTime(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5" />
-            <select value={folderId} onChange={(e) => setFolderId(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5">
-              <option value="">Link medical folder (optional)</option>
-              {folders.map((f) => (
-                <option key={f.id} value={f.id}>{f.name}</option>
-              ))}
-            </select>
-            <select value={reminderMins} onChange={(e) => setReminderMins(Number(e.target.value))} className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5">
-              <option value={30}>Remind 30 min before</option>
-              <option value={60}>Remind 1 hour before</option>
-              <option value={180}>Remind 3 hours before</option>
-              <option value={1440}>Remind 1 day before</option>
-            </select>
-            <input placeholder="Relevant allergies" value={relevantAllergies} onChange={(e) => setRelevantAllergies(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5 sm:col-span-2" />
-            <textarea rows={2} placeholder="Additional notes (preparation, questions...)" value={notes} onChange={(e) => setNotes(e.target.value)} className="rounded-xl border border-slate-300 px-3.5 py-2.5 sm:col-span-2" />
+            <div>
+              <label htmlFor="ap-hosp" className="mnx-label text-xs">Hospital name *</label>
+              <input id="ap-hosp" required placeholder="Hospital or clinic name" value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div>
+              <label htmlFor="ap-doc" className="mnx-label text-xs">Doctor name (optional)</label>
+              <input id="ap-doc" placeholder="e.g., Dr. Sharma" value={doctorName} onChange={(e) => setDoctorName(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div>
+              <label htmlFor="ap-dept" className="mnx-label text-xs">Department (optional)</label>
+              <input id="ap-dept" placeholder="e.g., Neurology, Dental" value={department} onChange={(e) => setDepartment(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div>
+              <label htmlFor="ap-reason" className="mnx-label text-xs">Reason for appointment *</label>
+              <input id="ap-reason" required placeholder="Follow-up, consultation..." value={reason} onChange={(e) => setReason(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div>
+              <label htmlFor="ap-date" className="mnx-label text-xs">Date *</label>
+              <input id="ap-date" type="date" required value={appointmentDate} onChange={(e) => setAppointmentDate(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div>
+              <label htmlFor="ap-time" className="mnx-label text-xs">Time *</label>
+              <input id="ap-time" type="time" required value={appointmentTime} onChange={(e) => setAppointmentTime(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div>
+              <label htmlFor="ap-folder" className="mnx-label text-xs">Link medical folder (optional)</label>
+              <select id="ap-folder" value={folderId} onChange={(e) => setFolderId(e.target.value)} className="mnx-input mt-1">
+                <option value="">None</option>
+                {folders.map((f) => (
+                  <option key={f.id} value={f.id}>{f.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="ap-rem" className="mnx-label text-xs">Reminder timing</label>
+              <select id="ap-rem" value={reminderMins} onChange={(e) => setReminderMins(Number(e.target.value))} className="mnx-input mt-1">
+                <option value={30}>Remind 30 min before</option>
+                <option value={60}>Remind 1 hour before</option>
+                <option value={180}>Remind 3 hours before</option>
+                <option value={1440}>Remind 1 day before</option>
+              </select>
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="ap-allergies" className="mnx-label text-xs">Relevant allergies</label>
+              <input id="ap-allergies" placeholder="Allergies to mention at this visit" value={relevantAllergies} onChange={(e) => setRelevantAllergies(e.target.value)} className="mnx-input mt-1" />
+            </div>
+            <div className="sm:col-span-2">
+              <label htmlFor="ap-notes" className="mnx-label text-xs">Additional notes (optional)</label>
+              <textarea id="ap-notes" rows={2} placeholder="Preparation instructions, questions..." value={notes} onChange={(e) => setNotes(e.target.value)} className="mnx-input mt-1" />
+            </div>
             <div className="space-y-2 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-4 sm:col-span-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="experience-notes" className="flex items-center gap-1.5 text-sm font-semibold text-[#102a43]">
@@ -203,7 +234,7 @@ export function AppointmentsClient({
                 placeholder="How did the visit go? Note what you felt, doctor guidance you want to remember, or follow-up impressions (max 250 words)..."
                 value={experienceNotes}
                 onChange={(e) => setExperienceNotes(e.target.value)}
-                className="w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2.5 text-sm"
+                className="mnx-input text-sm"
               />
               <label className="flex items-center gap-2 text-xs text-[#486581]">
                 <input
@@ -216,34 +247,34 @@ export function AppointmentsClient({
               </label>
             </div>
           </div>
-          <div className="flex gap-2">
-            <button type="submit" className="rounded-xl bg-teal-700 px-5 py-2.5 text-sm font-semibold text-white">Save appointment</button>
-            <button type="button" onClick={resetForm} className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm">Cancel</button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className="mnx-btn-primary">Save appointment</button>
+            <button type="button" onClick={resetForm} className="mnx-btn-secondary">Cancel</button>
           </div>
         </form>
       )}
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Upcoming Appointments</h2>
+        <h2 className="text-base font-semibold text-[#102a43]">Upcoming Appointments</h2>
         {upcoming.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
-            <CalendarClock className="mx-auto mb-2 h-8 w-8 text-slate-400" />
+          <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-8 text-center text-sm text-[#486581]">
+            <CalendarClock className="mx-auto mb-2 h-8 w-8 text-[#829ab1]" />
             No upcoming appointments scheduled.
           </div>
         ) : (
           upcoming.map((a) => (
-            <div key={a.id} className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div key={a.id} className="rounded-2xl border border-[#e4dfd5] bg-white p-5">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-900">{a.hospital_name}</h3>
-                  <p className="text-sm text-slate-700">
+                  <h3 className="text-lg font-semibold text-[#102a43]">{a.hospital_name}</h3>
+                  <p className="text-sm text-[#334e68]">
                     {a.reason}
                     {a.doctor_name ? ` · Dr. ${a.doctor_name}` : ''}
                     {a.department ? ` (${a.department})` : ''}
                   </p>
                   <p className="mt-1 text-sm font-semibold text-teal-800">
                     {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'full', timeStyle: 'short' })}{' '}
-                    <span className="text-xs font-normal text-slate-500">({timeZone})</span>
+                    <span className="text-xs font-normal text-[#627d98]">({timeZone})</span>
                   </p>
                   {a.needs_time_review && (
                     <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
@@ -265,7 +296,7 @@ export function AppointmentsClient({
                   {a.relevant_allergies && (
                     <p className="mt-1 text-xs text-amber-800">Allergies: {a.relevant_allergies}</p>
                   )}
-                  {a.notes && <p className="mt-1 text-xs text-slate-600">{a.notes}</p>}
+                  {a.notes && <p className="mt-1 text-xs text-[#486581]">{a.notes}</p>}
                   {a.experience_notes && (
                     <div className="mt-2 rounded-lg border border-[#e4dfd5] bg-[#faf8f4] p-2.5 text-xs text-[#334e68]">
                       <span className="font-semibold text-[#102a43]">
@@ -282,14 +313,14 @@ export function AppointmentsClient({
                       await setAppointmentStatusAction(a.id, 'completed');
                       router.refresh();
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-800"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" /> Complete
                   </button>
                   <button
                     type="button"
                     onClick={() => startEdit(a)}
-                    className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs font-medium"
+                    className="min-h-[38px] rounded-lg border border-[#d9d2c5] bg-white px-3 py-1.5 text-xs font-semibold text-[#102a43] hover:bg-[#f1ede6]"
                   >
                     Reschedule / Edit
                   </button>
@@ -299,7 +330,7 @@ export function AppointmentsClient({
                       await setAppointmentStatusAction(a.id, 'cancelled');
                       router.refresh();
                     }}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-medium text-red-800"
+                    className="inline-flex min-h-[38px] items-center gap-1 rounded-lg border border-red-200 bg-[#fef3f2] px-3 py-1.5 text-xs font-semibold text-[#b42318] hover:bg-red-100"
                   >
                     <XCircle className="h-3.5 w-3.5" /> Cancel
                   </button>
@@ -311,17 +342,17 @@ export function AppointmentsClient({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-slate-900">Past &amp; Cancelled History</h2>
+        <h2 className="text-base font-semibold text-[#102a43]">Past &amp; Cancelled History</h2>
         {past.length === 0 ? (
-          <p className="text-sm text-slate-500">No past appointments yet.</p>
+          <p className="text-sm text-[#627d98]">No past appointments yet.</p>
         ) : (
           past.map((a) => (
-            <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4">
+            <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e4dfd5] bg-[#faf8f4] p-4">
               <div>
-                <p className="font-medium text-slate-900">
-                  {a.hospital_name} — <span className="text-sm font-normal text-slate-600">{a.reason}</span>
+                <p className="font-medium text-[#102a43]">
+                  {a.hospital_name} — <span className="text-sm font-normal text-[#486581]">{a.reason}</span>
                 </p>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#627d98]">
                   {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}
                 </p>
                 {a.experience_notes && (
@@ -334,17 +365,14 @@ export function AppointmentsClient({
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold uppercase text-slate-700">
+                <span className="rounded-full bg-white px-2.5 py-0.5 text-xs font-semibold uppercase text-[#334e68] ring-1 ring-[#e4dfd5]">
                   {a.status}
                 </span>
                 <button
                   type="button"
                   aria-label="Delete appointment"
-                  onClick={async () => {
-                    await deleteAppointmentAction(a.id);
-                    router.refresh();
-                  }}
-                  className="rounded-lg p-1.5 text-red-700 hover:bg-red-50"
+                  onClick={() => setDeleteApptTarget(a)}
+                  className="rounded-lg p-1.5 text-[#b42318] hover:bg-red-50"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -353,6 +381,21 @@ export function AppointmentsClient({
           ))
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteApptTarget)}
+        title="Delete appointment record?"
+        message={`Permanently remove the appointment at "${deleteApptTarget?.hospital_name}" from history?`}
+        confirmLabel="Delete appointment"
+        danger
+        onCancel={() => setDeleteApptTarget(null)}
+        onConfirm={async () => {
+          if (!deleteApptTarget) return;
+          await deleteAppointmentAction(deleteApptTarget.id);
+          setDeleteApptTarget(null);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

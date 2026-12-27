@@ -223,27 +223,27 @@ function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
-      <h1 className="text-2xl font-bold text-slate-900">Log in to Medinexora</h1>
-      <p className="mt-1.5 text-sm text-slate-600">
+    <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Log in to MediNexora</h1>
+      <p className="mt-1.5 text-sm text-[#486581]">
         Access your personal and family medical records securely.
       </p>
 
       {notice && (
-        <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">
+        <div className="mt-4 rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">
           {notice}
         </div>
       )}
 
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
           {error}
         </div>
       )}
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="email" className="mnx-label">
             Email address
           </label>
           <input
@@ -253,16 +253,16 @@ function LoginForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+            className="mnx-input mt-1.5"
           />
         </div>
 
         <div>
           <div className="flex items-center justify-between">
-            <label htmlFor="password" className="block text-sm font-medium text-slate-800">
-              Medinexora password
+            <label htmlFor="password" className="mnx-label">
+              MediNexora password
             </label>
-            <Link href="/forgot-password" className="text-xs font-medium text-teal-800 hover:underline">
+            <Link href="/forgot-password" className="text-xs font-semibold text-teal-800 hover:underline">
               Forgot password?
             </Link>
           </div>
@@ -273,7 +273,7 @@ function LoginForm() {
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+            className="mnx-input mt-1.5"
           />
         </div>
 
@@ -282,14 +282,14 @@ function LoginForm() {
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
+          className="mnx-btn-primary w-full text-base"
         >
           {loading ? 'Signing in...' : 'Log in'}
         </button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-slate-600">
-        New to Medinexora?{' '}
+      <p className="mt-6 text-center text-sm text-[#486581]">
+        New to MediNexora?{' '}
         <Link href="/signup" className="font-semibold text-teal-800 hover:underline">
           Create an account
         </Link>

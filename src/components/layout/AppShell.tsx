@@ -122,10 +122,11 @@ export function AppShell({
             <Link
               key={href}
               href={href}
+              aria-current={active ? 'page' : undefined}
               onClick={onItemClick}
-              className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+              className={`flex min-h-[42px] items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                 active
-                  ? 'bg-teal-500/20 text-white ring-1 ring-teal-400/30'
+                  ? 'bg-teal-500/20 text-white ring-1 ring-teal-400/35'
                   : isEmergency
                     ? 'text-red-200 hover:bg-red-500/20 hover:text-white'
                     : 'text-slate-200 hover:bg-white/10 hover:text-white'
@@ -169,12 +170,12 @@ export function AppShell({
         </nav>
         <div className="border-t border-white/10 p-3">
           <p className="px-3.5 pb-2 text-[11px] text-slate-400">
-            Never lose a report. Never miss a dose.
+            Never lose a report, never miss a dose.
           </p>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-red-500/20 hover:text-red-100"
+            className="flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-red-500/20 hover:text-red-100"
           >
             <LogOut className="h-4.5 w-4.5" aria-hidden="true" />
             Log out
@@ -288,7 +289,7 @@ export function AppShell({
 
         <main
           id="main-content"
-          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 lg:px-8 lg:pb-10"
+          className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 pb-24 lg:px-8 lg:pb-10"
         >
           {children}
         </main>
@@ -296,7 +297,7 @@ export function AppShell({
 
       {/* Mobile Bottom Quick Nav */}
       <nav
-        className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-[#e4dfd5] bg-white/95 py-2 backdrop-blur-xs lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-[#e4dfd5] bg-white/95 px-1 py-1.5 backdrop-blur-xs lg:hidden"
         aria-label="Quick mobile navigation"
       >
         {[
@@ -313,9 +314,10 @@ export function AppShell({
             <Link
               key={href}
               href={href}
-              className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-xs font-medium ${
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[48px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 text-[11px] font-semibold transition ${
                 active
-                  ? 'text-teal-800'
+                  ? 'bg-[#eefaf7] text-teal-900'
                   : isEmergency
                     ? 'text-[#b42318]'
                     : 'text-[#486581]'

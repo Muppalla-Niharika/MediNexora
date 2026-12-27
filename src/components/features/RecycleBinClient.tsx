@@ -92,39 +92,40 @@ export function RecycleBinClient({
 
       <div className="rounded-2xl border border-[#e4dfd5] bg-white p-5">
         <StorageMeter usedBytes={usedBytes} quotaBytes={quotaBytes} />
-        <p className="mt-2 text-xs text-slate-500">
+        <p className="mt-2 text-xs text-[#486581]">
           Items in the Recycle Bin still count toward your 50 MB shared account quota until
           permanently deleted.
         </p>
       </div>
 
       {error && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
           {error}
         </div>
       )}
 
       {folders.length === 0 && files.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-          <Trash2 className="mx-auto h-10 w-10 text-slate-400" />
-          <p className="mt-3 text-base font-medium text-slate-800">Recycle Bin is empty</p>
+        <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-10 text-center">
+          <Trash2 className="mx-auto h-10 w-10 text-[#829ab1]" />
+          <p className="mt-3 text-base font-medium text-[#102a43]">Recycle Bin is empty</p>
+          <p className="mt-1 text-sm text-[#486581]">Deleted files and folders appear here for 30 days so you can restore them anytime.</p>
         </div>
       ) : (
         <div className="space-y-5">
           {folders.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-base font-semibold text-slate-900">Deleted Folders</h2>
+              <h2 className="text-base font-semibold text-[#102a43]">Deleted Folders</h2>
               {folders.map((folder) => {
                 const daysLeft = getDaysRemaining(folder.purge_after);
                 return (
                   <div
                     key={folder.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e4dfd5] bg-white p-4"
                   >
                     <div className="flex items-center gap-3">
-                      <Folder className="h-6 w-6 text-slate-500" />
+                      <Folder className="h-6 w-6 text-[#486581]" />
                       <div>
-                        <p className="font-semibold text-slate-900">{folder.name}</p>
+                        <p className="font-semibold text-[#102a43]">{folder.name}</p>
                         <p className="text-xs font-medium text-amber-800">
                           {daysLeft} day{daysLeft === 1 ? '' : 's'} left before permanent deletion
                         </p>
@@ -135,7 +136,7 @@ export function RecycleBinClient({
                         type="button"
                         disabled={busyId === folder.id}
                         onClick={() => restoreFolder(folder.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-900"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-300 bg-[#eefaf7] px-3.5 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100"
                       >
                         <RotateCcw className="h-4 w-4" /> Restore
                       </button>
@@ -143,7 +144,7 @@ export function RecycleBinClient({
                         type="button"
                         disabled={busyId === folder.id}
                         onClick={() => setPermTarget({ kind: 'folder', id: folder.id, name: folder.name })}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-sm font-medium text-[#b42318] hover:bg-red-100"
                       >
                         <Trash2 className="h-4 w-4" /> Delete forever
                       </button>
@@ -156,19 +157,19 @@ export function RecycleBinClient({
 
           {files.length > 0 && (
             <section className="space-y-3">
-              <h2 className="text-base font-semibold text-slate-900">Deleted Files</h2>
+              <h2 className="text-base font-semibold text-[#102a43]">Deleted Files</h2>
               {files.map((file) => {
                 const daysLeft = getDaysRemaining(file.purge_after);
                 return (
                   <div
                     key={file.id}
-                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-4"
+                    className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#e4dfd5] bg-white p-4"
                   >
                     <div className="flex items-center gap-3">
-                      <FileText className="h-6 w-6 text-slate-500" />
+                      <FileText className="h-6 w-6 text-[#486581]" />
                       <div>
-                        <p className="font-semibold text-slate-900">{file.display_name}</p>
-                        <p className="text-xs text-slate-500">
+                        <p className="font-semibold text-[#102a43]">{file.display_name}</p>
+                        <p className="text-xs text-[#486581]">
                           {formatBytes(file.size_bytes)} ·{' '}
                           <span className="font-medium text-amber-800">
                             {daysLeft} day{daysLeft === 1 ? '' : 's'} remaining
@@ -180,7 +181,7 @@ export function RecycleBinClient({
                       <button
                         type="button"
                         onClick={() => downloadFile(file.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2 text-sm font-medium text-[#102a43] hover:bg-[#f1ede6]"
                       >
                         <Download className="h-4 w-4" /> Download
                       </button>
@@ -188,7 +189,7 @@ export function RecycleBinClient({
                         type="button"
                         disabled={busyId === file.id}
                         onClick={() => restoreFile(file.id)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 py-2 text-sm font-medium text-teal-900"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-300 bg-[#eefaf7] px-3.5 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100"
                       >
                         <RotateCcw className="h-4 w-4" /> Restore
                       </button>
@@ -196,7 +197,7 @@ export function RecycleBinClient({
                         type="button"
                         disabled={busyId === file.id}
                         onClick={() => setPermTarget({ kind: 'file', id: file.id, name: file.display_name })}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800"
+                        className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-sm font-medium text-[#b42318] hover:bg-red-100"
                       >
                         <Trash2 className="h-4 w-4" /> Delete forever
                       </button>

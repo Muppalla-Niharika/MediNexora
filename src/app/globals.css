@@ -78,6 +78,99 @@ body {
     linear-gradient(to bottom, #faf8f4, #f8f6f2);
 }
 
+/* Shared accessible form & control styling for adults and older adults */
+.mnx-input {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border: 1px solid #d9d2c5;
+  background-color: #ffffff;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.9375rem;
+  color: #102a43;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.mnx-input:hover {
+  border-color: #bfb7a7;
+}
+.mnx-input:focus {
+  border-color: #0f766e;
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.16);
+}
+.mnx-input::placeholder {
+  color: #6b7f93;
+}
+
+.mnx-label {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: #243b53;
+}
+
+.mnx-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  background-color: #102a43;
+  padding: 0.625rem 1.125rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+.mnx-btn-primary:hover {
+  background-color: #1d3e5e;
+}
+.mnx-btn-primary:disabled {
+  opacity: 0.6;
+}
+
+.mnx-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  border: 1px solid #d9d2c5;
+  background-color: #ffffff;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #102a43;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+.mnx-btn-secondary:hover {
+  background-color: #f1ede6;
+  border-color: #c6beb0;
+}
+
+.mnx-btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  border-radius: 0.75rem;
+  background-color: #b42318;
+  padding: 0.625rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #ffffff;
+  transition: background-color 150ms ease, opacity 150ms ease;
+}
+.mnx-btn-danger:hover {
+  background-color: #912018;
+}
+.mnx-btn-danger:disabled {
+  opacity: 0.6;
+}
+
 /* Crisp print stylesheet for Medical Summary -> Save as PDF */
 @media print {
   @page {

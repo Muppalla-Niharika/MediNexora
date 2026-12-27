@@ -102,7 +102,7 @@ export function EmergencyDirectoryClient({
         </section>
       )}
 
-      <div className="rounded-3xl border border-red-300 bg-[#fef3f2] p-6 shadow-xs sm:p-7">
+      <div className="rounded-2xl border border-red-300 bg-[#fef3f2] p-6 shadow-xs sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-2xl space-y-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#b42318] px-3 py-0.5 text-xs font-semibold text-white">

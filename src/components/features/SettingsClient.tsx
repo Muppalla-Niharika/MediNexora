@@ -10,6 +10,7 @@ import {
 } from '@/lib/actions/notifications';
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 import { allocateUniqueZipEntryName } from '@/lib/domain/reminder-policy';
+import { PageHeader } from '@/components/ui/primitives';
 
 interface ShareAccessEvent {
   id: string;
@@ -280,13 +281,18 @@ export function SettingsClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Account Settings &amp; Security</h1>
-        <p className="text-sm text-slate-600">Signed in as <strong>{email}</strong></p>
-      </div>
+      <PageHeader
+        eyebrow="Security & Privacy"
+        title="Account Settings & Security"
+        description={
+          <>
+            Signed in as <strong>{email}</strong>
+          </>
+        }
+      />
 
-      {msg && <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{msg}</div>}
-      {err && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{err}</div>}
+      {msg && <div className="rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">{msg}</div>}
+      {err && <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">{err}</div>}
 
       {/* G9: Time Zone Setting */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
@@ -554,26 +560,33 @@ export function SettingsClient({
           markers prevent resurrection.
         </p>
         <form onSubmit={handleDeleteAccount} className="grid max-w-md gap-3">
-          <input
-            type="password"
-            required
-            placeholder="Confirm your password"
-            value={delPassword}
-            onChange={(e) => setDelPassword(e.target.value)}
-            className="rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm"
-          />
-          <input
-            required
-            placeholder="Type DELETE to confirm"
-            value={delConfirmText}
-            onChange={(e) => setDelConfirmText(e.target.value)}
-            className="rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm"
-          />
-          <button
-            type="submit"
-            disabled={delBusy}
-            className="rounded-xl bg-red-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-800 disabled:opacity-60"
-          >
+          <div>
+            <label htmlFor="del-password" className="block text-xs font-semibold text-[#7a271a]">
+              Confirm your password *
+            </label>
+            <input
+              id="del-password"
+              type="password"
+              required
+              value={delPassword}
+              onChange={(e) => setDelPassword(e.target.value)}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm text-[#102a43]"
+            />
+          </div>
+          <div>
+            <label htmlFor="del-confirm" className="block text-xs font-semibold text-[#7a271a]">
+              Type DELETE to confirm *
+            </label>
+            <input
+              id="del-confirm"
+              required
+              placeholder="DELETE"
+              value={delConfirmText}
+              onChange={(e) => setDelConfirmText(e.target.value)}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm text-[#102a43]"
+            />
+          </div>
+          <button type="submit" disabled={delBusy} className="mnx-btn-danger">
             {delBusy ? 'Deleting permanently...' : 'Permanently delete my account'}
           </button>
         </form>

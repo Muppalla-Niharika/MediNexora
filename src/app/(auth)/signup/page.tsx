@@ -62,34 +62,31 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
-      <h1 className="text-2xl font-bold text-slate-900">Create your Medinexora account</h1>
-      <p className="mt-1.5 text-sm text-slate-600">
-        Your Medinexora password is separate from your email password.
+    <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Create your MediNexora account</h1>
+      <p className="mt-1.5 text-sm text-[#486581]">
+        Your MediNexora password is separate from your email password.
       </p>
 
       {success ? (
         <div className="mt-6 space-y-4">
-          <div className="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm leading-relaxed text-teal-900">
+          <div className="rounded-xl border border-teal-200 bg-[#eefaf7] p-4 text-sm leading-relaxed text-teal-950">
             {success}
           </div>
-          <Link
-            href="/login"
-            className="block w-full rounded-xl bg-teal-700 px-4 py-3 text-center text-base font-semibold text-white hover:bg-teal-800"
-          >
+          <Link href="/login" className="mnx-btn-primary w-full text-base">
             Go to login
           </Link>
         </div>
       ) : (
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {error && (
-            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
               {error}
             </div>
           )}
 
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="email" className="mnx-label">
               Email address
             </label>
             <input
@@ -99,12 +96,12 @@ export default function SignupPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              className="mnx-input mt-1.5"
             />
           </div>
 
           <div>
-            <label htmlFor="password" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="password" className="mnx-label">
               Password
             </label>
             <input
@@ -114,15 +111,15 @@ export default function SignupPage() {
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              className="mnx-input mt-1.5"
             />
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-[#627d98]">
               At least 10 characters with at least one letter and one number.
             </p>
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-800">
+            <label htmlFor="confirmPassword" className="mnx-label">
               Confirm password
             </label>
             <input
@@ -132,19 +129,19 @@ export default function SignupPage() {
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+              className="mnx-input mt-1.5"
             />
           </div>
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-            <label htmlFor="timezone" className="block text-xs font-medium text-slate-800">
+          <div className="rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5">
+            <label htmlFor="timezone" className="block text-xs font-semibold text-[#243b53]">
               Confirm your time zone (used for medicine reminders &amp; appointments)
             </label>
             <select
               id="timezone"
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              className="mnx-input mt-1.5 text-sm"
             >
               {!COMMON_TIMEZONES.includes(timezone as (typeof COMMON_TIMEZONES)[number]) && (
                 <option value={timezone}>{timezone}</option>
@@ -157,7 +154,7 @@ export default function SignupPage() {
             </select>
           </div>
 
-          <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+          <label className="flex items-start gap-2.5 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5 text-xs leading-relaxed text-[#334e68]">
             <input
               type="checkbox"
               checked={adultConfirmed}
@@ -170,7 +167,7 @@ export default function SignupPage() {
             </span>
           </label>
 
-          <label className="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-relaxed text-slate-700">
+          <label className="flex items-start gap-2.5 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5 text-xs leading-relaxed text-[#334e68]">
             <input
               type="checkbox"
               checked={dpdpConsent}
@@ -178,7 +175,7 @@ export default function SignupPage() {
               className="mt-0.5 h-4 w-4 rounded accent-teal-700"
             />
             <span>
-              I consent to Medinexora processing my entered health records strictly to operate my
+              I consent to MediNexora processing my entered health records strictly to operate my
               private record locker as described in the{' '}
               <Link href="/legal/privacy" className="font-semibold text-teal-800 underline">
                 Privacy &amp; Data Protection Notice
@@ -193,17 +190,13 @@ export default function SignupPage() {
 
           <TurnstileWidget onToken={handleToken} />
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-          >
+          <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
             {loading ? 'Creating account...' : 'Create account'}
           </button>
         </form>
       )}
 
-      <p className="mt-6 text-center text-sm text-slate-600">
+      <p className="mt-6 text-center text-sm text-[#486581]">
         Already have an account?{' '}
         <Link href="/login" className="font-semibold text-teal-800 hover:underline">
           Log in

@@ -47,26 +47,26 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 shadow-xs">
-      <h1 className="text-2xl font-bold text-slate-900">Reset your password</h1>
-      <p className="mt-1.5 text-sm text-slate-600">
+    <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Reset your password</h1>
+      <p className="mt-1.5 text-sm text-[#486581]">
         Enter your registered email address to receive a password recovery link.
       </p>
 
       {message && (
-        <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+        <div className="mt-4 rounded-xl border border-teal-200 bg-[#eefaf7] p-4 text-sm text-teal-950">
           {message}
         </div>
       )}
       {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
+        <div className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] p-4 text-sm text-[#b42318]">
           {error}
         </div>
       )}
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
-          <label htmlFor="email" className="block text-sm font-medium text-slate-800">
+          <label htmlFor="email" className="mnx-label">
             Email address
           </label>
           <input
@@ -75,15 +75,11 @@ export default function ForgotPasswordPage() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-base"
+            className="mnx-input mt-1.5"
           />
         </div>
         <TurnstileWidget onToken={handleToken} />
-        <button
-          type="submit"
-          disabled={loading}
-          className="w-full rounded-xl bg-teal-700 px-4 py-3 text-base font-semibold text-white hover:bg-teal-800 disabled:opacity-60"
-        >
+        <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
           {loading ? 'Sending...' : 'Send reset link'}
         </button>
       </form>

@@ -34,6 +34,7 @@ import {
   calculateRefillEstimate,
   MAX_SNOOZES_PER_DOSE,
 } from '@/lib/domain/adherence';
+import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
 
 interface MedicineRow {
   id: string;
@@ -128,6 +129,7 @@ export function MedicinesClient({
   const [refillThresholdDays, setRefillThresholdDays] = useState('5');
   const [refillInputMap, setRefillInputMap] = useState<Record<string, string>>({});
   const [snoozeOpenKey, setSnoozeOpenKey] = useState<string | null>(null);
+  const [deleteMedTarget, setDeleteMedTarget] = useState<MedicineRow | null>(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -298,23 +300,26 @@ export function MedicinesClient({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-[#102a43]">Medicine Reminders</h1>
-          <p className="text-sm text-[#486581]">
+      <PageHeader
+        eyebrow="Prescribed Schedules"
+        title="Medicine Reminders"
+        description={
+          <>
             Schedule for <strong>{profileName}</strong> ({timeZone}). Enter only medicines and
             dosages prescribed by your doctor. Track supply, snooze doses, and review weekly adherence.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => (showForm ? resetForm() : setShowForm(true))}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1d3e5e]"
-        >
-          <Plus className="h-4 w-4" />
-          Add medicine
-        </button>
-      </div>
+          </>
+        }
+        actions={
+          <button
+            type="button"
+            onClick={() => (showForm ? resetForm() : setShowForm(true))}
+            className="mnx-btn-primary"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add medicine
+          </button>
+        }
+      />
 
       {msg && (
         <div className="rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">
@@ -386,7 +391,7 @@ export function MedicinesClient({
           </div>
         </div>
 
-        <div className="mt-4 grid grid-cols-7 gap-2">
+        <div className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-7">
           {weekly.days.map((d) => {
             const pct =
               d.totalScheduled - d.upcoming > 0
@@ -734,7 +739,7 @@ export function MedicinesClient({
                     <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'stopped'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-[#d9d2c5] px-2.5 py-1.5 text-xs">
                       <Square className="h-3.5 w-3.5" /> Stop
                     </button>
-                    <button type="button" aria-label={`Delete ${m.name}`} onClick={async () => { await deleteMedicineAction(m.id); router.refresh(); }} className="rounded-lg p-1.5 text-[#b42318] hover:bg-red-50">
+                    <button type="button" aria-label={`Delete ${m.name}`} onClick={() => setDeleteMedTarget(m)} className="rounded-lg p-1.5 text-[#b42318] hover:bg-red-50">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
@@ -972,6 +977,21 @@ export function MedicinesClient({
           </ul>
         )}
       </section>
+
+      <ConfirmDialog
+        open={Boolean(deleteMedTarget)}
+        title="Delete medicine reminder?"
+        message={`Delete "${deleteMedTarget?.name}" and stop all future reminders for ${profileName}? Existing logged dose history will also be removed.`}
+        confirmLabel="Delete medicine"
+        danger
+        onCancel={() => setDeleteMedTarget(null)}
+        onConfirm={async () => {
+          if (!deleteMedTarget) return;
+          await deleteMedicineAction(deleteMedTarget.id);
+          setDeleteMedTarget(null);
+          router.refresh();
+        }}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import {
   MessageSquare,
   PhoneCall,
   Pill,
-  Settings,
+  QrCode,
   Smartphone,
   Trash2,
   UserCircle2,
@@ -48,6 +48,7 @@ export default async function DashboardPage() {
     { count: deviceCount },
     { data: recentAppts },
     { data: activeMeds },
+    { data: recentNotifications },
   ] = await Promise.all([
     admin.from('patient_profiles').select('*').eq('id', profileId).maybeSingle(),
     admin
@@ -102,6 +103,12 @@ export default async function DashboardPage() {
       .eq('patient_profile_id', profileId)
       .eq('status', 'active')
       .limit(4),
+    admin
+      .from('notifications')
+      .select('id, category, title, body, read_at, created_at')
+      .eq('user_id', auth.userId)
+      .order('created_at', { ascending: false })
+      .limit(3),
   ]);
 
   const userTimeZone = account?.timezone ?? auth.timezone ?? 'Asia/Kolkata';
@@ -180,7 +187,7 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Calm Navy Greeting Banner */}
-      <section className="rounded-3xl bg-[#102a43] p-6 text-white shadow-[0_8px_28px_rgba(16,42,67,0.14)] sm:p-7">
+      <section className="rounded-2xl bg-[#102a43] p-6 text-white shadow-[0_8px_24px_rgba(16,42,67,0.12)] sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -202,7 +209,7 @@ export default async function DashboardPage() {
               Welcome, {profile?.full_name ?? 'Patient'}
             </h1>
             <p className="max-w-xl text-sm text-slate-300">
-              Never lose a report. Never miss a dose. Your time zone is set to{' '}
+              Never lose a report, never miss a dose. Your time zone is set to{' '}
               <strong className="text-white">{userTimeZone}</strong>.
             </p>
           </div>
@@ -210,45 +217,81 @@ export default async function DashboardPage() {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/folders"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2.5 text-sm font-semibold text-[#0b1f33] transition hover:bg-teal-400"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-[#0b1f33] transition hover:bg-teal-400"
             >
               <FolderHeart className="h-4 w-4" aria-hidden="true" />
               Open Folders
             </Link>
             <Link
               href="/assistant"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
               Ask Assistant
             </Link>
             <Link
+              href="/emergency-card"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-white/15"
+            >
+              <QrCode className="h-4 w-4" aria-hidden="true" />
+              Emergency Card
+            </Link>
+            <Link
               href="/emergency"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/20 px-3.5 py-2.5 text-sm font-semibold text-red-100 transition hover:bg-red-500/30"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/20 px-3.5 py-2 text-sm font-semibold text-red-100 transition hover:bg-red-500/30"
             >
               <PhoneCall className="h-4 w-4" aria-hidden="true" />
               Emergency
-            </Link>
-            <Link
-              href="/settings"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-sm font-medium text-white transition hover:bg-white/15"
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-              Settings
             </Link>
           </div>
         </div>
       </section>
 
-      {/* Primary Quick Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {quickCards.map((card) => (
-          <StatCard key={card.href} {...card} />
-        ))}
-      </div>
+      {/* Primary Operational Panels — real backend data prioritized first */}
+      <div className="grid gap-5 lg:grid-cols-3">
+        <SectionCard
+          title="Today's Medicine Reminders"
+          description="Active prescribed schedules"
+          action={
+            <Link
+              href="/medicines"
+              className="text-xs font-semibold text-teal-800 hover:underline"
+            >
+              Manage
+            </Link>
+          }
+        >
+          {!activeMeds || activeMeds.length === 0 ? (
+            <EmptyState
+              icon={Pill}
+              title="No active reminders"
+              description="Add only medicines and dosages prescribed by your doctor."
+              action={
+                <Link href="/medicines" className="mnx-btn-primary text-xs">
+                  Add medicine
+                </Link>
+              }
+            />
+          ) : (
+            <ul className="space-y-3">
+              {activeMeds.map((m) => (
+                <li
+                  key={m.id}
+                  className="rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-semibold text-[#102a43]">{m.name}</p>
+                    <StatusBadge tone="teal">Active</StatusBadge>
+                  </div>
+                  <p className="mt-1 text-xs text-[#486581]">
+                    {m.dosage} · {(m.times_of_day as string[]).join(', ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </SectionCard>
 
-      {/* Operational Panels */}
-      <div className="grid gap-6 lg:grid-cols-3">
         <SectionCard
           title="Upcoming Appointments"
           description="Displayed in your account time zone"
@@ -267,10 +310,7 @@ export default async function DashboardPage() {
               title="No upcoming visits yet"
               description="Add hospital visits and keep reminders separate from medicine alerts."
               action={
-                <Link
-                  href="/appointments"
-                  className="inline-flex rounded-xl bg-[#102a43] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1d3e5e]"
-                >
+                <Link href="/appointments" className="mnx-btn-primary text-xs">
                   Add appointment
                 </Link>
               }
@@ -302,75 +342,94 @@ export default async function DashboardPage() {
         </SectionCard>
 
         <SectionCard
-          title="Active Medicines"
-          description="Your scheduled reminders"
+          title="Recent Notifications"
+          description="Alerts, refill updates & inbox"
           action={
             <Link
-              href="/medicines"
+              href="/notifications"
               className="text-xs font-semibold text-teal-800 hover:underline"
             >
-              Manage
+              Open inbox
             </Link>
           }
         >
-          {!activeMeds || activeMeds.length === 0 ? (
+          {!recentNotifications || recentNotifications.length === 0 ? (
             <EmptyState
-              icon={Pill}
-              title="No active reminders"
-              description="Add only medicines and dosages prescribed by your doctor."
+              icon={Bell}
+              title="All caught up"
+              description="Reminder delivery status, refill notices, and updates appear here."
               action={
-                <Link
-                  href="/medicines"
-                  className="inline-flex rounded-xl bg-[#102a43] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1d3e5e]"
-                >
-                  Add medicine
+                <Link href="/notifications" className="mnx-btn-secondary text-xs">
+                  Notification settings
                 </Link>
               }
             />
           ) : (
             <ul className="space-y-3">
-              {activeMeds.map((m) => (
+              {recentNotifications.map((n) => (
                 <li
-                  key={m.id}
-                  className="rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5"
+                  key={n.id}
+                  className={`rounded-xl border p-3.5 ${
+                    n.read_at
+                      ? 'border-[#e4dfd5] bg-[#faf8f4]'
+                      : 'border-teal-200 bg-[#eefaf7]'
+                  }`}
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-semibold text-[#102a43]">{m.name}</p>
-                    <StatusBadge tone="teal">Active</StatusBadge>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wide text-[#486581]">
+                      {n.category}
+                    </span>
+                    {!n.read_at && <StatusBadge tone="teal">Unread</StatusBadge>}
                   </div>
-                  <p className="mt-1 text-xs text-[#486581]">
-                    {m.dosage} · {(m.times_of_day as string[]).join(', ')}
-                  </p>
+                  <p className="mt-1 text-sm font-semibold text-[#102a43]">{n.title}</p>
+                  <p className="mt-0.5 line-clamp-2 text-xs text-[#486581]">{n.body}</p>
                 </li>
               ))}
             </ul>
           )}
         </SectionCard>
+      </div>
 
-        <SectionCard
-          title="Account Storage"
-          description="Shared across your profile and any child profiles"
-          action={
-            <Link
-              href="/recycle-bin"
-              className="text-xs font-semibold text-teal-800 hover:underline"
-            >
-              Recycle Bin
-            </Link>
-          }
-        >
-          <div className="space-y-4">
+      {/* Quick Access Workspace Cards */}
+      <section aria-labelledby="workspace-quick-access" className="space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 id="workspace-quick-access" className="text-sm font-semibold uppercase tracking-wider text-[#486581]">
+            Workspace Quick Access
+          </h2>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {quickCards.map((card) => (
+            <StatCard key={card.href} {...card} />
+          ))}
+        </div>
+      </section>
+
+      {/* Account Storage Overview */}
+      <SectionCard
+        title="Account Storage"
+        description="Shared across your profile and any child profiles"
+        action={
+          <Link
+            href="/recycle-bin"
+            className="text-xs font-semibold text-teal-800 hover:underline"
+          >
+            Recycle Bin
+          </Link>
+        }
+      >
+        <div className="grid gap-4 md:grid-cols-12 md:items-center">
+          <div className="md:col-span-7">
             <StorageMeter
               usedBytes={account?.storage_used_bytes ?? 0}
               quotaBytes={account?.storage_quota_bytes ?? 52_428_800}
             />
-            <div className="rounded-xl border border-[#e4dfd5] bg-[#f8f6f2] p-3.5 text-xs leading-relaxed text-[#486581]">
-              Files stay private with no public URLs. Items in your 30-day Recycle Bin remain
-              recoverable and count toward the 50 MB shared pool until permanently deleted.
-            </div>
           </div>
-        </SectionCard>
-      </div>
+          <p className="rounded-xl border border-[#e4dfd5] bg-[#f8f6f2] p-3.5 text-xs leading-relaxed text-[#486581] md:col-span-5">
+            Files stay private with no public URLs. Items in your 30-day Recycle Bin remain
+            recoverable and count toward the 50 MB shared pool until permanently deleted.
+          </p>
+        </div>
+      </SectionCard>
     </div>
   );
 }

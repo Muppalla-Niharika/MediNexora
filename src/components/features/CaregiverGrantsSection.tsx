@@ -9,6 +9,7 @@ import {
   revokeCaregiverGrantAction,
   updateCaregiverPermissionsAction,
 } from '@/lib/actions/caregivers';
+import { ConfirmDialog } from '@/components/ui/primitives';
 
 export interface CaregiverGrantRow {
   id: string;
@@ -52,6 +53,7 @@ export function CaregiverGrantsSection({
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CaregiverGrantRow | null>(null);
 
   async function handleAdd(e: React.FormEvent) {
     e.preventDefault();
@@ -351,12 +353,7 @@ export function CaregiverGrantsSection({
                     type="button"
                     aria-label={`Remove ${g.caregiver_name}`}
                     disabled={busyId === g.id}
-                    onClick={async () => {
-                      setBusyId(g.id);
-                      await deleteCaregiverGrantAction(g.id);
-                      setBusyId(null);
-                      router.refresh();
-                    }}
+                    onClick={() => setDeleteTarget(g)}
                     className="rounded-lg p-1.5 text-[#486581] hover:bg-red-50 hover:text-[#b42318]"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden="true" />
@@ -410,6 +407,24 @@ export function CaregiverGrantsSection({
         Honest status note: Caregiver escalation alerts are queued and tracked inside MediNexora.
         External email/SMS delivery activates only when a live notification sender is configured.
       </p>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Remove caregiver entry?"
+        message={`Remove ${deleteTarget?.caregiver_name} from ${profileName}'s caregiver list? Any active access and queued alerts will be stopped.`}
+        confirmLabel="Remove caregiver"
+        danger
+        busy={Boolean(busyId)}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={async () => {
+          if (!deleteTarget) return;
+          setBusyId(deleteTarget.id);
+          await deleteCaregiverGrantAction(deleteTarget.id);
+          setBusyId(null);
+          setDeleteTarget(null);
+          router.refresh();
+        }}
+      />
     </section>
   );
 }

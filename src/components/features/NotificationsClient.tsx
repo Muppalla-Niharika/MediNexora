@@ -8,6 +8,7 @@ import {
   saveNotificationPreferencesAction,
 } from '@/lib/actions/notifications';
 import { LIFESTYLE_CATEGORIES } from '@/lib/domain/lifestyle-messages';
+import { PageHeader } from '@/components/ui/primitives';
 
 interface Prefs {
   push_enabled: boolean;
@@ -165,16 +166,14 @@ export function NotificationsClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Notifications &amp; Daily Check-Ins</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Manage Web Push alerts for medicine and appointment reminders separately from optional
-          lifestyle &amp; friendly messages.
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="Alerts & Delivery"
+        title="Notifications & Daily Check-Ins"
+        description="Manage Web Push alerts for medicine and appointment reminders separately from optional lifestyle and friendly messages."
+      />
 
-      {msg && <div className="rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm text-teal-900">{msg}</div>}
-      {err && <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{err}</div>}
+      {msg && <div className="rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">{msg}</div>}
+      {err && <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">{err}</div>}
 
       {/* G2: Scheduled Job Health Monitoring */}
       {jobHealth.length > 0 && (
@@ -379,7 +378,7 @@ export function NotificationsClient({
         <button
           type="submit"
           disabled={busy}
-          className="rounded-xl bg-teal-700 px-6 py-3 text-sm font-semibold text-white hover:bg-teal-800"
+          className="mnx-btn-primary px-6"
         >
           {busy ? 'Saving...' : 'Save notification preferences'}
         </button>
