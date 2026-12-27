@@ -137,7 +137,7 @@ try {
   await send('Runtime.enable');
   await send('Network.enable');
 
-  const routes = ['/', '/login', '/signup', '/forgot-password', '/reset-password', '/device-limit', '/legal/privacy', '/legal/terms'];
+  const routes = ['/', '/emergency', '/login', '/signup', '/forgot-password', '/reset-password', '/device-limit', '/legal/privacy', '/legal/terms'];
 
   for (const route of routes) {
     consoleErrors.length = 0;

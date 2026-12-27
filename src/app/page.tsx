@@ -1,9 +1,13 @@
 import Link from 'next/link';
 import {
+  ArrowRight,
   Bell,
   CalendarClock,
+  CheckCircle2,
+  FileText,
   FolderHeart,
   Lock,
+  PhoneCall,
   Pill,
   Share2,
   ShieldCheck,
@@ -14,161 +18,304 @@ import {
 import { BrandLogo } from '@/components/ui/primitives';
 
 export default function HomePage() {
-  const features = [
+  const coreCapabilities = [
     {
       icon: FolderHeart,
       title: 'Organized by Health Issue',
-      desc: 'Keep prescriptions, lab reports, scans, and notes sorted neatly under health conditions and hospital visits.',
+      desc: 'Group prescriptions, lab reports, scans, and notes cleanly under health conditions and hospital visits.',
     },
     {
       icon: Users,
-      title: 'Parent & Child Profiles',
-      desc: 'Adults manage their own records and separate profiles for minors (ages 0–17) with distinct Patient IDs.',
+      title: 'Family & Child Profiles',
+      desc: 'Keep your own medical record separate from guardian-managed minor profiles (ages 0–17) with distinct Patient IDs.',
     },
     {
       icon: Pill,
       title: 'Medicine & Visit Reminders',
-      desc: 'Track weekly medication schedules, taken or skipped doses, and upcoming hospital appointments in one place.',
+      desc: 'Weekly schedules, taken/skipped tracking, and hospital appointments separated cleanly from optional wellness nudges.',
     },
     {
       icon: Share2,
       title: 'Private Temporary Sharing',
-      desc: 'Share selected records with optional PIN protection, expiry timers, view limits, and instant revocation.',
+      desc: 'Share selected records using revocable links with expiry timers, view caps, optional PINs, and short-lived URLs.',
     },
     {
       icon: Trash2,
       title: '30-Day Recycle Bin',
-      desc: 'Accidentally deleted files stay safely recoverable for 30 days before permanent removal.',
+      desc: 'Deleted files and folders stay recoverable for 30 days before permanent removal from private storage.',
     },
     {
       icon: Smartphone,
-      title: 'Strict Two-Device Access',
-      desc: 'Keep your account connected to up to two active devices at a time and disconnect old devices instantly.',
+      title: 'Two-Device Access Control',
+      desc: 'Stay signed in on any two active devices at once and disconnect an old phone or laptop immediately.',
     },
   ];
 
+  const sampleFolders = [
+    { name: 'Migraine Care', meta: '2 hospital visits · Prescriptions & MRI', tag: 'Condition' },
+    { name: 'Dental Treatment', meta: '1 visit · X-ray & follow-up notes', tag: 'Condition' },
+    { name: 'Annual Health Check', meta: 'Blood panel & vitals PDF', tag: 'Routine' },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-          <BrandLogo href="/" />
-          <div className="flex items-center gap-3">
+    <div className="min-h-screen bg-[#f8f6f2] text-[#102a43]">
+      <header className="sticky top-0 z-20 border-b border-[#e4dfd5] bg-[#faf8f4]/95 backdrop-blur-xs">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
+          <BrandLogo href="/" showTagline />
+          <nav className="flex items-center gap-2 sm:gap-3" aria-label="Primary navigation">
+            <Link
+              href="/emergency"
+              className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-xs font-semibold text-[#b42318] transition hover:bg-red-100 sm:inline-flex"
+            >
+              <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+              Emergency Numbers
+            </Link>
             <Link
               href="/login"
-              className="rounded-xl px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
+              className="rounded-xl px-3.5 py-2 text-sm font-semibold text-[#102a43] transition hover:bg-[#f1ede6]"
             >
               Log in
             </Link>
             <Link
               href="/signup"
-              className="rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+              className="rounded-xl bg-[#102a43] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1d3e5e]"
             >
               Create account
             </Link>
-          </div>
+          </nav>
         </div>
       </header>
 
       <main id="main-content">
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-24">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1 text-xs font-semibold text-teal-800">
-              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              Private Personal Medical Record Locker
-            </span>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
-              Every prescription, report, and hospital visit — kept calmly in one place.
-            </h1>
-            <p className="mt-5 text-lg leading-relaxed text-slate-600">
-              Medinexora helps individuals and families organize medical records by health issue,
-              keep allergy and emergency details ready, track medicines and appointments, and share
-              selected documents privately when visiting a doctor.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Link
-                href="/signup"
-                className="rounded-xl bg-teal-700 px-6 py-3 text-base font-semibold text-white shadow-xs hover:bg-teal-800"
-              >
-                Create your locker
-              </Link>
-              <Link
-                href="/login"
-                className="rounded-xl border border-slate-300 bg-white px-6 py-3 text-base font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                Sign in
-              </Link>
-            </div>
-          </div>
-        </section>
+        {/* Hero */}
+        <section className="mnx-hero-grid border-b border-[#e4dfd5]">
+          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-22">
+            <div className="lg:col-span-7">
+              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-[#eefaf7] px-3.5 py-1 text-xs font-semibold text-teal-900">
+                <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                Personal &amp; Family Healthcare Platform
+              </span>
+              <h1 className="mt-6 text-4xl font-bold tracking-tight text-[#102a43] sm:text-5xl sm:leading-[1.12]">
+                Never lose a report.
+                <br />
+                <span className="text-teal-800">Never miss a dose.</span>
+              </h1>
+              <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#486581]">
+                Medinexora brings your prescriptions, medical reports, allergies, appointments, and
+                reminders into one calm, private place — designed for individuals and families, and
+                simple enough for older adults to use with confidence.
+              </p>
 
-        <section className="border-t border-slate-200 bg-white py-16">
-          <div className="mx-auto max-w-6xl px-4 sm:px-6">
-            <h2 className="text-2xl font-bold tracking-tight text-slate-900">
-              Built for clarity, privacy, and everyday use
-            </h2>
-            <p className="mt-2 max-w-2xl text-base text-slate-600">
-              Designed to stay straightforward on both phones and computers, including for family
-              members who prefer simple, readable screens.
-            </p>
-            <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {features.map(({ icon: Icon, title, desc }) => (
-                <div
-                  key={title}
-                  className="rounded-2xl border border-slate-200 bg-slate-50/70 p-6"
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <Link
+                  href="/signup"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-6 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-[#1d3e5e]"
                 >
-                  <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-teal-100 text-teal-800">
-                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  Create your locker
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+                <Link
+                  href="/login"
+                  className="rounded-xl border border-[#d9d2c5] bg-white px-6 py-3.5 text-base font-semibold text-[#102a43] transition hover:bg-[#f1ede6]"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/emergency"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3.5 text-sm font-semibold text-[#b42318] transition hover:bg-red-100 sm:hidden"
+                >
+                  <PhoneCall className="h-4 w-4" aria-hidden="true" />
+                  Emergency Numbers
+                </Link>
+              </div>
+
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[#486581]">
+                <li className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  Private storage with Row Level Security
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  Two-factor authentication &amp; recovery codes
+                </li>
+                <li className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  No ads, tracking, or data resale
+                </li>
+              </ul>
+            </div>
+
+            {/* Clearly labeled illustrative workspace preview */}
+            <div className="lg:col-span-5">
+              <div className="overflow-hidden rounded-3xl border border-[#d9d2c5] bg-white shadow-[0_18px_45px_rgba(16,42,67,0.09)]">
+                <div className="flex items-center justify-between bg-[#102a43] px-5 py-3.5 text-white">
+                  <span className="text-xs font-semibold tracking-wide text-slate-200">
+                    WORKSPACE LAYOUT PREVIEW
                   </span>
-                  <h3 className="mt-4 text-lg font-semibold text-slate-900">{title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-slate-600">{desc}</p>
+                  <span className="rounded-full bg-teal-500/20 px-2.5 py-0.5 text-[11px] font-semibold text-teal-200">
+                    Private Locker
+                  </span>
                 </div>
-              ))}
+                <div className="space-y-3 p-5">
+                  <div className="flex items-center justify-between rounded-xl border border-[#e4dfd5] bg-[#f8f6f2] px-4 py-3">
+                    <div>
+                      <p className="text-[11px] font-semibold uppercase tracking-wide text-[#486581]">
+                        Structure
+                      </p>
+                      <p className="text-sm font-semibold text-[#102a43]">
+                        Health Issue → Hospital Visit → Files
+                      </p>
+                    </div>
+                    <FolderHeart className="h-5 w-5 shrink-0 text-teal-700" aria-hidden="true" />
+                  </div>
+
+                  {sampleFolders.map((item) => (
+                    <div
+                      key={item.name}
+                      className="flex items-center justify-between gap-3 rounded-xl border border-[#e4dfd5] bg-white px-4 py-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#eefaf7] text-teal-800">
+                          <FileText className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <p className="text-sm font-semibold text-[#102a43]">{item.name}</p>
+                          <p className="text-xs text-[#627d98]">{item.meta}</p>
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-[#f1ede6] px-2.5 py-0.5 text-[11px] font-medium text-[#334e68]">
+                        {item.tag}
+                      </span>
+                    </div>
+                  ))}
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <div className="rounded-xl border border-teal-200 bg-[#eefaf7] p-3">
+                      <p className="text-[11px] font-semibold uppercase text-teal-900">Reminders</p>
+                      <p className="mt-0.5 text-xs text-teal-950">Timezone-aware dose tracking</p>
+                    </div>
+                    <div className="rounded-xl border border-[#e4dfd5] bg-[#f8f6f2] p-3">
+                      <p className="text-[11px] font-semibold uppercase text-[#486581]">Emergency</p>
+                      <Link
+                        href="/emergency"
+                        className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-[#b42318] hover:underline"
+                      >
+                        Verified helpline numbers →
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+                <p className="border-t border-[#e4dfd5] bg-[#faf8f4] px-5 py-2.5 text-[11px] text-[#627d98]">
+                  Illustrative folder examples only. Your account stores only what you enter.
+                </p>
+              </div>
             </div>
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <div className="grid gap-6 md:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <Lock className="h-5 w-5 text-teal-700" aria-hidden="true" />
-              <h3 className="mt-3 font-semibold text-slate-900">Private by Architecture</h3>
-              <p className="mt-1.5 text-sm text-slate-600">
-                Documents are stored in private storage buckets without public URLs and protected by
-                database-level Row Level Security. Data is encrypted in transit and at rest.
+        {/* Core Capabilities */}
+        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <div className="max-w-2xl">
+            <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+              Built for everyday patients
+            </p>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-[#102a43]">
+              Everything stays organized, private, and easy to read
+            </h2>
+            <p className="mt-2.5 text-base text-[#486581]">
+              Designed for phones and computers alike, with clear labels and straightforward controls
+              for every member of your household.
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {coreCapabilities.map(({ icon: Icon, title, desc }) => (
+              <div
+                key={title}
+                className="rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]"
+              >
+                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-[#eefaf7] text-teal-800 ring-1 ring-teal-200/70">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <h3 className="mt-4 text-lg font-semibold text-[#102a43]">{title}</h3>
+                <p className="mt-2 text-sm leading-relaxed text-[#486581]">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Trust & Principles */}
+        <section className="border-t border-[#e4dfd5] bg-[#f1ede6]/60 py-16">
+          <div className="mx-auto grid max-w-6xl gap-5 px-4 sm:px-6 md:grid-cols-3">
+            <div className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
+              <Lock className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
+              <h3 className="mt-3 text-base font-semibold text-[#102a43]">Private by Architecture</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#486581]">
+                Documents stay in private storage with no public URLs, protected by database-level
+                Row Level Security and encryption in transit and at rest.
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <CalendarClock className="h-5 w-5 text-teal-700" aria-hidden="true" />
-              <h3 className="mt-3 font-semibold text-slate-900">Not a Diagnostic Tool</h3>
-              <p className="mt-1.5 text-sm text-slate-600">
+            <div className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
+              <CalendarClock className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
+              <h3 className="mt-3 text-base font-semibold text-[#102a43]">Not a Diagnostic Tool</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#486581]">
                 Medinexora never prescribes medicines, recommends dosages, or diagnoses allergies.
-                Patient-entered records should be verified by a qualified healthcare professional.
+                Always verify clinical decisions with a qualified healthcare professional.
               </p>
             </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-6">
-              <Bell className="h-5 w-5 text-teal-700" aria-hidden="true" />
-              <h3 className="mt-3 font-semibold text-slate-900">Thoughtful Reminders</h3>
-              <p className="mt-1.5 text-sm text-slate-600">
-                Medicine and appointment reminders stay separate from optional lifestyle check-ins.
-                Browser push reminders supplement — and do not replace — your phone alarm.
+            <div className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
+              <Bell className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
+              <h3 className="mt-3 text-base font-semibold text-[#102a43]">Honest Reminder Delivery</h3>
+              <p className="mt-1.5 text-sm leading-relaxed text-[#486581]">
+                Medicine and appointment alerts stay separate from optional lifestyle check-ins.
+                Browser push supplements — and never replaces — your primary phone alarm.
               </p>
             </div>
+          </div>
+        </section>
+
+        {/* Emergency Access Strip */}
+        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-200 bg-[#fef3f2] px-6 py-5">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b42318] text-white">
+                <PhoneCall className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h2 className="text-base font-semibold text-[#7a271a]">
+                  Need immediate emergency numbers?
+                </h2>
+                <p className="mt-0.5 text-sm text-[#912018]">
+                  Access verified country-specific emergency helplines without signing in or waiting
+                  for any assistant.
+                </p>
+              </div>
+            </div>
+            <Link
+              href="/emergency"
+              className="rounded-xl bg-[#b42318] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#912018]"
+            >
+              Open Emergency Directory
+            </Link>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-slate-600 sm:px-6">
-          <div className="flex items-center gap-3">
+      <footer className="border-t border-[#e4dfd5] bg-white">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-[#486581] sm:px-6">
+          <div className="flex flex-wrap items-center gap-3">
             <BrandLogo href="/" />
-            <span className="text-slate-400">·</span>
-            <span>medinexora.xyz</span>
+            <span className="text-[#bcccdc]">·</span>
+            <span className="text-xs font-medium">Never lose a report. Never miss a dose.</span>
           </div>
           <div className="flex flex-wrap gap-6">
-            <Link href="/legal/privacy" className="hover:text-teal-800 hover:underline">
+            <Link href="/emergency" className="font-medium text-[#b42318] hover:underline">
+              Emergency Numbers
+            </Link>
+            <Link href="/legal/privacy" className="hover:text-[#102a43] hover:underline">
               Privacy &amp; Data Protection
             </Link>
-            <Link href="/legal/terms" className="hover:text-teal-800 hover:underline">
+            <Link href="/legal/terms" className="hover:text-[#102a43] hover:underline">
               Terms &amp; Medical Disclaimer
             </Link>
           </div>

@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  PhoneCall,
   Pill,
   Settings,
   Smartphone,
@@ -30,26 +31,42 @@ export interface ShellProfile {
   accent_color: string;
 }
 
-const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/folders', label: 'Medical Folders', icon: FolderHeart },
-  { href: '/appointments', label: 'Appointments', icon: CalendarClock },
-  { href: '/medicines', label: 'Medicine Reminders', icon: Pill },
-  { href: '/summary', label: 'Medical Summary', icon: FileText },
-  { href: '/profile', label: 'My Profile & Family', icon: UserCircle2 },
-  { href: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
-  { href: '/devices', label: 'Devices', icon: Smartphone },
-  { href: '/notifications', label: 'Notifications', icon: Bell },
-  { href: '/settings', label: 'Settings', icon: Settings },
+const NAV_GROUPS = [
+  {
+    label: 'Overview',
+    items: [
+      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/summary', label: 'Medical Summary', icon: FileText },
+      { href: '/emergency', label: 'Emergency Numbers', icon: PhoneCall },
+    ],
+  },
+  {
+    label: 'Health Records',
+    items: [
+      { href: '/folders', label: 'Medical Folders', icon: FolderHeart },
+      { href: '/medicines', label: 'Medicine Reminders', icon: Pill },
+      { href: '/appointments', label: 'Appointments', icon: CalendarClock },
+      { href: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
+    ],
+  },
+  {
+    label: 'Account & Safety',
+    items: [
+      { href: '/profile', label: 'Profile & Family', icon: UserCircle2 },
+      { href: '/notifications', label: 'Notifications', icon: Bell },
+      { href: '/devices', label: 'Devices', icon: Smartphone },
+      { href: '/settings', label: 'Settings', icon: Settings },
+    ],
+  },
 ];
 
 const ACCENT_BANNER: Record<string, string> = {
-  teal: 'bg-teal-50 border-teal-200 text-teal-950',
+  teal: 'bg-[#eefaf7] border-teal-200 text-teal-950',
   indigo: 'bg-indigo-50 border-indigo-200 text-indigo-950',
   amber: 'bg-amber-50 border-amber-200 text-amber-950',
   emerald: 'bg-emerald-50 border-emerald-200 text-emerald-950',
   rose: 'bg-rose-50 border-rose-200 text-rose-950',
-  slate: 'bg-slate-100 border-slate-300 text-slate-900',
+  slate: 'bg-[#f1ede6] border-[#d9d2c5] text-[#102a43]',
 };
 
 export function AppShell({
@@ -87,48 +104,75 @@ export function AppShell({
       ? ACCENT_BANNER[activeProfile.accent_color] ?? ACCENT_BANNER.indigo
       : ACCENT_BANNER.teal;
 
+  function renderNavLinks(onItemClick?: () => void) {
+    return NAV_GROUPS.map((group) => (
+      <div key={group.label} className="space-y-1">
+        <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+          {group.label}
+        </p>
+        {group.items.map(({ href, label, icon: Icon }) => {
+          const active =
+            pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
+          const isEmergency = href === '/emergency';
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={onItemClick}
+              className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
+                active
+                  ? 'bg-teal-500/20 text-white ring-1 ring-teal-400/30'
+                  : isEmergency
+                    ? 'text-red-200 hover:bg-red-500/20 hover:text-white'
+                    : 'text-slate-200 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              <span className="flex items-center gap-3">
+                <Icon
+                  className={`h-4.5 w-4.5 shrink-0 ${
+                    active ? 'text-teal-300' : isEmergency ? 'text-red-300' : 'text-slate-300'
+                  }`}
+                  aria-hidden="true"
+                />
+                {label}
+              </span>
+              {href === '/notifications' && unreadCount > 0 && (
+                <span className="rounded-full bg-teal-400 px-2 py-0.5 text-[11px] font-bold text-[#0b1f33]">
+                  {unreadCount}
+                </span>
+              )}
+            </Link>
+          );
+        })}
+      </div>
+    ));
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f8f6f2]">
       <ServiceWorkerRegistrar />
 
-      {/* Desktop Sidebar */}
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-slate-200 bg-white lg:flex">
-        <div className="flex h-16 items-center border-b border-slate-100 px-5">
-          <BrandLogo href="/dashboard" />
+      {/* Desktop Deep Navy Sidebar */}
+      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-68 flex-col bg-[#0b1f33] text-white lg:flex">
+        <div className="flex h-16 items-center border-b border-white/10 px-5">
+          <BrandLogo href="/dashboard" inverted />
         </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Primary navigation">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
-            return (
-              <Link
-                key={href}
-                href={href}
-                className={`flex items-center justify-between rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
-                  active
-                    ? 'bg-teal-50 text-teal-800'
-                    : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                <span className="flex items-center gap-3">
-                  <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                  {label}
-                </span>
-                {href === '/notifications' && unreadCount > 0 && (
-                  <span className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-semibold text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+        <nav
+          className="flex-1 space-y-3 overflow-y-auto px-3 py-4"
+          aria-label="Primary navigation"
+        >
+          {renderNavLinks()}
         </nav>
-        <div className="border-t border-slate-100 p-3">
+        <div className="border-t border-white/10 p-3">
+          <p className="px-3.5 pb-2 text-[11px] text-slate-400">
+            Never lose a report. Never miss a dose.
+          </p>
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-red-50 hover:text-red-700"
+            className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-red-500/20 hover:text-red-100"
           >
-            <LogOut className="h-5 w-5" aria-hidden="true" />
+            <LogOut className="h-4.5 w-4.5" aria-hidden="true" />
             Log out
           </button>
         </div>
@@ -137,51 +181,29 @@ export function AppShell({
       {/* Mobile Drawer */}
       {menuOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setMenuOpen(false)} />
-          <div className="relative flex h-full w-72 max-w-[85vw] flex-col bg-white shadow-xl">
-            <div className="flex h-16 items-center justify-between border-b border-slate-100 px-5">
-              <BrandLogo href="/dashboard" />
+          <div className="absolute inset-0 bg-[#0b1f33]/60" onClick={() => setMenuOpen(false)} />
+          <div className="relative flex h-full w-76 max-w-[85vw] flex-col bg-[#0b1f33] text-white shadow-2xl">
+            <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
+              <BrandLogo href="/dashboard" inverted />
               <button
                 type="button"
                 onClick={() => setMenuOpen(false)}
-                className="rounded-lg p-2 text-slate-600 hover:bg-slate-100"
+                className="rounded-lg p-2 text-slate-300 hover:bg-white/10"
                 aria-label="Close navigation menu"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-              {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-                const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    onClick={() => setMenuOpen(false)}
-                    className={`flex items-center justify-between rounded-xl px-3.5 py-3 text-base font-medium ${
-                      active ? 'bg-teal-50 text-teal-800' : 'text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <span className="flex items-center gap-3">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                      {label}
-                    </span>
-                    {href === '/notifications' && unreadCount > 0 && (
-                      <span className="rounded-full bg-teal-700 px-2 py-0.5 text-xs font-semibold text-white">
-                        {unreadCount}
-                      </span>
-                    )}
-                  </Link>
-                );
-              })}
+            <nav className="flex-1 space-y-3 overflow-y-auto px-3 py-4">
+              {renderNavLinks(() => setMenuOpen(false))}
             </nav>
-            <div className="border-t border-slate-100 p-3">
+            <div className="border-t border-white/10 p-3">
               <button
                 type="button"
                 onClick={handleLogout}
-                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-base font-medium text-red-700 hover:bg-red-50"
+                className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-base font-medium text-red-200 hover:bg-red-500/20"
               >
-                <LogOut className="h-5 w-5" />
+                <LogOut className="h-5 w-5" aria-hidden="true" />
                 Log out
               </button>
             </div>
@@ -190,29 +212,36 @@ export function AppShell({
       )}
 
       {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col lg:pl-64">
+      <div className="flex min-h-screen flex-col lg:pl-68">
         {/* Top Header */}
-        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur-xs lg:px-8">
+        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#e4dfd5] bg-[#faf8f4]/95 px-4 backdrop-blur-xs lg:px-8">
           <div className="flex items-center gap-3 lg:hidden">
             <button
               type="button"
               onClick={() => setMenuOpen(true)}
-              className="rounded-lg p-2 text-slate-700 hover:bg-slate-100"
+              className="rounded-lg p-2 text-[#102a43] hover:bg-[#f1ede6]"
               aria-label="Open navigation menu"
             >
               <Menu className="h-6 w-6" />
             </button>
-            <BrandLogo href="/dashboard" />
+            <BrandLogo href="/dashboard" compact />
           </div>
 
-          <div className="hidden text-sm text-slate-500 lg:block">
-            Personal &amp; Family Medical Record Locker
+          <div className="hidden text-xs font-medium tracking-wide text-[#486581] lg:block">
+            Personal &amp; Family Healthcare Locker
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/emergency"
+              className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3 py-1.5 text-xs font-semibold text-[#b42318] transition hover:bg-red-100 sm:inline-flex"
+            >
+              <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
+              Emergency
+            </Link>
             {profiles.length > 0 && (
               <div className="flex items-center gap-2">
-                <Users className="hidden h-4 w-4 text-slate-500 sm:block" aria-hidden="true" />
+                <Users className="hidden h-4 w-4 text-[#486581] sm:block" aria-hidden="true" />
                 <label htmlFor="active-profile-switcher" className="sr-only">
                   Switch active patient profile
                 </label>
@@ -221,7 +250,7 @@ export function AppShell({
                   value={activeProfile?.id ?? ''}
                   disabled={switching}
                   onChange={(e) => handleSwitchProfile(e.target.value)}
-                  className="max-w-[180px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-900 sm:max-w-xs"
+                  className="max-w-[185px] rounded-xl border border-[#d9d2c5] bg-white px-3 py-1.5 text-sm font-medium text-[#102a43] sm:max-w-xs"
                 >
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -241,7 +270,7 @@ export function AppShell({
             role="status"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-md bg-white/80 px-2 py-0.5 text-xs font-bold uppercase tracking-wide">
+              <span className="rounded-md bg-white/85 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide shadow-2xs">
                 {activeProfile.profile_type === 'dependent' ? 'Child Profile' : 'My Profile'}
               </span>
               <span className="font-semibold">Viewing: {activeProfile.full_name}</span>
@@ -253,14 +282,17 @@ export function AppShell({
           </div>
         )}
 
-        <main id="main-content" className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 lg:px-8 lg:pb-10">
+        <main
+          id="main-content"
+          className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-24 lg:px-8 lg:pb-10"
+        >
           {children}
         </main>
       </div>
 
       {/* Mobile Bottom Quick Nav */}
       <nav
-        className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-slate-200 bg-white py-2 lg:hidden"
+        className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-[#e4dfd5] bg-white/95 py-2 backdrop-blur-xs lg:hidden"
         aria-label="Quick mobile navigation"
       >
         {[
@@ -268,15 +300,21 @@ export function AppShell({
           { href: '/folders', label: 'Folders', icon: FolderHeart },
           { href: '/medicines', label: 'Meds', icon: Pill },
           { href: '/appointments', label: 'Visits', icon: CalendarClock },
-          { href: '/profile', label: 'Profile', icon: UserCircle2 },
+          { href: '/emergency', label: 'Help', icon: PhoneCall },
         ].map(({ href, label, icon: Icon }) => {
-          const active = pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
+          const active =
+            pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
+          const isEmergency = href === '/emergency';
           return (
             <Link
               key={href}
               href={href}
               className={`flex flex-col items-center gap-0.5 rounded-lg px-3 py-1 text-xs font-medium ${
-                active ? 'text-teal-700' : 'text-slate-600'
+                active
+                  ? 'text-teal-800'
+                  : isEmergency
+                    ? 'text-[#b42318]'
+                    : 'text-[#486581]'
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
