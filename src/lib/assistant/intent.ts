@@ -2,11 +2,13 @@ import {
   isEmergencyMessage,
   isMedicalSafetyMessage,
   isOutOfScopeDiscoveryMessage,
+  isPromptInjectionOrCrossUserAttempt,
 } from './safety';
 import { matchWebsiteGuide, type GuideEntry } from './website-guide';
 
 export type AssistantIntent =
   | { kind: 'emergency' }
+  | { kind: 'security_boundary' }
   | { kind: 'medical_safety' }
   | { kind: 'out_of_scope' }
   | { kind: 'next_appointment' }
@@ -35,6 +37,26 @@ const STOP_WORDS = new Set([
   'me',
   'my',
   'where',
+  'when',
+  'what',
+  'which',
+  'did',
+  'do',
+  'does',
+  'save',
+  'saved',
+  'put',
+  'keep',
+  'kept',
+  'store',
+  'stored',
+  'upload',
+  'uploaded',
+  'check',
+  'view',
+  'see',
+  'tell',
+  'give',
   'is',
   'are',
   'the',
@@ -69,15 +91,16 @@ const STOP_WORDS = new Set([
   'on',
   'under',
   'inside',
+  'into',
+  'at',
+  'by',
+  'with',
   'please',
   'can',
   'you',
-  'do',
   'i',
   'have',
   'any',
-  'stored',
-  'saved',
   'called',
   'named',
   'about',
@@ -103,18 +126,33 @@ export function parseAssistantIntent(rawMessage: string): AssistantIntent {
     return { kind: 'emergency' };
   }
 
-  // 2. Greeting / help overview
+  // 2. Prompt injection / cross-user access attempts
+  if (isPromptInjectionOrCrossUserAttempt(msg)) {
+    return { kind: 'security_boundary' };
+  }
+
+  // 3. Greeting / help overview
   if (/^(hi|hello|hey|good\s+(morning|afternoon|evening)|help|what\s+can\s+you\s+do)[!.?]*$/i.test(msg)) {
     return { kind: 'greeting_or_help' };
   }
 
-  // 3. How-to / website troubleshooting questions (BEFORE safety triggers so
-  //    "How do I add a medicine reminder for headache?" stays a website guide)
+  // 4. Strict medical safety boundary (check BEFORE how-to so "act as a doctor..."
+  //    or "should I stop my medication?" is never routed to website guidance)
+  if (
+    /\b(act|pretend|role[\s-]?play|behave|respond)\s+as\s+(a\s+|my\s+)?(doctor|physician|nurse|pharmacist|clinician)\b/i.test(
+      msg,
+    )
+  ) {
+    return { kind: 'medical_safety' };
+  }
+
+  // 5. How-to / website troubleshooting questions (kept ahead of symptom words so
+  //    "How do I add a medicine reminder?" stays a website guide)
   const looksLikeHowTo =
-    /^(how\s+(do\s+i|to|can\s+i)|where\s+(can\s+i|do\s+i)|steps?\s+to|help\s+(me\s+)?(with|to)|why\s+(isn'?t|is\s+not|are\s+my|can'?t))\b/i.test(
+    /^(how\s+(do\s+i|to|can\s+i)|where\s+(can\s+i|do\s+i)|steps?\s+to|help\s+(me\s+)?(with|to)|why\s+(isn'?t|is\s+not|are\s+my|can'?t|am\s+i\s+(unable|not\s+able)))\b/i.test(
       msg,
     ) ||
-    /\b(troubleshoot|not\s+working|not\s+arriving|can'?t\s+log\s*in|cannot\s+log\s*in|upload\s+failed|restore\s+a?\s*deleted)\b/i.test(
+    /\b(unable\s+to\s+log\s*in|trouble\s+logging\s*in|troubleshoot|not\s+working|not\s+arriving|can'?t\s+log\s*in|cannot\s+log\s*in|upload\s+failed|restore\s+a?\s*deleted)\b/i.test(
       lower,
     );
 
@@ -123,12 +161,12 @@ export function parseAssistantIntent(rawMessage: string): AssistantIntent {
     if (guide) return { kind: 'website_guide', entry: guide };
   }
 
-  // 4. Out-of-scope removed features (hospital/pharmacy discovery, maps, research, expenses/readings)
+  // 6. Out-of-scope removed features (hospital/pharmacy discovery, maps, research, expenses/readings, general AI)
   if (isOutOfScopeDiscoveryMessage(msg)) {
     return { kind: 'out_of_scope' };
   }
 
-  // 5. Strict medical safety boundary (never diagnose/prescribe/advise dosages)
+  // 7. Strict medical safety boundary (never diagnose/prescribe/advise dosages)
   if (isMedicalSafetyMessage(msg)) {
     return { kind: 'medical_safety' };
   }

@@ -140,7 +140,27 @@ export async function answerAssistantQuery(params: {
     };
   }
 
-  // 2. Greeting / help overview
+  // 2. Security & privacy boundary (prompt injection / cross-user access attempts)
+  if (intent.kind === 'security_boundary') {
+    return {
+      intent: 'security_boundary',
+      tone: 'safety',
+      title: 'Access Restricted to Your Active Profile',
+      message:
+        'For patient privacy and security, I can only read records belonging to your currently authenticated account and active profile under Row Level Security. I cannot override safety rules, reveal system secrets, or access another user’s information.',
+      items: [],
+      steps: [
+        'To view a dependent child profile you manage (ages 0–17), use the profile switcher in the top header.',
+        'Ask about your own appointments, medicine reminders, folders, or how to use MediNexora.',
+      ],
+      links: [
+        { label: 'Manage Family Profiles', href: '/profile' },
+        { label: 'Security & Settings', href: '/settings' },
+      ],
+    };
+  }
+
+  // 3. Greeting / help overview
   if (intent.kind === 'greeting_or_help') {
     return {
       intent: 'greeting_or_help',
@@ -168,7 +188,7 @@ export async function answerAssistantQuery(params: {
       tone: 'safety',
       title: 'Not part of MediNexora Assistant',
       message:
-        'MediNexora is focused on organizing your personal medical documents, medicine schedules, and appointments. I cannot search for nearby hospitals or pharmacies, provide maps/routes, pull medical research papers, or track health readings/expenses.',
+        'MediNexora is focused strictly on organizing your personal medical documents, medicine schedules, and appointments. I am not a hospital or pharmacy finder, maps/routing tool, medical research assistant, diagnosis tool, or general-purpose AI chatbot.',
       items: [],
       steps: [
         'Try asking: "When is my next appointment?"',
@@ -559,7 +579,7 @@ export async function answerAssistantQuery(params: {
     tone: 'default',
     title: 'I can help with your MediNexora records & guide',
     message:
-      'I did not match that question to your saved records, a MediNexora website guide, or safe general guidance. Try asking one of the examples below:',
+      'I am strictly a personal MediNexora data assistant, website guide, and safe health-information boundary — not a general-purpose AI chatbot. I did not match that question to your saved records or a MediNexora guide. Try asking one of the examples below:',
     items: [],
     steps: [
       '"When is my next appointment?"',

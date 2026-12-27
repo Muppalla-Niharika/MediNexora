@@ -38,7 +38,7 @@ export const WEBSITE_GUIDE_ENTRIES: GuideEntry[] = [
     id: 'upload_file',
     title: 'How to upload a prescription, report, or scan',
     keywords: ['upload', 'attach', 'add', 'file', 'prescription', 'report', 'scan', 'pdf', 'photo', 'image', 'jpg', 'png'],
-    phrases: ['upload a prescription', 'upload report', 'upload file', 'add prescription', 'add document', 'upload scan', 'upload not working'],
+    phrases: ['upload a prescription', 'upload report', 'upload my reports', 'where can i upload', 'upload file', 'add prescription', 'add document', 'upload scan', 'upload not working'],
     summary:
       'Supported file formats are PDF, JPG, JPEG, PNG, and WebP. Uploaded files are validated by their real file signature and count toward your 50 MB shared account pool.',
     steps: [
@@ -158,7 +158,7 @@ export const WEBSITE_GUIDE_ENTRIES: GuideEntry[] = [
     id: 'login_account_troubleshoot',
     title: 'Troubleshooting login, password reset, 2FA & device limit',
     keywords: ['login', 'log in', 'password', 'reset', 'forgot', '2fa', 'totp', 'authenticator', 'recovery', 'device', 'limit', 'locked'],
-    phrases: ['cannot log in', 'cant log in', 'forgot password', 'reset password', 'lost phone', 'two factor', 'device limit', 'disconnect device'],
+    phrases: ['cannot log in', 'cant log in', 'unable to log in', 'why am i unable to log in', 'trouble logging in', 'forgot password', 'reset password', 'lost phone', 'two factor', 'device limit', 'disconnect device'],
     summary:
       'Accounts allow up to any two active devices at a time and support TOTP two-factor authentication plus one-time recovery codes.',
     steps: [

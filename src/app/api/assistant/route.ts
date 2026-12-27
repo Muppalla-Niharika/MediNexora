@@ -12,9 +12,22 @@ import {
   type AssistantMedicineRow,
 } from '@/lib/assistant/service';
 
+import { EMERGENCY_DIRECTORIES } from '@/lib/domain/emergency-numbers';
+
+const VALID_COUNTRY_CODES = new Set(EMERGENCY_DIRECTORIES.map((d) => d.code));
+
 const assistantRequestSchema = z.object({
-  message: z.string().trim().min(1, 'Please enter a question.').max(500, 'Please keep questions under 500 characters.'),
-  countryCode: z.string().trim().min(2).max(2).optional(),
+  message: z
+    .string()
+    .trim()
+    .min(1, 'Please enter a question.')
+    .max(500, 'Please keep questions under 500 characters.'),
+  countryCode: z
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine((v) => VALID_COUNTRY_CODES.has(v), 'Unsupported emergency country code.')
+    .optional(),
 });
 
 /**
