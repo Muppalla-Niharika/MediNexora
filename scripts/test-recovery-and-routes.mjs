@@ -158,7 +158,11 @@ Module._load = function (request, parent, isMain) {
     };
   }
   if (request === '@/lib/security/rate-limit') {
-    return { consumeRateLimit: async () => true, getClientIpFromHeaders: () => '127.0.0.1' };
+    return {
+      consumeRateLimit: async () => true,
+      checkRateLimit: async () => 'allowed',
+      getClientIpFromHeaders: () => '127.0.0.1',
+    };
   }
   if (request === '@/lib/security/turnstile') {
     return { verifyTurnstileToken: async () => true };

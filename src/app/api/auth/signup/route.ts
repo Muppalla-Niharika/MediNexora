@@ -4,7 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/domain/validation';
 import { isValidTimeZone } from '@/lib/domain/schedule';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
-import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
@@ -13,8 +13,17 @@ export async function POST(request: NextRequest) {
     const originErr = rejectCrossOriginIfInvalid(request);
     if (originErr) return originErr;
     const ip = getClientIpFromHeaders(request.headers);
-    const allowed = await consumeRateLimit(`signup:${ip}`, 8, 900);
-    if (!allowed) {
+    const limitStatus = await checkRateLimit(`signup:${ip}`, 8, 900);
+    if (limitStatus === 'unavailable') {
+      return NextResponse.json(
+        {
+          error:
+            'Account creation is not configured or temporarily unavailable. If running locally, add your Supabase settings in .env.local and restart the server.',
+        },
+        { status: 503 },
+      );
+    }
+    if (limitStatus === 'limited') {
       return NextResponse.json(
         { error: 'Too many signup attempts. Please wait a few minutes and try again.' },
         { status: 429 },
@@ -56,6 +65,24 @@ export async function POST(request: NextRequest) {
           message:
             'If this email is eligible, a verification link has been sent. Please check your inbox and spam folder.',
         });
+      }
+      if (error.status === 429 || /rate limit|over_email_send_rate_limit/i.test(error.message)) {
+        return NextResponse.json(
+          { error: 'Verification email sending is temporarily rate-limited. Please wait a few minutes and try again.' },
+          { status: 429 },
+        );
+      }
+      if (/signups not allowed|signup.*disabled/i.test(error.message)) {
+        return NextResponse.json(
+          { error: 'New account signups are currently paused. Please try again later.' },
+          { status: 503 },
+        );
+      }
+      if (/password/i.test(error.message)) {
+        return NextResponse.json(
+          { error: 'Password does not meet security requirements. Use at least 10 characters with letters and numbers.' },
+          { status: 400 },
+        );
       }
       return NextResponse.json(
         { error: 'Could not create your account right now. Please check your details and try again.' },

@@ -30,6 +30,7 @@ export default function SignupPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (loading) return;
     setLoading(true);
     setError('');
     setSuccess('');
@@ -47,9 +48,9 @@ export default function SignupPage() {
           turnstileToken,
         }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.error || 'Could not create account.');
+        setError(data.error || 'Could not create account right now. Please try again.');
         return;
       }
       setSuccess(data.message);

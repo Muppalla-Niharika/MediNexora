@@ -58,27 +58,30 @@ export default function HomePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#f8f6f2] text-[#102a43]">
+    <div className="min-h-screen overflow-x-clip bg-[#f8f6f2] text-[#102a43]">
       <header className="sticky top-0 z-20 border-b border-[#e4dfd5] bg-[#faf8f4]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <BrandLogo href="/" showTagline />
-          <nav className="flex items-center gap-2 sm:gap-3" aria-label="Primary navigation">
+        <div className="flex h-20 w-full items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6 lg:px-10">
+          <BrandLogo href="/" size="lg" />
+          <nav
+            className="flex shrink-0 items-center gap-1.5 sm:gap-3"
+            aria-label="Primary navigation"
+          >
             <Link
               href="/emergency"
-              className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-xs font-semibold text-[#b42318] transition hover:bg-red-100 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-xs font-semibold whitespace-nowrap text-[#b42318] transition hover:bg-red-100 md:inline-flex"
             >
               <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
               Emergency Numbers
             </Link>
             <Link
               href="/login"
-              className="rounded-xl px-3.5 py-2 text-sm font-semibold text-[#102a43] transition hover:bg-[#f1ede6]"
+              className="rounded-xl px-2 py-2 text-xs font-semibold whitespace-nowrap text-[#102a43] transition hover:bg-[#f1ede6] sm:px-3.5 sm:text-sm"
             >
               Log in
             </Link>
             <Link
               href="/signup"
-              className="rounded-xl bg-[#102a43] px-4 py-2 text-sm font-semibold text-white shadow-xs transition hover:bg-[#1d3e5e]"
+              className="rounded-xl bg-[#102a43] px-2.5 py-2 text-xs font-semibold whitespace-nowrap text-white shadow-xs transition hover:bg-[#1d3e5e] sm:px-4 sm:text-sm"
             >
               Create account
             </Link>
@@ -89,19 +92,19 @@ export default function HomePage() {
       <main id="main-content">
         {/* Hero */}
         <section className="mnx-hero-grid border-b border-[#e4dfd5]">
-          <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-16 sm:px-6 lg:grid-cols-12 lg:py-22">
-            <div className="lg:col-span-7">
-              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-[#eefaf7] px-3.5 py-1 text-xs font-semibold text-teal-900">
+          <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 pt-14 pb-16 sm:px-8 sm:pt-18 sm:pb-20 lg:grid-cols-12 lg:gap-12 lg:px-12 lg:pt-20 lg:pb-24">
+            <div className="lg:col-span-6">
+              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-[#eefaf7] px-3.5 py-1.5 text-xs font-semibold text-teal-900">
                 <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
                 Personal &amp; Family Healthcare Platform
               </span>
-              <h1 className="mt-6 text-4xl font-bold tracking-tight text-[#102a43] sm:text-5xl sm:leading-[1.12]">
-                Never lose a report.
+              <h1 className="mt-6 text-4xl font-bold tracking-tight text-[#102a43] sm:text-5xl sm:leading-[1.12] xl:text-[3.35rem]">
+                Never lose a report,
                 <br />
-                <span className="text-teal-800">Never miss a dose.</span>
+                <span className="text-teal-800">never miss a dose.</span>
               </h1>
-              <p className="mt-5 max-w-2xl text-lg leading-relaxed text-[#486581]">
-                Medinexora brings your prescriptions, medical reports, allergies, appointments, and
+              <p className="mt-6 max-w-[33rem] font-serif text-[1.14rem] leading-[1.72] text-[#3b556e] sm:text-[1.2rem]">
+                MediNexora brings your prescriptions, medical reports, allergies, appointments, and
                 reminders into one calm, private place — designed for individuals and families, and
                 simple enough for older adults to use with confidence.
               </p>
@@ -122,14 +125,14 @@ export default function HomePage() {
                 </Link>
                 <Link
                   href="/emergency"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3.5 text-sm font-semibold text-[#b42318] transition hover:bg-red-100 sm:hidden"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3.5 text-sm font-semibold text-[#b42318] transition hover:bg-red-100 md:hidden"
                 >
                   <PhoneCall className="h-4 w-4" aria-hidden="true" />
                   Emergency Numbers
                 </Link>
               </div>
 
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-xs font-medium text-[#486581]">
+              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-xs font-medium text-[#486581]">
                 <li className="inline-flex items-center gap-1.5">
                   <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
                   Private storage with Row Level Security
@@ -145,9 +148,70 @@ export default function HomePage() {
               </ul>
             </div>
 
-            {/* Clearly labeled illustrative workspace preview */}
-            <div className="lg:col-span-5">
-              <div className="overflow-hidden rounded-3xl border border-[#d9d2c5] bg-white shadow-[0_18px_45px_rgba(16,42,67,0.09)]">
+            {/* Calm doctor & patient healthcare illustration */}
+            <div className="lg:col-span-6">
+              <div className="overflow-hidden rounded-3xl border border-[#e4dfd5] bg-[#edf4f6] shadow-[0_18px_45px_rgba(16,42,67,0.08)]">
+                {/* eslint-disable-next-line @next/next/no-img-element -- static local hero illustration avoids image optimizer quota */}
+                <img
+                  src="/images/hero-doctor-patient.jpg"
+                  alt="Calm illustration of a doctor speaking with a seated patient beside a clinic building, heartbeat card, and verified health shield."
+                  width={1200}
+                  height={900}
+                  className="aspect-[4/3] w-full object-cover object-center"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Workspace Layout Preview (moved below hero) */}
+        <section
+          aria-labelledby="workspace-preview-heading"
+          className="border-b border-[#e4dfd5] bg-white/70"
+        >
+          <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-12 lg:gap-14 lg:px-12 lg:py-22">
+            <div className="lg:col-span-6">
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+                Inside your private locker
+              </p>
+              <h2
+                id="workspace-preview-heading"
+                className="mt-2.5 text-3xl font-bold tracking-tight text-[#102a43] sm:text-4xl"
+              >
+                A calm workspace structured around real health issues
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#486581]">
+                Instead of scattering prescriptions and lab reports across phone galleries and email
+                threads, every record sits inside a simple two-level folder structure designed for
+                clarity during doctor visits.
+              </p>
+              <ul className="mt-6 space-y-3 text-sm text-[#334e68]">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>
+                    <strong className="text-[#102a43]">Two clear folder levels:</strong> group every
+                    prescription, scan, and note under Health Issue → Hospital Visit → Files.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>
+                    <strong className="text-[#102a43]">Timezone-aware reminders:</strong> track
+                    doses accurately with snooze, refill alerts, and honest delivery statuses.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>
+                    <strong className="text-[#102a43]">Ready when you need it:</strong> jump to
+                    verified emergency helpline numbers directly from your workspace.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="lg:col-span-6">
+              <div className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-[#d9d2c5] bg-white shadow-[0_18px_45px_rgba(16,42,67,0.09)] lg:mr-0">
                 <div className="flex items-center justify-between bg-[#102a43] px-5 py-3.5 text-white">
                   <span className="text-xs font-semibold tracking-wide text-slate-200">
                     WORKSPACE LAYOUT PREVIEW
@@ -156,7 +220,7 @@ export default function HomePage() {
                     Private Locker
                   </span>
                 </div>
-                <div className="space-y-3 p-5">
+                <div className="space-y-3 p-5 sm:p-6">
                   <div className="flex items-center justify-between rounded-xl border border-[#e4dfd5] bg-[#f8f6f2] px-4 py-3">
                     <div>
                       <p className="text-[11px] font-semibold uppercase tracking-wide text-[#486581]">
@@ -189,7 +253,7 @@ export default function HomePage() {
                     </div>
                   ))}
 
-                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                  <div className="grid grid-cols-1 gap-2.5 pt-1 sm:grid-cols-2">
                     <div className="rounded-xl border border-teal-200 bg-[#eefaf7] p-3">
                       <p className="text-[11px] font-semibold uppercase text-teal-900">Reminders</p>
                       <p className="mt-0.5 text-xs text-teal-950">Timezone-aware dose tracking</p>
@@ -214,7 +278,7 @@ export default function HomePage() {
         </section>
 
         {/* Core Capabilities */}
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+        <section className="mx-auto max-w-[1400px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
               Built for everyday patients
@@ -246,7 +310,7 @@ export default function HomePage() {
 
         {/* Trust & Principles */}
         <section className="border-t border-[#e4dfd5] bg-[#f1ede6]/60 py-16">
-          <div className="mx-auto grid max-w-6xl gap-5 px-4 sm:px-6 md:grid-cols-3">
+          <div className="mx-auto grid max-w-[1400px] gap-5 px-5 sm:px-8 md:grid-cols-3 lg:px-12">
             <div className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
               <Lock className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
               <h3 className="mt-3 text-base font-semibold text-[#102a43]">Private by Architecture</h3>
@@ -259,7 +323,7 @@ export default function HomePage() {
               <CalendarClock className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
               <h3 className="mt-3 text-base font-semibold text-[#102a43]">Not a Diagnostic Tool</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#486581]">
-                Medinexora never prescribes medicines, recommends dosages, or diagnoses allergies.
+                MediNexora never prescribes medicines, recommends dosages, or diagnoses allergies.
                 Always verify clinical decisions with a qualified healthcare professional.
               </p>
             </div>
@@ -275,7 +339,7 @@ export default function HomePage() {
         </section>
 
         {/* Emergency Access Strip */}
-        <section className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+        <section className="mx-auto max-w-[1400px] px-5 py-12 sm:px-8 lg:px-12">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-200 bg-[#fef3f2] px-6 py-5">
             <div className="flex items-start gap-3">
               <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#b42318] text-white">
@@ -302,11 +366,11 @@ export default function HomePage() {
       </main>
 
       <footer className="border-t border-[#e4dfd5] bg-white">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 text-sm text-[#486581] sm:px-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <BrandLogo href="/" />
-            <span className="text-[#bcccdc]">·</span>
-            <span className="text-xs font-medium">Never lose a report. Never miss a dose.</span>
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center justify-between gap-6 px-5 py-8 text-sm text-[#486581] sm:px-8 lg:px-12">
+          <div className="flex flex-wrap items-center gap-4">
+            <BrandLogo href="/" variant="full" />
+            <span className="hidden text-[#bcccdc] sm:inline">·</span>
+            <span className="text-xs font-medium">Never lose a report, never miss a dose.</span>
           </div>
           <div className="flex flex-wrap gap-6">
             <Link href="/emergency" className="font-medium text-[#b42318] hover:underline">

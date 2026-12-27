@@ -4,7 +4,7 @@ import { createServerSupabase, extractJwtSessionId } from '@/lib/supabase/server
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema } from '@/lib/domain/validation';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
-import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
@@ -15,8 +15,17 @@ export async function POST(request: NextRequest) {
     const originErr = rejectCrossOriginIfInvalid(request);
     if (originErr) return originErr;
     const ip = getClientIpFromHeaders(request.headers);
-    const ipAllowed = await consumeRateLimit(`login:ip:${ip}`, 20, 300);
-    if (!ipAllowed) {
+    const ipLimit = await checkRateLimit(`login:ip:${ip}`, 20, 300);
+    if (ipLimit === 'unavailable') {
+      return NextResponse.json(
+        {
+          error:
+            'Authentication service is not configured or temporarily unavailable. If running locally, add your Supabase settings in .env.local and restart the server.',
+        },
+        { status: 503 },
+      );
+    }
+    if (ipLimit === 'limited') {
       return NextResponse.json(
         { error: 'Too many login attempts. Please wait a few minutes and try again.' },
         { status: 429 },
@@ -32,8 +41,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const emailAllowed = await consumeRateLimit(`login:email:${hashToken(parsed.data.email).slice(0, 16)}`, 10, 300);
-    if (!emailAllowed) {
+    const emailLimit = await checkRateLimit(`login:email:${hashToken(parsed.data.email).slice(0, 16)}`, 10, 300);
+    if (emailLimit === 'unavailable') {
+      return NextResponse.json(
+        {
+          error:
+            'Authentication service is temporarily unavailable. Please try again in a moment.',
+        },
+        { status: 503 },
+      );
+    }
+    if (emailLimit === 'limited') {
       return NextResponse.json(
         { error: 'Too many attempts for this account. Please wait a few minutes.' },
         { status: 429 },
@@ -60,6 +78,12 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
           { error: 'Please verify your email address before logging in. Check your inbox and spam folder.' },
           { status: 403 },
+        );
+      }
+      if (error?.status === 429 || /rate limit|over_request_rate_limit/i.test(msg)) {
+        return NextResponse.json(
+          { error: 'The authentication service temporarily paused requests. Please wait a moment and try again.' },
+          { status: 429 },
         );
       }
       return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });

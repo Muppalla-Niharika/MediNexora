@@ -2,42 +2,83 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { ShieldPlus, type LucideIcon } from 'lucide-react';
+import { type LucideIcon } from 'lucide-react';
 
 export function BrandLogo({
   href = '/',
   compact = false,
   showTagline = false,
   inverted = false,
+  size = 'default',
+  variant = 'inline',
 }: {
   href?: string;
   compact?: boolean;
   showTagline?: boolean;
   inverted?: boolean;
+  size?: 'default' | 'lg';
+  variant?: 'inline' | 'full';
 }) {
+  if (variant === 'full') {
+    return (
+      <Link
+        href={href}
+        aria-label="Medinexora Health Vault — Home"
+        className={`inline-flex shrink-0 items-center transition hover:opacity-90 ${
+          inverted ? 'rounded-xl bg-white px-2.5 py-1.5 shadow-xs' : ''
+        }`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- static local PNG avoids image optimizer quota */}
+        <img
+          src="/images/medinexora-logo.png"
+          alt="Medinexora Health Vault"
+          width={977}
+          height={662}
+          className={size === 'lg' ? 'h-16 w-auto object-contain' : 'h-12 w-auto object-contain'}
+        />
+      </Link>
+    );
+  }
+
+  const isLarge = size === 'lg';
+
   return (
     <Link
       href={href}
-      className={`inline-flex items-center gap-2.5 font-semibold tracking-tight transition hover:opacity-90 ${
-        inverted ? 'text-white' : 'text-[#102a43]'
-      }`}
+      aria-label="Medinexora — Home"
+      className={`inline-flex shrink-0 items-center transition hover:opacity-90 ${
+        isLarge ? 'gap-2 sm:gap-3' : 'gap-2.5'
+      } ${inverted ? 'text-white' : 'text-[#102a43]'}`}
     >
       <span
-        className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl shadow-sm ${
-          inverted
-            ? 'bg-teal-500 text-[#0b1f33]'
-            : 'bg-[#102a43] text-white ring-1 ring-[#102a43]/10'
+        className={`inline-flex shrink-0 items-center justify-center ${
+          inverted ? 'rounded-xl bg-white px-1.5 py-1 shadow-xs' : ''
         }`}
       >
-        <ShieldPlus className="h-5 w-5" aria-hidden="true" />
+        {/* eslint-disable-next-line @next/next/no-img-element -- static local PNG avoids image optimizer quota */}
+        <img
+          src="/images/medinexora-emblem.png"
+          alt=""
+          width={325}
+          height={460}
+          className={`w-auto object-contain ${isLarge ? 'h-9 sm:h-11' : 'h-8'}`}
+        />
       </span>
       {!compact && (
         <span className="flex flex-col leading-none">
-          <span className={`text-lg font-bold tracking-tight ${inverted ? 'text-white' : 'text-[#102a43]'}`}>
-            Medinexora
+          <span
+            className={`font-bold tracking-tight ${
+              isLarge ? 'text-[1.18rem] sm:text-[26px]' : 'text-lg'
+            } ${inverted ? 'text-white' : 'text-[#0b2e59]'}`}
+          >
+            MediNexora
           </span>
           {showTagline && (
-            <span className={`mt-1 text-[11px] font-medium ${inverted ? 'text-slate-300' : 'text-[#486581]'}`}>
+            <span
+              className={`mt-1 text-[11px] font-medium ${
+                inverted ? 'text-slate-300' : 'text-[#486581]'
+              }`}
+            >
               Never lose a report. Never miss a dose.
             </span>
           )}

@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { emailSchema } from '@/lib/domain/validation';
-import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
@@ -9,8 +9,17 @@ export async function POST(request: NextRequest) {
   const originErr = rejectCrossOriginIfInvalid(request);
   if (originErr) return originErr;
   const ip = getClientIpFromHeaders(request.headers);
-  const allowed = await consumeRateLimit(`forgot:${ip}`, 8, 900);
-  if (!allowed) {
+  const limitStatus = await checkRateLimit(`forgot:${ip}`, 8, 900);
+  if (limitStatus === 'unavailable') {
+    return NextResponse.json(
+      {
+        error:
+          'Password reset service is not configured or temporarily unavailable. Please try again later.',
+      },
+      { status: 503 },
+    );
+  }
+  if (limitStatus === 'limited') {
     return NextResponse.json(
       { error: 'Too many requests. Please wait a few minutes and try again.' },
       { status: 429 },

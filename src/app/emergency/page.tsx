@@ -48,8 +48,8 @@ export default async function EmergencyPage() {
     <div className="min-h-screen bg-[#f8f6f2] text-[#102a43]">
       <ServiceWorkerRegistrar />
       <header className="sticky top-0 z-20 border-b border-[#e4dfd5] bg-[#faf8f4]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-4 px-4 sm:px-6">
-          <BrandLogo href="/" showTagline />
+        <div className="mx-auto flex h-20 w-full items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
+          <BrandLogo href="/" size="lg" />
           <div className="flex items-center gap-3">
             {signedIn && (
               <Link

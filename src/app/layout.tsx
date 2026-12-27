@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
-import { Inter } from 'next/font/google';
+import { Inter, Lora } from 'next/font/google';
 import './globals.css';
 
 // N1 / F13 fix: Next.js 15 only injects per-request CSP nonces into its generated
@@ -11,6 +11,13 @@ const inter = Inter({
   subsets: ['latin'],
   display: 'swap',
   variable: '--font-inter',
+});
+
+const lora = Lora({
+  subsets: ['latin'],
+  weight: ['400', '500', '600'],
+  display: 'swap',
+  variable: '--font-lora',
 });
 
 export const metadata: Metadata = {
@@ -48,7 +55,11 @@ export default async function RootLayout({
   const nonce = (await headers()).get('x-nonce') ?? undefined;
 
   return (
-    <html lang="en" className={inter.variable} data-csp-nonce={nonce ? 'active' : 'none'}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${lora.variable}`}
+      data-csp-nonce={nonce ? 'active' : 'none'}
+    >
       <body className="min-h-screen font-sans antialiased">
         <a
           href="#main-content"
