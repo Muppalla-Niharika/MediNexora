@@ -92,72 +92,72 @@ export default function HomePage() {
       <main id="main-content">
         {/* Hero */}
         <section className="mnx-hero-grid border-b border-[#e4dfd5]">
-          <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 pt-14 pb-16 sm:px-8 sm:pt-18 sm:pb-20 lg:grid-cols-12 lg:gap-12 lg:px-12 lg:pt-20 lg:pb-24">
+          <div className="mx-auto grid max-w-[1400px] items-center gap-8 px-5 pt-8 pb-10 sm:px-8 sm:pt-10 sm:pb-12 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:pt-11 lg:pb-14 xl:gap-14">
             <div className="lg:col-span-6">
-              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-[#eefaf7] px-3.5 py-1.5 text-xs font-semibold text-teal-900">
-                <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
+              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200/90 bg-[#eefaf7] px-3 py-1 text-xs font-semibold text-teal-900">
+                <ShieldCheck className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
                 Personal &amp; Family Healthcare Platform
               </span>
-              <h1 className="mt-6 text-4xl font-bold tracking-tight text-[#102a43] sm:text-5xl sm:leading-[1.12] xl:text-[3.35rem]">
+              <h1 className="mt-4 text-[2.25rem] font-bold leading-[1.12] tracking-tight text-[#102a43] sm:text-5xl xl:text-[3.25rem]">
                 Never lose a report,
                 <br />
                 <span className="text-teal-800">never miss a dose.</span>
               </h1>
-              <p className="mt-6 max-w-[33rem] font-serif text-[1.14rem] leading-[1.72] text-[#3b556e] sm:text-[1.2rem]">
+              <p className="mt-4 max-w-[33rem] font-serif text-[1.08rem] leading-[1.68] text-[#3b556e] sm:text-[1.15rem]">
                 MediNexora brings your prescriptions, medical reports, allergies, appointments, and
                 reminders into one calm, private place — designed for individuals and families, and
                 simple enough for older adults to use with confidence.
               </p>
 
-              <div className="mt-8 flex flex-wrap items-center gap-3">
+              <div className="mt-6 flex flex-wrap items-center gap-3">
                 <Link
                   href="/signup"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-6 py-3.5 text-base font-semibold text-white shadow-sm transition hover:bg-[#1d3e5e]"
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-5.5 py-3 text-[15px] font-semibold text-white shadow-sm transition hover:bg-[#1d3e5e]"
                 >
                   Create your locker
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
                 <Link
                   href="/login"
-                  className="rounded-xl border border-[#d9d2c5] bg-white px-6 py-3.5 text-base font-semibold text-[#102a43] transition hover:bg-[#f1ede6]"
+                  className="rounded-xl border border-[#d9d2c5] bg-white px-5.5 py-3 text-[15px] font-semibold text-[#102a43] transition hover:bg-[#f1ede6]"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/emergency"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3.5 text-sm font-semibold text-[#b42318] transition hover:bg-red-100 md:hidden"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm font-semibold text-[#b42318] transition hover:bg-red-100 md:hidden"
                 >
                   <PhoneCall className="h-4 w-4" aria-hidden="true" />
                   Emergency Numbers
                 </Link>
               </div>
 
-              <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 text-xs font-medium text-[#486581]">
+              <ul className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-[#486581]">
                 <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
                   Private storage with Row Level Security
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
                   Two-factor authentication &amp; recovery codes
                 </li>
                 <li className="inline-flex items-center gap-1.5">
-                  <CheckCircle2 className="h-4 w-4 text-teal-700" aria-hidden="true" />
+                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
                   No ads, tracking, or data resale
                 </li>
               </ul>
             </div>
 
-            {/* Calm doctor & patient healthcare illustration */}
+            {/* Realistic editorial doctor-patient consultation photograph */}
             <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-3xl border border-[#e4dfd5] bg-[#edf4f6] shadow-[0_18px_45px_rgba(16,42,67,0.08)]">
-                {/* eslint-disable-next-line @next/next/no-img-element -- static local hero illustration avoids image optimizer quota */}
+              <div className="overflow-hidden rounded-2xl border border-[#dcd6ca] bg-[#e9e4db] shadow-[0_14px_38px_rgba(16,42,67,0.10)] ring-1 ring-white/60">
+                {/* eslint-disable-next-line @next/next/no-img-element -- static local hero photograph avoids image optimizer quota */}
                 <img
-                  src="/images/hero-doctor-patient.jpg"
-                  alt="Calm illustration of a doctor speaking with a seated patient beside a clinic building, heartbeat card, and verified health shield."
-                  width={1200}
-                  height={900}
-                  className="aspect-[4/3] w-full object-cover object-center"
+                  src="/images/hero-consultation.jpg"
+                  alt="An adult physician in a white coat and navy shirt consulting calmly with an adult patient across a wooden desk in a sunlit modern consultation room."
+                  width={1536}
+                  height={1024}
+                  className="aspect-[3/2] w-full object-cover object-[center_20%]"
                 />
               </div>
             </div>
@@ -169,7 +169,7 @@ export default function HomePage() {
           aria-labelledby="workspace-preview-heading"
           className="border-b border-[#e4dfd5] bg-white/70"
         >
-          <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 py-16 sm:px-8 sm:py-20 lg:grid-cols-12 lg:gap-14 lg:px-12 lg:py-22">
+          <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 py-14 sm:px-8 sm:py-16 lg:grid-cols-12 lg:gap-14 lg:px-12 lg:py-18">
             <div className="lg:col-span-6">
               <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
                 Inside your private locker
