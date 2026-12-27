@@ -50,12 +50,13 @@ function makeTempRepoCopy(fileRel, findStr, replaceStr) {
     process.platform === 'win32' ? 'junction' : 'dir',
   );
   const targetPath = path.join(tmpRoot, fileRel);
-  const orig = fs.readFileSync(targetPath, 'utf8');
-  if (!orig.includes(findStr)) {
+  const orig = fs.readFileSync(targetPath, 'utf8').replace(/\r\n/g, '\n');
+  const normFind = findStr.replace(/\r\n/g, '\n');
+  if (!orig.includes(normFind)) {
     fs.rmSync(tmpRoot, { recursive: true, force: true });
     return { tmpRoot: null, applied: false };
   }
-  fs.writeFileSync(targetPath, orig.replaceAll(findStr, replaceStr));
+  fs.writeFileSync(targetPath, orig.replaceAll(normFind, replaceStr.replace(/\r\n/g, '\n')));
   return { tmpRoot, applied: true };
 }
 
@@ -149,6 +150,7 @@ function compileAndLoadTs(src, fileName = 'mod.ts') {
           module: 'CommonJS',
           moduleResolution: 'Node',
           outDir: path.join(tmp, 'out'),
+          typeRoots: [path.join(REPO_ROOT, 'node_modules/@types')],
           esModuleInterop: true,
           skipLibCheck: true,
           strict: false,
@@ -156,8 +158,13 @@ function compileAndLoadTs(src, fileName = 'mod.ts') {
         include: [fileName],
       }),
     );
+    fs.symlinkSync(
+      path.join(REPO_ROOT, 'node_modules'),
+      path.join(tmp, 'node_modules'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
     execFileSync(NPX, ['tsc', '-p', path.join(tmp, 'tsconfig.json')], {
-      cwd: REPO_ROOT,
+      cwd: tmp,
       stdio: 'pipe',
       shell: process.platform === 'win32',
     });
@@ -168,8 +175,8 @@ function compileAndLoadTs(src, fileName = 'mod.ts') {
   }
 }
 
-function runPureTsMutation(id, category, fileRel, findStr, replaceStr, assertFn) {
-  const orig = fs.readFileSync(path.join(REPO_ROOT, fileRel), 'utf8');
+function runPureTsMutation(id, category, fileRel, findStr, replaceStr, assertFn, preprocess = (s) => s) {
+  const orig = preprocess(fs.readFileSync(path.join(REPO_ROOT, fileRel), 'utf8'));
   if (!orig.includes(findStr)) {
     record(id, category, 'NOT_APPLIED', `Snippet not found in ${fileRel}`);
     return;
@@ -364,7 +371,8 @@ async function main() {
         assert.equal(m.allocateUniqueZipEntryName('a.pdf', u), 'a.pdf');
         assert.equal(m.allocateUniqueZipEntryName('a (2).pdf', u), 'a (2).pdf');
         assert.equal(m.allocateUniqueZipEntryName('a.pdf', u), 'a (3).pdf');
-      });
+      },
+      (s) => s.replace(/export \{[\s\S]*?;\s*/, ''));
     runPureTsMutation('app_time_conversion', 'App', 'src/lib/domain/schedule.ts',
       'const utcDate = fromZonedTime(`${dateStr.trim()}T${timeStr.trim()}:00`, safeTz);',
       'const utcDate = new Date(`${dateStr.trim()}T${timeStr.trim()}:00Z`);',
@@ -406,7 +414,21 @@ async function main() {
       'if (doseInsertErr) {', 'if (false) {',
       'scripts/test-reminders-pg.mjs');
     runSubRepoMutation('rem_failed_account_read', 'Reminder', 'supabase/functions/_shared/dispatch-handler.ts',
-      'if (\n        acctRes.error ||', 'if (\n        false && acctRes.error ||',
+      `      if (
+        acctRes.error ||
+        prefsRes.error ||
+        profRes.error ||
+        !acctRes.data?.timezone ||
+        !isValidTimeZone(acctRes.data.timezone)
+      ) {
+        failureCount += 1;
+        errors.push('medicine account/prefs read failed');
+        await releaseMedClaimOnly();
+        continue;
+      }
+
+      const tz = acctRes.data.timezone;`,
+      `      const tz = acctRes.data?.timezone ?? 'Asia/Kolkata';`,
       'scripts/test-reminders-pg.mjs');
     runSubRepoMutation('l4_attempt_before_send', 'Reminder', 'supabase/functions/_shared/dispatch-handler.ts',
       'const nextAttempts = willPush ? priorAttempts + 1 : priorAttempts;',
@@ -427,10 +449,35 @@ async function main() {
       "if (verifiedTotp.length > 0 && aalData.currentLevel !== 'aal2') {", 'if (false) {',
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_mfa_lookup_failure', 'App', 'src/app/api/auth/login/route.ts',
-      'if (aalErr || factorsErr || !aalData || !factorsData) {', 'if (false) {',
+      `    if (aalErr || factorsErr || !aalData || !factorsData) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return NextResponse.json(
+        { error: 'Unable to verify two-step authentication status. Please try again.' },
+        { status: 503 },
+      );
+    }
+    const verifiedTotp = (factorsData.totp ?? []).filter((f) => f.status === 'verified');
+    if (verifiedTotp.length > 0 && aalData.currentLevel !== 'aal2') {`,
+      `    const verifiedTotp = (factorsData?.totp ?? []).filter((f) => f.status === 'verified');
+    if (verifiedTotp.length > 0 && aalData?.currentLevel !== 'aal2') {`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_pw_or_token_required', 'App', 'src/app/api/auth/reset-password/route.ts',
-      'if (!authorizedByRecoveryToken) {', 'if (false) {',
+      `    if (!authorizedByRecoveryToken) {
+      const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+      if (!currentPassword) {
+        return NextResponse.json(
+          { error: 'For security, enter your current password or open a fresh password-reset link from your email.' },
+          { status: 403 },
+        );
+      }`,
+      `    if (!authorizedByRecoveryToken) {
+      const currentPassword = typeof body?.currentPassword === 'string' ? body.currentPassword : '';
+      if (!currentPassword && false) {
+        return NextResponse.json(
+          { error: 'For security, enter your current password or open a fresh password-reset link from your email.' },
+          { status: 403 },
+        );
+      }`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_resumable_recovery', 'App', 'src/lib/security/recovery-ops.ts',
       'if (op.password_change_requested && !op.password_changed_at) {',
@@ -455,11 +502,15 @@ async function main() {
       'false ||',
       'scripts/test-reminders-pg.mjs');
     runSubRepoMutation('l11_resume_pw_validation', 'App', 'src/app/api/auth/recovery/route.ts',
-      "if (parsed.data.newPassword !== undefined && parsed.data.newPassword !== '') {",
-      'if (false) {',
+      `      if (parsed.data.newPassword !== undefined && parsed.data.newPassword !== '') {
+        const pw = passwordSchema.safeParse(parsed.data.newPassword);
+        if (!pw.success) {`,
+      `      if (parsed.data.newPassword !== undefined && parsed.data.newPassword !== '') {
+        const pw = passwordSchema.safeParse(parsed.data.newPassword);
+        if (!pw.success && false) {`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('l13_repeatable_read', 'Backup', 'scripts/backup-db.mjs',
-      "begin isolation level repeatable read read only",
+      'begin isolation level repeatable read, read only',
       'begin read only',
       'scripts/test-backup-restore-pg.mjs');
   } finally {

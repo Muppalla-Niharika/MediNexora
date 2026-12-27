@@ -620,6 +620,33 @@ async function main() {
           'dispatch',
         );
         assert.equal(fuSends, 1, 'Exactly one follow-up must fire 30m after last_sent_at');
+
+        // Run a SECOND time -> still 1 (never repeats accepted follow-up!)
+        await pool.query(`update public.dose_logs set claimed_at = null where medicine_id = $1`, [medId]);
+        await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => { fuSends += 1; return { sent: 1, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: true }; },
+          },
+          'dispatch',
+        );
+        assert.equal(fuSends, 1, 'L5: Accepted follow-up must NEVER send a second time');
+
+        // Paused medicine follow-up must NOT send!
+        await pool.query(`update public.medicines set status = 'paused' where id = $1`, [medId]);
+        await pool.query(`update public.dose_logs set followup_sent_at = null, claimed_at = null where medicine_id = $1 and last_sent_at is not null`, [medId]);
+        await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => new Date(),
+            sendUserPush: async () => { fuSends += 1; return { sent: 1, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: true }; },
+          },
+          'dispatch',
+        );
+        assert.equal(fuSends, 1, 'L5: Paused medicine must NEVER receive a follow-up push');
       });
 
       // Test 12 (L6 + L14): 300 queued files drain cleanly; permanently failed stays degraded; active file untouched!
