@@ -463,7 +463,7 @@ async function main() {
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_pw_or_token_required', 'App', 'src/app/api/auth/reset-password/route.ts',
       `    if (!authorizedByRecoveryToken) {`,
-      `    if (false && !authorizedByRecoveryToken) {`,
+      `    authorizedByRecoveryToken = true;\n    if (!authorizedByRecoveryToken) {`,
       'scripts/test-recovery-and-routes.mjs');
     runSubRepoMutation('app_resumable_recovery', 'App', 'src/lib/security/recovery-ops.ts',
       'if (op.password_change_requested && !op.password_changed_at) {',
