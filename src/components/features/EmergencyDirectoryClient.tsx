@@ -209,8 +209,7 @@ export function EmergencyDirectoryClient() {
         <p className="mt-1.5">
           Regional numbers and state services can change; verify local numbers with official
           government directories. Medinexora does not dispatch ambulances or provide medical
-          diagnosis. Offline caching of this screen and live nearby-hospital discovery are planned
-          next steps and are not yet enabled in this version.
+          diagnosis. Offline caching of this emergency directory is planned next.
         </p>
       </div>
     </div>

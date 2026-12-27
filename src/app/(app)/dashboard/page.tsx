@@ -4,6 +4,7 @@ import {
   CalendarClock,
   FileText,
   FolderHeart,
+  MessageSquare,
   PhoneCall,
   Pill,
   Settings,
@@ -213,6 +214,13 @@ export default async function DashboardPage() {
             >
               <FolderHeart className="h-4 w-4" aria-hidden="true" />
               Open Folders
+            </Link>
+            <Link
+              href="/assistant"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-white transition hover:bg-white/20"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Ask Assistant
             </Link>
             <Link
               href="/emergency"

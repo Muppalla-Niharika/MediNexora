@@ -11,6 +11,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageSquare,
   PhoneCall,
   Pill,
   Settings,
@@ -36,6 +37,7 @@ const NAV_GROUPS = [
     label: 'Overview',
     items: [
       { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
+      { href: '/assistant', label: 'Assistant', icon: MessageSquare },
       { href: '/summary', label: 'Medical Summary', icon: FileText },
       { href: '/emergency', label: 'Emergency Numbers', icon: PhoneCall },
     ],

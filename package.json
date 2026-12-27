@@ -16,6 +16,7 @@
     "test:migrations": "node scripts/test-migrations-pg.mjs",
     "test:auth-routes": "node scripts/test-recovery-and-routes.mjs",
     "test:routes-extra": "node scripts/test-routes-extra.mjs",
+    "test:assistant": "node scripts/test-assistant.mjs",
     "test:reminders": "node scripts/test-reminders-pg.mjs",
     "test:backup-rt": "node scripts/test-backup-restore-pg.mjs",
     "test:mutation": "node scripts/test-mutation-full.mjs",
