@@ -160,6 +160,18 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
      select jobname, schedule, active from cron.job order by jobname;
      ```
    - Check `/api/health` — it returns HTTP `200` (`ok`) only when all scheduled jobs have recently succeeded, and HTTP `503` (`degraded`) when missing, stale, `partial_failure`, or `failed`.
+   - **Safe retry procedure for permanently failed storage deletions (L6):**
+     Failed queue rows remain in `public.storage_deletion_queue` until removed safely and keep `/api/health` degraded. After resolving the storage issue:
+     ```sql
+     select id, bucket, storage_key, attempts, last_error
+     from public.storage_deletion_queue
+     where status = 'failed'
+     order by created_at asc;
+
+     -- Re-queue failed items safely (never deletes queue records blindly):
+     select public.requeue_failed_storage_deletions(30);
+     ```
+     The next `daily_recycle_purge` run drains up to 10 batches of 50 items per run within a 25-second budget and reports `remainingQueueItems` and `permanentlyFailedItems`.
 
 ---
 

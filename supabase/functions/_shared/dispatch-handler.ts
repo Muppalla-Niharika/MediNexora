@@ -1,20 +1,6 @@
 /**
  * Medinexora — Injectable Notification Dispatcher & Storage Purge Handler.
- * Single shared implementation executed by:
- *   1. Supabase Edge Function (`supabase/functions/dispatch-notifications/index.ts`)
- *   2. Local PostgreSQL 17 behavioural & mutation test suites.
- *
- * Key guarantees:
- *  - Every read and write checks its `error`. Zero silent fallbacks to IST.
- *  - Attempts are recorded BEFORE sending push notifications (R3).
- *  - Patient responses (taken/skipped/missed/snoozed) always win (N2).
- *  - Early responses before reminder time prevent sending that reminder.
- *  - Retries stay at 5m, 15m, 45m (max 4 sends inside 4h window).
- *  - One 30-min follow-up for sent unanswered doses (respecting paused/disabled/answers).
- *  - Outage gaps > 4h create `outage_missed` dose records in bounded batches; never push old doses.
- *  - User edits/pauses mid-run are never overwritten by the dispatcher.
- *  - Job run status is honest (`succeeded` only when zero failures occurred).
- *  - Storage deletion queue drains reliably with retries; already-missing objects count as done.
+ * Implements Stage 1 corrections: N2, N6, N7, N8, R3, R6, L3, L4, L5, L6, L14.
  */
 import {
   AUTHORITATIVE_PATIENT_RESPONSES,
@@ -35,6 +21,12 @@ import {
   type ZonedToUtcFn,
 } from './reminder-rules.ts';
 
+export const MAX_FOLLOWUP_ATTEMPTS = 3;
+export const FOLLOWUP_RETRY_BACKOFF_MINUTES = [5, 15] as const;
+export const DEFAULT_PURGE_BATCH_SIZE = 50;
+export const DEFAULT_PURGE_MAX_BATCHES = 10; // up to 500 queued items per run
+export const DEFAULT_PURGE_TIME_BUDGET_MS = 25_000; // safe margin under Edge Function limit
+
 export interface PushPayload {
   title: string;
   body: string;
@@ -46,11 +38,12 @@ export interface PushPayload {
 export interface PushSendResult {
   sent: number;
   failed: number;
+  readError: boolean;
+  updateErrors: number;
   lastError: string | null;
   hasActiveSubs: boolean;
 }
 
-// Minimal structural type compatible with @supabase/supabase-js AND test adapters
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type DbClientLike = any;
 
@@ -60,6 +53,9 @@ export interface DispatchDeps {
   zonedToUtc: ZonedToUtcFn;
   now?: () => Date;
   storageBucket?: string;
+  purgeBatchSize?: number;
+  purgeMaxBatches?: number;
+  purgeTimeBudgetMs?: number;
 }
 
 export async function defaultSendUserPush(
@@ -71,7 +67,14 @@ export async function defaultSendUserPush(
   vapidConfigured: boolean,
 ): Promise<PushSendResult> {
   if (!vapidConfigured) {
-    return { sent: 0, failed: 0, lastError: 'VAPID keys not configured', hasActiveSubs: false };
+    return {
+      sent: 0,
+      failed: 0,
+      readError: false,
+      updateErrors: 0,
+      lastError: 'VAPID keys not configured',
+      hasActiveSubs: false,
+    };
   }
 
   const { data: subs, error: subsErr } = await supabase
@@ -81,10 +84,24 @@ export async function defaultSendUserPush(
     .eq('is_active', true);
 
   if (subsErr) {
-    return { sent: 0, failed: 1, lastError: 'push_subscriptions_read_error', hasActiveSubs: true };
+    return {
+      sent: 0,
+      failed: 0,
+      readError: true,
+      updateErrors: 0,
+      lastError: 'push_subscriptions_read_error',
+      hasActiveSubs: true,
+    };
   }
   if (!subs || subs.length === 0) {
-    return { sent: 0, failed: 0, lastError: null, hasActiveSubs: false };
+    return {
+      sent: 0,
+      failed: 0,
+      readError: false,
+      updateErrors: 0,
+      lastError: null,
+      hasActiveSubs: false,
+    };
   }
 
   const sessionIds = subs.map((s: { device_session_id: string }) => s.device_session_id);
@@ -96,21 +113,30 @@ export async function defaultSendUserPush(
     .gt('expires_at', nowIso);
 
   if (sessErr) {
-    return { sent: 0, failed: 1, lastError: 'device_sessions_read_error', hasActiveSubs: true };
+    return {
+      sent: 0,
+      failed: 0,
+      readError: true,
+      updateErrors: 0,
+      lastError: 'device_sessions_read_error',
+      hasActiveSubs: true,
+    };
   }
 
   const validSessionSet = new Set((activeSessions ?? []).map((s: { id: string }) => s.id));
   let sent = 0;
   let failed = 0;
+  let updateErrors = 0;
   let lastError: string | null = null;
   const isCritical = payload.category === 'medicine' || payload.category === 'appointment';
 
   for (const sub of subs) {
     if (!validSessionSet.has(sub.device_session_id) || !isAllowedPushEndpoint(sub.endpoint)) {
-      await supabase
+      const { error: disErr } = await supabase
         .from('push_subscriptions')
         .update({ is_active: false, last_error: 'Invalid session or endpoint' })
         .eq('id', sub.id);
+      if (disErr) updateErrors += 1;
       continue;
     }
     try {
@@ -121,19 +147,31 @@ export async function defaultSendUserPush(
       const status = (err as { statusCode?: number })?.statusCode;
       lastError = status ? `HTTP ${status}` : 'push_send_error';
       if (status === 404 || status === 410) {
-        await supabase.from('push_subscriptions').update({ is_active: false, last_error: lastError }).eq('id', sub.id);
+        const { error: uErr } = await supabase
+          .from('push_subscriptions')
+          .update({ is_active: false, last_error: lastError })
+          .eq('id', sub.id);
+        if (uErr) updateErrors += 1;
       } else {
-        await supabase.from('push_subscriptions').update({ last_error: lastError }).eq('id', sub.id);
+        const { error: uErr } = await supabase
+          .from('push_subscriptions')
+          .update({ last_error: lastError })
+          .eq('id', sub.id);
+        if (uErr) updateErrors += 1;
       }
     }
   }
-  return { sent, failed, lastError, hasActiveSubs: true };
+  return { sent, failed, readError: false, updateErrors, lastError, hasActiveSubs: true };
 }
 
 function isObjectNotFoundError(err: unknown): boolean {
   if (!err) return false;
   const msg = String((err as { message?: string }).message ?? err).toLowerCase();
-  const code = String((err as { statusCode?: number | string; status?: number }).statusCode ?? (err as { status?: number }).status ?? '');
+  const code = String(
+    (err as { statusCode?: number | string; status?: number }).statusCode ??
+      (err as { status?: number }).status ??
+      '',
+  );
   return code === '404' || msg.includes('not found') || msg.includes('no such object');
 }
 
@@ -142,7 +180,8 @@ export async function runDispatchJob(
   mode: 'dispatch' | 'purge',
 ): Promise<{ statusCode: number; body: Record<string, unknown> }> {
   const { supabase, sendUserPush, zonedToUtc } = deps;
-  const now = (deps.now ?? (() => new Date()))();
+  const nowFn = deps.now ?? (() => new Date());
+  const now = nowFn();
   const nowIso = now.toISOString();
   const storageBucket = deps.storageBucket ?? 'medical-records';
   const jobName = mode === 'purge' ? 'daily_recycle_purge' : 'dispatch_notifications';
@@ -170,7 +209,7 @@ export async function runDispatchJob(
       .from('scheduled_job_runs')
       .update({
         status,
-        finished_at: (deps.now ?? (() => new Date()))().toISOString(),
+        finished_at: nowFn().toISOString(),
         summary,
         error_message: errors.length > 0 ? errors.slice(0, 8).join('; ').slice(0, 500) : null,
       })
@@ -186,67 +225,137 @@ export async function runDispatchJob(
 
   try {
     if (mode === 'purge') {
+      const startWallMs = Date.now();
+      const batchSize = deps.purgeBatchSize ?? DEFAULT_PURGE_BATCH_SIZE;
+      const maxBatches = deps.purgeMaxBatches ?? DEFAULT_PURGE_MAX_BATCHES;
+      const timeBudgetMs = deps.purgeTimeBudgetMs ?? DEFAULT_PURGE_TIME_BUDGET_MS;
+
       let purgedFiles = 0;
       let queuedDeleted = 0;
+      let skippedActiveRefs = 0;
       let failedFiles = 0;
-      let batches = 0;
+      let queueBatches = 0;
+      let recycleBatches = 0;
+      let stoppedByLimit = false;
       const errors: string[] = [];
 
-      // 1. Drain storage_deletion_queue (handles folder, profile, account cascade deletes)
-      const { data: queuedItems, error: qClaimErr } = await supabase.rpc('claim_storage_deletions', {
-        p_limit: 50,
-        p_stale_seconds: 300,
-      });
-      if (qClaimErr) {
-        failedFiles += 1;
-        errors.push('claim_storage_deletions failed');
-      }
-      for (const item of queuedItems ?? []) {
-        const { error: rmErr } = await supabase.storage
-          .from(item.bucket || storageBucket)
-          .remove([item.storage_key]);
-        if (!rmErr || isObjectNotFoundError(rmErr)) {
-          const { error: updErr } = await supabase
-            .from('storage_deletion_queue')
-            .update({
-              status: 'succeeded',
-              completed_at: nowIso,
-              last_error: null,
-              claimed_at: null,
-              claim_token: null,
-            })
-            .eq('id', item.id)
-            .eq('claim_token', item.claim_token);
-          if (updErr) {
-            failedFiles += 1;
-            errors.push('storage_deletion_queue succeed update failed');
-          } else {
-            queuedDeleted += 1;
-          }
-        } else {
-          failedFiles += 1;
-          const retryDelayMin = Math.min(24 * 60, 15 * Math.pow(2, Math.max(0, (item.attempts ?? 1) - 1)));
-          const exhausted = (item.attempts ?? 1) >= (item.max_attempts ?? 10);
-          await supabase
-            .from('storage_deletion_queue')
-            .update({
-              status: exhausted ? 'failed' : 'pending',
-              last_error: 'storage_remove_error',
-              next_attempt_at: new Date(now.getTime() + retryDelayMin * 60_000).toISOString(),
-              claimed_at: null,
-              claim_token: null,
-            })
-            .eq('id', item.id)
-            .eq('claim_token', item.claim_token);
-          errors.push('queued blob deletion failed');
+      // 1. L6 + L14: Drain storage_deletion_queue in multiple batches within safe count & time limits
+      while (queueBatches < maxBatches) {
+        if (Date.now() - startWallMs >= timeBudgetMs) {
+          stoppedByLimit = true;
+          break;
         }
+        queueBatches += 1;
+        const { data: queuedItems, error: qClaimErr } = await supabase.rpc('claim_storage_deletions', {
+          p_limit: batchSize,
+          p_stale_seconds: 300,
+        });
+        if (qClaimErr) {
+          failedFiles += 1;
+          errors.push('claim_storage_deletions failed');
+          break;
+        }
+        if (!queuedItems || queuedItems.length === 0) break;
+
+        for (const item of queuedItems) {
+          const targetBucket = item.bucket || storageBucket;
+
+          // L14: Protect any file still referenced by an active/trashed/pending medical_files row!
+          const { count: refCount, error: refErr } = await supabase
+            .from('medical_files')
+            .select('id', { count: 'exact', head: true })
+            .eq('storage_bucket', targetBucket)
+            .eq('storage_key', item.storage_key)
+            .in('upload_state', ['active', 'trashed', 'pending']);
+
+          if (refErr) {
+            failedFiles += 1;
+            const { error: deferErr } = await supabase
+              .from('storage_deletion_queue')
+              .update({
+                status: 'pending',
+                last_error: 'active_reference_check_failed',
+                next_attempt_at: new Date(now.getTime() + 15 * 60_000).toISOString(),
+                claimed_at: null,
+                claim_token: null,
+              })
+              .eq('id', item.id)
+              .eq('claim_token', item.claim_token);
+            if (deferErr) errors.push('storage_deletion_queue defer write failed');
+            errors.push('active medical_files reference check failed');
+            continue;
+          }
+
+          if ((refCount ?? 0) > 0) {
+            const { error: skipUpdErr } = await supabase
+              .from('storage_deletion_queue')
+              .update({
+                status: 'succeeded',
+                completed_at: nowIso,
+                last_error: 'skipped_active_reference',
+                claimed_at: null,
+                claim_token: null,
+              })
+              .eq('id', item.id)
+              .eq('claim_token', item.claim_token);
+            if (skipUpdErr) {
+              failedFiles += 1;
+              errors.push('storage_deletion_queue skip update failed');
+            } else {
+              skippedActiveRefs += 1;
+            }
+            continue;
+          }
+
+          const { error: rmErr } = await supabase.storage.from(targetBucket).remove([item.storage_key]);
+          if (!rmErr || isObjectNotFoundError(rmErr)) {
+            const { error: updErr } = await supabase
+              .from('storage_deletion_queue')
+              .update({
+                status: 'succeeded',
+                completed_at: nowIso,
+                last_error: null,
+                claimed_at: null,
+                claim_token: null,
+              })
+              .eq('id', item.id)
+              .eq('claim_token', item.claim_token);
+            if (updErr) {
+              failedFiles += 1;
+              errors.push('storage_deletion_queue succeed update failed');
+            } else {
+              queuedDeleted += 1;
+            }
+          } else {
+            failedFiles += 1;
+            const retryDelayMin = Math.min(24 * 60, 15 * Math.pow(2, Math.max(0, (item.attempts ?? 1) - 1)));
+            const exhausted = (item.attempts ?? 1) >= (item.max_attempts ?? 10);
+            const { error: failUpdErr } = await supabase
+              .from('storage_deletion_queue')
+              .update({
+                status: exhausted ? 'failed' : 'pending',
+                last_error: 'storage_remove_error',
+                next_attempt_at: new Date(now.getTime() + retryDelayMin * 60_000).toISOString(),
+                claimed_at: null,
+                claim_token: null,
+              })
+              .eq('id', item.id)
+              .eq('claim_token', item.claim_token);
+            if (failUpdErr) {
+              errors.push('storage_deletion_queue failure state save failed');
+            }
+            errors.push('queued blob deletion failed');
+          }
+        }
+        if (queuedItems.length < batchSize) break;
       }
 
-      // 2. Paginated recycle-bin & stale-pending purge (ordered stably by id; one failure does not block others)
-      const MAX_BATCHES = 5;
+      if (queueBatches >= maxBatches) stoppedByLimit = true;
+
+      // 2. Paginated recycle-bin & stale-pending purge (ordered stably by id)
       let cursorId: string | null = null;
-      while (batches < MAX_BATCHES) {
-        batches += 1;
+      while (recycleBatches < 5 && Date.now() - startWallMs < timeBudgetMs) {
+        recycleBatches += 1;
         let query = supabase
           .from('medical_files')
           .select('id, owner_user_id, patient_profile_id, storage_bucket, storage_key')
@@ -326,10 +435,44 @@ export async function runDispatchJob(
         }
       }
 
-      const succeededCount = purgedFiles + queuedDeleted;
-      const status =
-        failedFiles > 0 ? (succeededCount > 0 ? 'partial_failure' : 'failed') : 'succeeded';
-      return finalizeRun(status, { purgedFiles, queuedDeleted, failedFiles, batches }, errors);
+      // L6: Report remaining pending & permanently failed queue items honestly!
+      const [remRes, permFailRes] = await Promise.all([
+        supabase.from('storage_deletion_queue').select('id', { count: 'exact', head: true }).in('status', ['pending', 'processing']),
+        supabase.from('storage_deletion_queue').select('id', { count: 'exact', head: true }).eq('status', 'failed'),
+      ]);
+      if (remRes.error || permFailRes.error) {
+        failedFiles += 1;
+        errors.push('storage_deletion_queue status count failed');
+      }
+      const remainingQueueItems = remRes.count ?? 0;
+      const permanentlyFailedItems = permFailRes.count ?? 0;
+      if (permanentlyFailedItems > 0) {
+        errors.push(`${permanentlyFailedItems} permanently failed storage deletion(s) require retry`);
+      }
+
+      const succeededCount = purgedFiles + queuedDeleted + skippedActiveRefs;
+      const hasAnyFailure = failedFiles > 0 || permanentlyFailedItems > 0;
+      const status = hasAnyFailure
+        ? succeededCount > 0
+          ? 'partial_failure'
+          : 'failed'
+        : 'succeeded';
+
+      return finalizeRun(
+        status,
+        {
+          purgedFiles,
+          queuedDeleted,
+          skippedActiveRefs,
+          failedFiles,
+          queueBatches,
+          recycleBatches,
+          stoppedByLimit,
+          remainingQueueItems,
+          permanentlyFailedItems,
+        },
+        errors,
+      );
     }
 
     // --- MODE: DISPATCH ---
@@ -339,10 +482,25 @@ export async function runDispatchJob(
     let followupCount = 0;
     let appointmentCount = 0;
     let lifestyleCount = 0;
+    let pushRejectedCount = 0;
     let failureCount = 0;
     const errors: string[] = [];
 
-    // A1. Claim & process due dose retries (N2, N6, N7, N8, R3, G5)
+    const recordPushOutcomeErrors = (pushResult: PushSendResult, context: string) => {
+      if (pushResult.readError) {
+        failureCount += 1;
+        errors.push(`${context}: push lookup read error`);
+      }
+      if (pushResult.updateErrors > 0) {
+        failureCount += pushResult.updateErrors;
+        errors.push(`${context}: push subscription update failed`);
+      }
+      if (pushResult.failed > 0) {
+        pushRejectedCount += pushResult.failed;
+      }
+    };
+
+    // A1. Claim & process due dose retries (N2, N6, N7, N8, R3, L3, L4, L5)
     const { data: claimedRetries, error: retryClaimErr } = await supabase.rpc('claim_due_dose_retries', {
       p_limit: 30,
       p_stale_seconds: 300,
@@ -373,7 +531,6 @@ export async function runDispatchJob(
         supabase.from('patient_profiles').select('full_name').eq('id', row.patient_profile_id).maybeSingle(),
       ]);
 
-      // Strict read-error handling: never guess, never send!
       if (doseRes.error || prefsRes.error || medRes.error || profRes.error) {
         failureCount += 1;
         errors.push('retry dependency read failed');
@@ -386,13 +543,16 @@ export async function runDispatchJob(
       const med = medRes.data;
       const prof = profRes.data;
 
-      // N2: Release & cancel without touching patient response if already answered!
       if (!freshDose || AUTHORITATIVE_PATIENT_RESPONSES.has(freshDose.status)) {
-        await supabase
+        const { error: clrErr } = await supabase
           .from('dose_logs')
           .update({ next_retry_at: null, claimed_at: null, claim_token: null })
           .eq('id', row.id)
           .eq('claim_token', row.claim_token);
+        if (clrErr) {
+          failureCount += 1;
+          errors.push('answered retry clear failed');
+        }
         continue;
       }
 
@@ -425,12 +585,21 @@ export async function runDispatchJob(
         continue;
       }
 
-      // R3: Record the attempt BEFORE sending push so repeat sends ALWAYS stop at limit!
+      // L4: Persist new attempt count, safe next_retry_at, and retryable status BEFORE sending!
       const nextAttempts = attemptsMade + 1;
       const nextBackoff = getNextRetryBackoffMinutes(nextAttempts);
+      const safeRetryAt =
+        nextAttempts < MAX_TOTAL_ATTEMPTS && nextBackoff !== null
+          ? new Date(now.getTime() + nextBackoff * 60_000).toISOString()
+          : null;
+
       const { error: preAttemptErr } = await supabase
         .from('dose_logs')
-        .update({ delivery_attempts: nextAttempts })
+        .update({
+          delivery_attempts: nextAttempts,
+          delivery_status: safeRetryAt ? 'retry_scheduled' : 'delivery_failed',
+          next_retry_at: safeRetryAt,
+        })
         .eq('id', row.id)
         .eq('claim_token', row.claim_token)
         .in('status', ['unconfirmed', 'reminded']);
@@ -455,10 +624,12 @@ export async function runDispatchJob(
         url: '/medicines',
         category: 'medicine',
       });
+      recordPushOutcomeErrors(pushResult, 'retry');
 
       if (pushResult.sent > 0) {
         await releaseRetryClaim({
           delivery_status: 'sent',
+          last_sent_at: nowIso,
           next_retry_at: null,
           last_delivery_error: null,
         });
@@ -470,14 +641,15 @@ export async function runDispatchJob(
         });
       } else {
         await releaseRetryClaim({
-          next_retry_at: new Date(now.getTime() + nextBackoff * 60_000).toISOString(),
+          delivery_status: 'retry_scheduled',
+          next_retry_at: safeRetryAt,
           last_delivery_error: pushResult.lastError,
         });
       }
       retryCount += 1;
     }
 
-    // A2. Claim & send ONE 30-min follow-up for sent unanswered doses
+    // A2. Claim & send ONE 30-min follow-up counted from `last_sent_at`, with max 3 retries (L3, L5)
     const { data: followups, error: fuClaimErr } = await supabase.rpc('claim_due_dose_followups', {
       p_limit: 30,
       p_stale_seconds: 300,
@@ -501,10 +673,26 @@ export async function runDispatchJob(
       };
 
       const [doseRes, prefsRes, medRes, profRes] = await Promise.all([
-        supabase.from('dose_logs').select('id, status, responded_at, followup_sent_at').eq('id', row.id).maybeSingle(),
-        supabase.from('notification_preferences').select('push_enabled, medicine_reminders_enabled, show_sensitive_details').eq('user_id', row.owner_user_id).maybeSingle(),
-        supabase.from('medicines').select('id, name, dosage, status').eq('id', row.medicine_id).maybeSingle(),
-        supabase.from('patient_profiles').select('full_name').eq('id', row.patient_profile_id).maybeSingle(),
+        supabase
+          .from('dose_logs')
+          .select('id, status, responded_at, followup_sent_at, followup_attempts, scheduled_for')
+          .eq('id', row.id)
+          .maybeSingle(),
+        supabase
+          .from('notification_preferences')
+          .select('push_enabled, medicine_reminders_enabled, show_sensitive_details')
+          .eq('user_id', row.owner_user_id)
+          .maybeSingle(),
+        supabase
+          .from('medicines')
+          .select('id, name, dosage, status')
+          .eq('id', row.medicine_id)
+          .maybeSingle(),
+        supabase
+          .from('patient_profiles')
+          .select('full_name')
+          .eq('id', row.patient_profile_id)
+          .maybeSingle(),
       ]);
 
       if (doseRes.error || prefsRes.error || medRes.error || profRes.error) {
@@ -513,6 +701,7 @@ export async function runDispatchJob(
         await releaseFu();
         continue;
       }
+
       const d = doseRes.data;
       if (
         !d ||
@@ -524,26 +713,54 @@ export async function runDispatchJob(
         prefsRes.data?.medicine_reminders_enabled !== true ||
         prefsRes.data?.push_enabled !== true
       ) {
-        await releaseFu({ followup_sent_at: nowIso });
+        const { error: clrFuErr } = await supabase
+          .from('dose_logs')
+          .update({ followup_next_retry_at: null, claimed_at: null, claim_token: null })
+          .eq('id', row.id)
+          .eq('claim_token', row.claim_token);
+        if (clrFuErr) {
+          failureCount += 1;
+          errors.push('followup cancel clear failed');
+        }
         continue;
       }
 
-      // Mark followup_sent_at BEFORE sending so a failure never loops forever (R3)
-      const { error: markErr } = await supabase
+      const fuAttemptsMade = d.followup_attempts ?? 0;
+      const scheduledMs = new Date(d.scheduled_for).getTime();
+      if (now.getTime() - scheduledMs > CRITICAL_REMINDER_VALIDITY_MS || fuAttemptsMade >= MAX_FOLLOWUP_ATTEMPTS) {
+        await releaseFu({
+          followup_next_retry_at: null,
+          last_delivery_error: fuAttemptsMade >= MAX_FOLLOWUP_ATTEMPTS ? 'followup_max_retries' : 'followup_window_expired',
+        });
+        continue;
+      }
+
+      // Persist follow-up attempt & safe retry time BEFORE sending (L3, L4, L5)
+      const nextFuAttempts = fuAttemptsMade + 1;
+      const fuBackoff = FOLLOWUP_RETRY_BACKOFF_MINUTES[nextFuAttempts - 1] ?? null;
+      const safeFuRetryAt =
+        nextFuAttempts < MAX_FOLLOWUP_ATTEMPTS && fuBackoff !== null
+          ? new Date(now.getTime() + fuBackoff * 60_000).toISOString()
+          : null;
+
+      const { error: preFuErr } = await supabase
         .from('dose_logs')
-        .update({ followup_sent_at: nowIso })
+        .update({
+          followup_attempts: nextFuAttempts,
+          followup_next_retry_at: safeFuRetryAt,
+        })
         .eq('id', row.id)
         .eq('claim_token', row.claim_token)
         .in('status', ['unconfirmed', 'reminded']);
-      if (markErr) {
+      if (preFuErr) {
         failureCount += 1;
-        errors.push('followup mark write failed');
+        errors.push('followup pre-attempt write failed');
         await releaseFu();
         continue;
       }
 
       const showDetails = prefsRes.data.show_sensitive_details === true;
-      await sendUserPush(row.owner_user_id, {
+      const pushResult = await sendUserPush(row.owner_user_id, {
         title: showDetails ? `Gentle follow-up: ${medRes.data.name}` : 'Medicine Check-In',
         body: showDetails
           ? `Did you take ${medRes.data.dosage} for ${profRes.data?.full_name ?? 'Patient'}? Tap to record your response.`
@@ -552,11 +769,27 @@ export async function runDispatchJob(
         url: '/medicines',
         category: 'medicine',
       });
-      await releaseFu();
-      followupCount += 1;
+      recordPushOutcomeErrors(pushResult, 'followup');
+
+      if (pushResult.sent > 0) {
+        await releaseFu({ followup_sent_at: nowIso, followup_next_retry_at: null });
+        followupCount += 1;
+      } else if (!pushResult.hasActiveSubs || !safeFuRetryAt) {
+        failureCount += pushResult.readError ? 0 : 1;
+        if (!pushResult.readError) errors.push('followup delivery failed');
+        await releaseFu({
+          followup_next_retry_at: null,
+          last_delivery_error: pushResult.lastError ?? 'No active push subscription',
+        });
+      } else {
+        await releaseFu({
+          followup_next_retry_at: safeFuRetryAt,
+          last_delivery_error: pushResult.lastError,
+        });
+      }
     }
 
-    // A3. Claim & process newly due medicines atomically (N2 early taken, N7, N8, R3, outage batches)
+    // A3. Claim & process newly due medicines atomically (N2 early taken, N7, N8, R3, L3, L4, L5, outage)
     const { data: dueMeds, error: medClaimErr } = await supabase.rpc('claim_due_medicines', {
       p_limit: 50,
       p_stale_seconds: 300,
@@ -585,8 +818,13 @@ export async function runDispatchJob(
         supabase.from('patient_profiles').select('full_name').eq('id', med.patient_profile_id).single(),
       ]);
 
-      // Strict read check: NEVER guess India time or prefs on read failure!
-      if (acctRes.error || prefsRes.error || profRes.error || !acctRes.data?.timezone || !isValidTimeZone(acctRes.data.timezone)) {
+      if (
+        acctRes.error ||
+        prefsRes.error ||
+        profRes.error ||
+        !acctRes.data?.timezone ||
+        !isValidTimeZone(acctRes.data.timezone)
+      ) {
         failureCount += 1;
         errors.push('medicine account/prefs read failed');
         await releaseMedClaimOnly();
@@ -599,7 +837,7 @@ export async function runDispatchJob(
       const scheduledSlot = med.next_run_at;
       const scheduledMs = new Date(scheduledSlot).getTime();
 
-      // Outage protection: never push a dose older than 4 hours! Drain in bounded batches.
+      // Outage protection: never push a dose older than 4 hours!
       if (now.getTime() - scheduledMs > CRITICAL_REMINDER_VALIDITY_MS) {
         const outage = computeOutageMissedSlots({
           firstMissedIso: scheduledSlot,
@@ -641,7 +879,6 @@ export async function runDispatchJob(
           continue;
         }
 
-        // Advance only if user hasn't edited/paused/stopped the medicine mid-run!
         const { error: advErr } = await supabase
           .from('medicines')
           .update({
@@ -671,10 +908,10 @@ export async function runDispatchJob(
         zonedToUtc,
       );
 
-      // Check if patient already answered this dose EARLY before reminder time!
+      // Check existing dose_log (early response OR reclaimed slot preserving attempt count — L4!)
       const { data: existingDose, error: existErr } = await supabase
         .from('dose_logs')
-        .select('id, status')
+        .select('id, status, delivery_attempts, delivery_status')
         .eq('medicine_id', med.id)
         .eq('scheduled_for', scheduledSlot)
         .maybeSingle();
@@ -687,7 +924,6 @@ export async function runDispatchJob(
       }
 
       if (existingDose && AUTHORITATIVE_PATIENT_RESPONSES.has(existingDose.status)) {
-        // Patient already logged this dose early -> DO NOT send reminder! Advance schedule cleanly.
         const { error: advEarlyErr } = await supabase
           .from('medicines')
           .update({
@@ -707,32 +943,65 @@ export async function runDispatchJob(
         continue;
       }
 
-      const willPush = prefs?.medicine_reminders_enabled === true && prefs?.push_enabled === true;
+      // L4: NEVER reset attempt count when a medicine claim is re-taken!
+      const priorAttempts = existingDose?.delivery_attempts ?? 0;
+      const willPush =
+        prefs?.medicine_reminders_enabled === true &&
+        prefs?.push_enabled === true &&
+        priorAttempts < MAX_TOTAL_ATTEMPTS;
 
-      // R3 & N7: Persist durable dose_log WITH delivery_attempts=1 (if pushing) BEFORE sending!
-      const { error: doseInsertErr } = await supabase.from('dose_logs').upsert(
-        {
+      const nextAttempts = willPush ? priorAttempts + 1 : priorAttempts;
+      const initialBackoff = willPush ? getNextRetryBackoffMinutes(nextAttempts) : null;
+      const safeInitialRetryAt =
+        willPush && nextAttempts < MAX_TOTAL_ATTEMPTS && initialBackoff !== null
+          ? new Date(now.getTime() + initialBackoff * 60_000).toISOString()
+          : null;
+
+      if (!existingDose) {
+        const { error: doseInsertErr } = await supabase.from('dose_logs').insert({
           owner_user_id: med.owner_user_id,
           patient_profile_id: med.patient_profile_id,
           medicine_id: med.id,
           scheduled_for: scheduledSlot,
           status: 'unconfirmed',
-          delivery_status: willPush ? 'pending' : prefs?.medicine_reminders_enabled === false ? 'cancelled' : 'in_app_only',
-          delivery_attempts: willPush ? 1 : 0,
-        },
-        { onConflict: 'medicine_id,scheduled_for', ignoreDuplicates: true },
-      );
-
-      if (doseInsertErr) {
-        failureCount += 1;
-        errors.push('dose_log write failed');
-        await releaseMedClaimOnly();
-        continue;
+          delivery_status: willPush
+            ? safeInitialRetryAt
+              ? 'retry_scheduled'
+              : 'delivery_failed'
+            : prefs?.medicine_reminders_enabled === false
+              ? 'cancelled'
+              : 'in_app_only',
+          delivery_attempts: nextAttempts,
+          next_retry_at: safeInitialRetryAt,
+        });
+        if (doseInsertErr) {
+          failureCount += 1;
+          errors.push('dose_log write failed');
+          await releaseMedClaimOnly();
+          continue;
+        }
+      } else if (willPush) {
+        const { error: preUpdErr } = await supabase
+          .from('dose_logs')
+          .update({
+            delivery_attempts: nextAttempts,
+            delivery_status: safeInitialRetryAt ? 'retry_scheduled' : 'delivery_failed',
+            next_retry_at: safeInitialRetryAt,
+          })
+          .eq('id', existingDose.id)
+          .in('status', ['unconfirmed', 'reminded']);
+        if (preUpdErr) {
+          failureCount += 1;
+          errors.push('dose_log pre-attempt update failed');
+          await releaseMedClaimOnly();
+          continue;
+        }
       }
 
-      let deliveryStatus = 'in_app_only';
+      let deliveryStatus = existingDose?.delivery_status ?? 'in_app_only';
       let lastError: string | null = null;
-      let nextRetryAt: string | null = null;
+      let nextRetryAt: string | null = safeInitialRetryAt;
+      let lastSentAt: string | null = null;
 
       if (prefs?.medicine_reminders_enabled === true) {
         const showDetails = prefs.show_sensitive_details === true;
@@ -741,17 +1010,19 @@ export async function runDispatchJob(
           ? `For ${prof?.full_name ?? 'Patient'} — ${med.dosage}. Open Medinexora to log taken, skipped, or missed.`
           : 'It is time for a scheduled medicine. Open Medinexora to view details and confirm.';
 
-        const { error: notifErr } = await supabase.from('in_app_notifications').insert({
-          user_id: med.owner_user_id,
-          patient_profile_id: med.patient_profile_id,
-          category: 'medicine',
-          title,
-          body: bodyText,
-          action_url: '/medicines',
-        });
-        if (notifErr) {
-          failureCount += 1;
-          errors.push('in_app_notifications write failed');
+        if (!existingDose) {
+          const { error: notifErr } = await supabase.from('in_app_notifications').insert({
+            user_id: med.owner_user_id,
+            patient_profile_id: med.patient_profile_id,
+            category: 'medicine',
+            title,
+            body: bodyText,
+            action_url: '/medicines',
+          });
+          if (notifErr) {
+            failureCount += 1;
+            errors.push('in_app_notifications write failed');
+          }
         }
 
         if (willPush) {
@@ -762,29 +1033,39 @@ export async function runDispatchJob(
             url: '/medicines',
             category: 'medicine',
           });
+          recordPushOutcomeErrors(pushResult, 'medicine');
+
           if (pushResult.sent > 0) {
             deliveryStatus = 'sent';
-          } else if (pushResult.hasActiveSubs) {
+            lastSentAt = nowIso;
+            nextRetryAt = null;
+          } else if (pushResult.hasActiveSubs && safeInitialRetryAt) {
             deliveryStatus = 'retry_scheduled';
             lastError = pushResult.lastError;
-            nextRetryAt = new Date(now.getTime() + RETRY_BACKOFF_MINUTES[0] * 60_000).toISOString();
+            nextRetryAt = safeInitialRetryAt;
           } else {
             deliveryStatus = 'delivery_failed';
-            lastError = 'No active push subscription on any connected device';
+            lastError = pushResult.lastError ?? 'No active push subscription on any connected device';
+            nextRetryAt = null;
           }
+        } else if (priorAttempts >= MAX_TOTAL_ATTEMPTS) {
+          deliveryStatus = 'delivery_failed';
+          lastError = 'max_retries_exhausted';
+          nextRetryAt = null;
         }
         medicineCount += 1;
       } else {
         deliveryStatus = 'cancelled';
+        nextRetryAt = null;
       }
 
-      // Update delivery status WITHOUT ever overwriting an authoritative patient response!
       const { error: doseUpdErr } = await supabase
         .from('dose_logs')
         .update({
           delivery_status: deliveryStatus,
           last_delivery_error: lastError,
           next_retry_at: nextRetryAt,
+          ...(lastSentAt ? { last_sent_at: lastSentAt } : {}),
         })
         .eq('medicine_id', med.id)
         .eq('scheduled_for', scheduledSlot)
@@ -795,7 +1076,6 @@ export async function runDispatchJob(
         errors.push('dose_log delivery update failed');
       }
 
-      // Advance only if user hasn't edited, paused, or stopped the medicine mid-run!
       const { error: medUpdErr } = await supabase
         .from('medicines')
         .update({
@@ -816,7 +1096,7 @@ export async function runDispatchJob(
       }
     }
 
-    // B. Claim & send appointment reminders (R3: record attempt BEFORE sending!)
+    // B. Claim & send appointment reminders (L4: max 4 attempts, pre-persisted safe retry time!)
     const { data: dueAppts, error: apptClaimErr } = await supabase.rpc('claim_due_appointments', {
       p_limit: 50,
       p_stale_seconds: 300,
@@ -856,15 +1136,40 @@ export async function runDispatchJob(
         await releaseAppt({
           reminder_sent_at: nowIso,
           reminder_delivery_status: 'cancelled',
+          reminder_next_retry_at: null,
         });
         continue;
       }
 
-      const nextAttempts = (appt.reminder_attempts ?? 0) + 1;
-      // R3: Record attempt BEFORE sending!
+      const priorApptAttempts = appt.reminder_attempts ?? 0;
+      if (priorApptAttempts >= MAX_TOTAL_ATTEMPTS) {
+        await releaseAppt({
+          reminder_delivery_status: 'delivery_failed',
+          reminder_next_retry_at: null,
+          reminder_last_error: 'max_retries_exhausted',
+        });
+        continue;
+      }
+
+      const nextAttempts = priorApptAttempts + 1;
+      const apptBackoff = getNextRetryBackoffMinutes(nextAttempts);
+      const safeApptRetryAt =
+        nextAttempts < MAX_TOTAL_ATTEMPTS && apptBackoff !== null
+          ? new Date(now.getTime() + apptBackoff * 60_000).toISOString()
+          : null;
+
+      // L4: Persist new attempt, retryable status & next retry time BEFORE sending!
       const { error: preApptErr } = await supabase
         .from('appointments')
-        .update({ reminder_attempts: nextAttempts })
+        .update({
+          reminder_attempts: nextAttempts,
+          reminder_delivery_status: prefs?.push_enabled
+            ? safeApptRetryAt
+              ? 'retry_scheduled'
+              : 'delivery_failed'
+            : 'in_app_only',
+          reminder_next_retry_at: prefs?.push_enabled ? safeApptRetryAt : null,
+        })
         .eq('id', appt.id)
         .eq('dispatch_claim_token', appt.claim_token);
       if (preApptErr) {
@@ -880,7 +1185,7 @@ export async function runDispatchJob(
         ? `Reminder for ${profRes.data?.full_name ?? 'Patient'}: your hospital visit is approaching.`
         : 'You have an upcoming appointment. Open Medinexora to review details.';
 
-      if ((appt.reminder_attempts ?? 0) === 0) {
+      if (priorApptAttempts === 0) {
         const { error: nErr } = await supabase.from('in_app_notifications').insert({
           user_id: appt.owner_user_id,
           patient_profile_id: appt.patient_profile_id,
@@ -907,18 +1212,14 @@ export async function runDispatchJob(
           url: '/appointments',
           category: 'appointment',
         });
+        recordPushOutcomeErrors(pushResult, 'appointment');
+
         if (pushResult.sent > 0) {
           status = 'sent';
-        } else if (pushResult.hasActiveSubs && nextAttempts < MAX_TOTAL_ATTEMPTS) {
-          const backoff = getNextRetryBackoffMinutes(nextAttempts);
-          if (backoff !== null) {
-            status = 'retry_scheduled';
-            nextRetry = new Date(now.getTime() + backoff * 60_000).toISOString();
-            errText = pushResult.lastError;
-          } else {
-            status = 'delivery_failed';
-            errText = pushResult.lastError;
-          }
+        } else if (pushResult.hasActiveSubs && safeApptRetryAt) {
+          status = 'retry_scheduled';
+          nextRetry = safeApptRetryAt;
+          errText = pushResult.lastError;
         } else {
           status = 'delivery_failed';
           errText = pushResult.lastError ?? 'No active push subscription';
@@ -934,7 +1235,7 @@ export async function runDispatchJob(
       appointmentCount += 1;
     }
 
-    // C. Lifestyle & Funny Notifications (all 20 messages restored, strict read error checks!)
+    // C. Lifestyle & Funny Notifications (all 20 messages restored, L3 push read/update checks!)
     const { data: lifestyleUsers, error: lsErr } = await supabase
       .from('notification_preferences')
       .select('*')
@@ -966,7 +1267,10 @@ export async function runDispatchJob(
       const sentToday = pref.lifestyle_sent_date === local.dateStr ? pref.lifestyle_sent_today : 0;
 
       if (isQuietHours(local.minutes, wakeMin, bedMin) || sentToday >= (pref.max_lifestyle_per_day ?? 3)) {
-        const { error: uErr } = await supabase.from('notification_preferences').update({ next_lifestyle_at: nextAt }).eq('user_id', pref.user_id);
+        const { error: uErr } = await supabase
+          .from('notification_preferences')
+          .update({ next_lifestyle_at: nextAt })
+          .eq('user_id', pref.user_id);
         if (uErr) {
           failureCount += 1;
           errors.push('lifestyle quiet-hour advance failed');
@@ -1013,13 +1317,14 @@ export async function runDispatchJob(
       }
 
       if (pref.lifestyle_delivery_mode === 'push' && pref.push_enabled) {
-        await sendUserPush(pref.user_id, {
+        const pushRes = await sendUserPush(pref.user_id, {
           title,
           body: msg,
           tag: `lifestyle-${local.dateStr}-${pickedCat}`,
           url: '/notifications',
           category: pref.funny_enabled ? 'funny' : 'lifestyle',
         });
+        recordPushOutcomeErrors(pushRes, 'lifestyle');
       }
       lifestyleCount += 1;
     }
@@ -1038,6 +1343,7 @@ export async function runDispatchJob(
         followupCount,
         appointmentCount,
         lifestyleCount,
+        pushRejectedCount,
         failureCount,
       },
       errors,
