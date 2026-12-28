@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { emailSchema } from '@/lib/domain/validation';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
 export async function POST(request: NextRequest) {
@@ -29,6 +30,11 @@ export async function POST(request: NextRequest) {
   const emailParsed = emailSchema.safeParse(body?.email);
   if (!emailParsed.success) {
     return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
+  }
+
+  const captchaOk = await verifyTurnstileToken(body?.turnstileToken, ip);
+  if (!captchaOk) {
+    return NextResponse.json({ error: 'Security verification failed.' }, { status: 400 });
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';

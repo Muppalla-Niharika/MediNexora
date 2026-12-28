@@ -26,6 +26,7 @@ export const signupSchema = z
       message: 'Please review and accept the Data Protection Notice.',
     }),
     timezone: z.string().trim().max(80).optional(),
+    turnstileToken: z.string().optional(),
   })
   .refine((d) => d.password === d.confirmPassword, {
     message: 'Passwords do not match.',
@@ -35,6 +36,7 @@ export const signupSchema = z
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1, 'Enter your password.').max(128),
+  turnstileToken: z.string().optional(),
 });
 
 export const patientProfileSchema = z.object({

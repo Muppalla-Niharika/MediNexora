@@ -92,6 +92,7 @@ const MOCK_NAMES = new Set([
   '@/lib/supabase/server',
   '@/lib/supabase/admin',
   '@/lib/security/rate-limit',
+  '@/lib/security/turnstile',
   '@/lib/security/audit',
   '@/lib/storage',
   '@supabase/supabase-js',
@@ -162,6 +163,9 @@ Module._load = function (request, parent, isMain) {
       checkRateLimit: async () => 'allowed',
       getClientIpFromHeaders: () => '127.0.0.1',
     };
+  }
+  if (request === '@/lib/security/turnstile') {
+    return { verifyTurnstileToken: async () => true };
   }
   if (request === '@/lib/security/audit') {
     return { logAuditEvent: async (ev) => mockState.auditEvents.push(ev) };

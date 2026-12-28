@@ -1,8 +1,9 @@
 'use client';
 
-import { Suspense, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
 function LoginForm() {
@@ -11,6 +12,7 @@ function LoginForm() {
   const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -23,6 +25,8 @@ function LoginForm() {
     remainingCodes: number;
     redirectTo: string;
   } | null>(null);
+
+  const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
 
   const notice =
     params.get('verified') === '1'
@@ -44,7 +48,7 @@ function LoginForm() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, turnstileToken }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -274,6 +278,8 @@ function LoginForm() {
             className="mnx-input mt-1.5"
           />
         </div>
+
+        <TurnstileWidget onToken={handleToken} />
 
         <button
           type="submit"

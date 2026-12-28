@@ -38,7 +38,7 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    npx.cmd supabase db push --dry-run
    npx.cmd supabase db push
    ```
-   The 10 tracked forward-only migrations applied in order are:
+   The 11 tracked forward-only migrations applied in order are:
    - `20261224000001_initial_schema.sql`
    - `20261224000002_rls_and_storage.sql`
    - `20261224000003_functions_and_cron.sql`
@@ -49,6 +49,7 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    - `20261227000001_phase1_core_features.sql`
    - `20261227000002_phase2_features.sql`
    - `20261227000003_multilingual_preference.sql`
+   - `20261228000001_harden_search_path.sql`
 
    > Never edit migrations 001–007 after they are frozen. All future schema changes require a new forward-only timestamped migration file (`npx.cmd supabase migration new <name>`).
 4. **Read-only post-push verification query:**
@@ -177,16 +178,18 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
 
 ---
 
-## 5. Approved Stack & Security Notes
-- Approved external stack: **Supabase** (PostgreSQL, Auth, Storage 1 GB free allowance, Edge Functions), **Vercel** (Hobby hosting), **Resend** (Custom SMTP), and **Web Push** (VAPID).
-- **No Cloudflare Turnstile, Cloudflare R2, or third-party CAPTCHA providers are used.** Abuse protection relies on database-backed rate limiting, same-origin checks, strict Zod validation, server-side sessions, RLS, and nonced CSP headers.
+## 5. Cloudflare Turnstile (Bot Protection)
+- Approved external stack: **Supabase** (PostgreSQL, Auth, Storage 1 GB free allowance, Edge Functions), **Vercel** (Hosting), **Resend** (Custom SMTP), **Cloudflare Turnstile** (Bot protection), and **Web Push** (VAPID).
+- **Cloudflare R2 is permanently excluded.** Supabase Storage is the only medical document storage provider.
+1. In Cloudflare Dashboard → **Turnstile → Add Site** with domains: `localhost`, `medinexora.vercel.app`, and `medinexora.xyz`.
+2. Add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` (public) and `TURNSTILE_SECRET_KEY` (Sensitive, server-only) to Vercel Environment Variables (Preview & Production) and local `.env.local`. Production auth fails closed if `TURNSTILE_SECRET_KEY` is missing.
 
 ---
 
 ## 6. Deploy on Vercel & Connect `medinexora.xyz`
 1. Push `C:\Projects\Medinexora` to GitHub (`https://github.com/Muppalla-Niharika/MediNexora`, branch `feat/frontend-foundation`).
 2. Import or reuse the project in **Vercel (Hobby plan — non-commercial use)**.
-3. Add all variables from `.env.example` (initially using `NEXT_PUBLIC_APP_URL=https://medinexora.vercel.app`, then `https://medinexora.xyz` after domain cutover). Keep server-only keys (`SUPABASE_SERVICE_ROLE_KEY`, `TOMBSTONE_PEPPER`, `VAPID_PRIVATE_KEY`, `RESEND_API_KEY`) strictly unprefixed and marked **Sensitive**.
+3. Add all variables from `.env.example` (initially using `NEXT_PUBLIC_APP_URL=https://medinexora.vercel.app`, then `https://medinexora.xyz` after domain cutover). Keep server-only keys (`SUPABASE_SERVICE_ROLE_KEY`, `TOMBSTONE_PEPPER`, `TURNSTILE_SECRET_KEY`, `VAPID_PRIVATE_KEY`, `RESEND_API_KEY`) strictly unprefixed and marked **Sensitive**.
 4. Verify a preview deployment and confirm `/api/health` returns HTTP `200` before promoting to production.
 5. Before modifying DNS for `medinexora.xyz`, inspect existing `A`, `AAAA`, `MX`, and `TXT` records at your registrar and confirm it is safe to replace the existing `A` record (`54.67.87.110`). Point records to Vercel and add Resend `SPF`/`DKIM`/`DMARC` records without deleting unrelated entries.
 

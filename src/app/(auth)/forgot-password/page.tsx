@@ -1,12 +1,14 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function ForgotPasswordPage() {
   const { t } = useI18n();
   const [email, setEmail] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -20,6 +22,8 @@ export default function ForgotPasswordPage() {
     }
   }, []);
 
+  const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -29,7 +33,7 @@ export default function ForgotPasswordPage() {
       const res = await fetch('/api/auth/forgot-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email, turnstileToken }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -76,6 +80,7 @@ export default function ForgotPasswordPage() {
             className="mnx-input mt-1.5"
           />
         </div>
+        <TurnstileWidget onToken={handleToken} />
         <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
           {loading ? t('common.loading') : t('auth.sendResetLink')}
         </button>

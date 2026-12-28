@@ -17,7 +17,7 @@
 
 ---
 
-> **Development status:** All core application phases (Stage 1 security hardening, Phases 1–3 features, UI/UX refinements, and Phase C multilingual support) are implemented and verified locally. In **Phase 4**, the disposable Supabase project (`ap-south-1`), migrations `001–010`, `dispatch-notifications` Edge Function, `medinexora_hourly_cleanup` cron job, live RLS/security SQL checks, and Vercel preview deployment are live; final server-only secret entry, Resend SMTP verification, real-device Web Push delivery, and `medinexora.xyz` DNS cutover remain pending.
+> **Development status:** All core application phases (Stage 1 security hardening, Phases 1–3 features, UI/UX refinements, and Phase C multilingual support) are implemented and verified locally. In **Phase 4**, the disposable Supabase project (`ap-south-1`), migrations `001–011`, `dispatch-notifications` Edge Function, `medinexora_hourly_cleanup` cron job, live RLS/security SQL checks, and Vercel preview deployment are live. Final server-only secret entry, Cloudflare Turnstile keys, Resend SMTP verification, real-device Web Push delivery, end-to-end authenticated testing, production promotion, and `medinexora.xyz` DNS cutover remain pending.
 
 <p align="center">
   <img src="public/images/hero-consultation.jpg" alt="Doctor consulting an adult patient in a calm modern clinic" width="760" />
@@ -59,7 +59,7 @@ People managing ongoing conditions or caring for family members often end up wit
 - Email/password signup, login, logout, email verification, and password reset.
 - **Server-side 2-device session limit:** Up to two active devices per account (any combination of phones/computers). Logging in on a third device requires selecting an existing device to revoke immediately.
 - TOTP two-factor authentication (MFA) with one-time recovery codes, low-code warnings, and resumable lost-device recovery.
-- Origin verification, server-side input validation (`zod`), and database-backed rate limiting (with distinct `429` rate-limit vs. `503` unconfigured service responses).
+- Origin verification, server-side input validation (`zod`), database-backed rate limiting (with distinct `429` rate-limit vs. `503` unconfigured service responses), and **Cloudflare Turnstile** bot protection (fails closed in production).
 
 ### Patient, Family & Caregiver Profiles
 - Unique auto-generated Patient ID, full name, complete date of birth with exact day/month/year age calculation, gender, blood group, phone, and registered email.
@@ -118,7 +118,7 @@ flowchart LR
     APP --> AST["Rule-Based Assistant\n(No External AI APIs)"]
     AST --> DB
     APP --> AUTH["Supabase Auth\n(JWT + TOTP MFA)"]
-    APP --> DB["Supabase PostgreSQL\nRLS + Tracked Migrations 001–010"]
+    APP --> DB["Supabase PostgreSQL\nRLS + Tracked Migrations 001–011"]
     APP --> ST["Private Storage Bucket\n(Signed URLs + Magic-Byte Validation)"]
     CRON["pg_cron + pg_net\n+ Vault Secrets"] --> EF["Supabase Edge Function\n(dispatch-notifications)"]
     EF --> DB
@@ -127,7 +127,8 @@ flowchart LR
 ```
 
 - **Strict server-mediated mutations:** Direct browser writes to `medical_files` and sensitive tables are blocked; uploads follow an `upload-init` → private storage → `upload-confirm` flow with database and server path validation.
-- **Database evolution:** Tracked, forward-only SQL migrations (`supabase/migrations/20261224000001` through `20261227000003`). Migrations `001–007` are frozen and checksum-verified by `npm run test:checksums`.
+- **Database evolution:** Tracked, forward-only SQL migrations (`supabase/migrations/20261224000001` through `20261228000001`). Migrations `001–007` are frozen and checksum-verified by `npm run test:checksums`. Migration `011` pins `search_path = public` on all trigger and helper functions.
+- **Storage policy & quotas:** **Supabase Storage exclusively** (no Cloudflare R2 or external storage provider). Under the Supabase Free `1 GB` allowance: `10 MB` max PDF / `5 MB` max image, `50 MB` per-account shared pool (with 80% warning banner), `800 MB` global warning threshold, and `900 MB` global hard stop (`HTTP 507`) to prevent unexpected overages.
 - **Health monitoring:** `/api/health` checks scheduled job freshness and storage deletion queue state, returning HTTP `200` only when healthy and `503` when degraded.
 
 ---
@@ -140,7 +141,7 @@ flowchart LR
 | **Storage Safety** | Private bucket only; server-validated storage paths (`is_valid_storage_key`); magic-byte content checks; quota enforcement; orphan cleanup queue. |
 | **CSP & Browser Hardening** | Dynamic per-request nonced Content Security Policy in `src/middleware.ts`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, and production HSTS. |
 | **Session & Device Control** | HMAC-signed device sessions (`device_sessions`), immediate revocation on disconnect, 30-day idle expiration. |
-| **Abuse & Secret Hygiene** | Same-origin checks, database-backed rate limiting, irreversible `TOMBSTONE_PEPPER` hashing for deleted accounts, no `service_role` keys exposed to clients. |
+| **Abuse & Secret Hygiene** | Same-origin checks, Cloudflare Turnstile server-side verification, database-backed rate limiting, irreversible `TOMBSTONE_PEPPER` hashing for deleted accounts, no `service_role` keys exposed to clients. |
 | **Zero External AI Leakage** | Built-in assistant runs 100% locally against the authenticated user's RLS session — no medical records are sent to third-party AI or translation APIs. |
 | **Encrypted Backups** | AES-256-GCM encryption for DB dumps and Storage objects with SHA-256 manifests and dry-run/rollback restore checks. |
 
@@ -151,7 +152,8 @@ flowchart LR
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript 5.8, Tailwind CSS v4, Lucide Icons, PWA Service Worker (`public/sw.js`)
 - **Backend & Data:** Supabase PostgreSQL, Supabase Auth, Supabase Storage, Supabase Edge Functions (Deno), `pg_cron`, `pg_net`
 - **Documents & Media:** `pdf-lib`, `pdfjs-dist`, `qrcode`, `jszip`
-- **Validation, Time & Messaging:** `zod`, `date-fns`, `date-fns-tz`, `web-push`, Resend (Custom SMTP)
+- **Validation, Time & Messaging:** `zod`, `date-fns`, `date-fns-tz`, `web-push`, Resend (Custom SMTP), Cloudflare Turnstile
+- **Storage:** Supabase Storage exclusively (**Cloudflare R2 is permanently excluded**)
 - **Testing & Local DB:** Node test runners (`scripts/test-*.mjs`), `embedded-postgres` (PostgreSQL 17 local harness), behavioural mutation testing, production browser CSP tests
 
 ---
@@ -191,7 +193,7 @@ MediNexora/
 │   │   ├── domain/                 # Scheduling, adherence, quotas, age, validation
 │   │   ├── i18n/                   # 27 locale definitions & message catalogs
 │   │   ├── pdf/                    # Doctor Visit Summary PDF builder
-│   │   ├── security/               # Audit, crypto, device sessions, origin, path, rate-limit, recovery
+│   │   ├── security/               # Audit, crypto, device sessions, origin, path, rate-limit, recovery, Turnstile
 │   │   ├── storage/                # Storage adapter abstraction
 │   │   └── supabase/               # Browser, server, and admin Supabase clients
 │   └── middleware.ts               # Dynamic per-request nonce CSP & session guard
@@ -199,7 +201,7 @@ MediNexora/
 │   ├── functions/                  # dispatch-notifications Edge Function & shared retry logic
 │   └── migrations/                 # Forward-only SQL migrations 001–010
 ├── .env.example                    # Safe environment variable template
-└── SETUP.md                        # External deployment guide (Supabase, Resend, VAPID, Vercel)
+└── SETUP.md                        # External deployment guide (Supabase, Resend, Turnstile, VAPID, Vercel)
 ```
 
 ---
@@ -208,7 +210,7 @@ MediNexora/
 
 ### Prerequisites
 - **Node.js** 22+ and **npm**
-- *(Optional for live auth/storage testing)* A free-tier Supabase project (`ap-south-1`), Resend SMTP key, and Web Push VAPID keys — see [SETUP.md](SETUP.md).
+- *(Optional for live auth/storage testing)* A free-tier Supabase project (`ap-south-1`), Resend SMTP key, Cloudflare Turnstile keys, and Web Push VAPID keys — see [SETUP.md](SETUP.md).
 
 ### 1. Install dependencies
 ```bash
@@ -269,7 +271,7 @@ All local automated tests use synthetic fixtures only — no real patient data i
 | Phase 3 (Export, Deletion, Backups, Modular UI) | Implemented & locally verified | Export/deletion/backup updated for migrations `008–009`; modular folder detail components. |
 | Phases A–B (Landing & App-Wide UI/UX) | Implemented & visually verified | Editorial navy/ivory/teal design system across public and authenticated screens. |
 | Phase C (Multilingual Support — 27 Locales) | Implemented & locally verified | `234/234` canonical UI keys, RTL (`ur`/`ks`/`sd`), script-aware assistant. **Native-speaker review recommended** before public release; secondary legal/helper prose falls back to English. |
-| Phase 4 (Live Cloud Setup & Real-Device Testing) | In Progress | Disposable Supabase (`ap-south-1`), migrations `001–010`, Edge Function, hourly cleanup cron, live RLS/security SQL checks, and Vercel preview are live. Server-only secrets, Resend SMTP, real-device Web Push, E2E live auth testing, production deploy, and `medinexora.xyz` DNS setup remain pending. |
+| Phase 4 (Live Cloud Setup & Real-Device Testing) | In Progress | Disposable Supabase (`ap-south-1`), migrations `001–011`, Edge Function, hourly cleanup cron, live RLS/security SQL checks, and Vercel preview are live. Server-only secrets, Cloudflare Turnstile keys, Resend SMTP, real-device Web Push, E2E live auth testing, production promotion, and `medinexora.xyz` DNS setup remain pending. |
 
 ---
 
@@ -277,4 +279,4 @@ All local automated tests use synthetic fixtures only — no real patient data i
 
 MediNexora is a personal record-keeping and reminder tool. It does not provide medical advice, diagnoses, or prescriptions. Always consult a qualified healthcare professional for medical decisions, and contact local emergency services immediately in a life-threatening situation.
 
-*(Developed by Muppalla Niharika — architectural and source-code portfolio release.)*
+*(Developed by Muppalla Niharika — MediNexora.)*
