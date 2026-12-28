@@ -38,7 +38,7 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    npx.cmd supabase db push --dry-run
    npx.cmd supabase db push
    ```
-   The 7 frozen migrations applied in order are:
+   The 10 tracked forward-only migrations applied in order are:
    - `20261224000001_initial_schema.sql`
    - `20261224000002_rls_and_storage.sql`
    - `20261224000003_functions_and_cron.sql`
@@ -46,6 +46,9 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
    - `20261225000002_stage1_corrections.sql`
    - `20261225000003_stage1_final_corrections.sql`
    - `20261225000004_stage1_last_fixes.sql`
+   - `20261227000001_phase1_core_features.sql`
+   - `20261227000002_phase2_features.sql`
+   - `20261227000003_multilingual_preference.sql`
 
    > Never edit migrations 001–007 after they are frozen. All future schema changes require a new forward-only timestamped migration file (`npx.cmd supabase migration new <name>`).
 4. **Read-only post-push verification query:**
@@ -85,7 +88,7 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
 
 1. Sign in to https://resend.com (Free plan: 3,000 emails/month, 100/day).
 2. Go to **Domains → Add Domain** → enter `medinexora.xyz`.
-3. Add all DNS records Resend shows (`SPF`, `DKIM`, and recommended `DMARC`: `_dmarc` TXT `v=DMARC1; p=quarantine; rua=mailto:dmarc@medinexora.xyz`) at your domain registrar / Cloudflare DNS.
+3. Add all DNS records Resend shows (`SPF`, `DKIM`, and recommended `DMARC`: `_dmarc` TXT `v=DMARC1; p=quarantine; rua=mailto:dmarc@medinexora.xyz`) at your domain registrar's DNS panel.
 4. Once verified, create an **API key** in Resend.
 5. In **Supabase → Project Settings → Authentication → SMTP Settings**:
    - Enable **Custom SMTP**
@@ -98,13 +101,12 @@ Keep all real secrets **strictly inside** `.env.local` (gitignored) and your Ver
 ## 3. Generate Secrets & VAPID Web Push Keys
 Run locally in PowerShell (do NOT commit outputs):
 ```powershell
-node -e "console.log('SESSION_SIGNING_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
 node -e "console.log('TOMBSTONE_PEPPER=' + require('crypto').randomBytes(32).toString('hex'))"
 node -e "console.log('CRON_DISPATCH_SECRET=' + require('crypto').randomBytes(32).toString('hex'))"
 npx.cmd web-push generate-vapid-keys
 ```
 
-Copy values into `.env.local` (for local dev) and **Vercel Environment Variables** (for production).
+Copy values into `.env.local` (for local dev) and **Vercel Environment Variables** (for production). Note: in **Supabase Edge Function Secrets**, map `NEXT_PUBLIC_VAPID_PUBLIC_KEY` to `VAPID_PUBLIC_KEY`.
 
 ---
 
@@ -175,18 +177,18 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
 
 ---
 
-## 5. Cloudflare Turnstile (Bot Protection)
-1. In Cloudflare Dashboard → **Turnstile → Add Site** for `medinexora.xyz` (and `localhost` for testing).
-2. Add `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to Vercel env vars.
+## 5. Approved Stack & Security Notes
+- Approved external stack: **Supabase** (PostgreSQL, Auth, Storage 1 GB free allowance, Edge Functions), **Vercel** (Hobby hosting), **Resend** (Custom SMTP), and **Web Push** (VAPID).
+- **No Cloudflare Turnstile, Cloudflare R2, or third-party CAPTCHA providers are used.** Abuse protection relies on database-backed rate limiting, same-origin checks, strict Zod validation, server-side sessions, RLS, and nonced CSP headers.
 
 ---
 
 ## 6. Deploy on Vercel & Connect `medinexora.xyz`
-1. Push `C:\Projects\Medinexora` to a **private GitHub repository**.
-2. Import the repo into **Vercel (Hobby plan — non-commercial use)**.
-3. Add all variables from `.env.example` with `NEXT_PUBLIC_APP_URL=https://medinexora.xyz`.
-4. Deploy and add `medinexora.xyz` + `www.medinexora.xyz` (redirect `www` → root) in **Vercel → Settings → Domains**.
-5. Point DNS records at your registrar to Vercel as instructed.
+1. Push `C:\Projects\Medinexora` to GitHub (`https://github.com/Muppalla-Niharika/MediNexora`, branch `feat/frontend-foundation`).
+2. Import or reuse the project in **Vercel (Hobby plan — non-commercial use)**.
+3. Add all variables from `.env.example` (initially using `NEXT_PUBLIC_APP_URL=https://medinexora.vercel.app`, then `https://medinexora.xyz` after domain cutover). Keep server-only keys (`SUPABASE_SERVICE_ROLE_KEY`, `TOMBSTONE_PEPPER`, `VAPID_PRIVATE_KEY`, `RESEND_API_KEY`) strictly unprefixed and marked **Sensitive**.
+4. Verify a preview deployment and confirm `/api/health` returns HTTP `200` before promoting to production.
+5. Before modifying DNS for `medinexora.xyz`, inspect existing `A`, `AAAA`, `MX`, and `TXT` records at your registrar and confirm it is safe to replace the existing `A` record (`54.67.87.110`). Point records to Vercel and add Resend `SPF`/`DKIM`/`DMARC` records without deleting unrelated entries.
 
 ---
 

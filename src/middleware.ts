@@ -32,12 +32,12 @@ function buildCspHeader(nonce: string): string {
   // F13 fix: per-request cryptographic nonce in script-src (NO 'unsafe-inline'!)
   return [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''} https://challenges.cloudflare.com`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ''}`,
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' data: blob: ${supabaseOrigin}`,
     "font-src 'self' data:",
-    `connect-src 'self' ${supabaseOrigin} https://challenges.cloudflare.com`,
-    `frame-src 'self' blob: ${supabaseOrigin} https://challenges.cloudflare.com`,
+    `connect-src 'self' ${supabaseOrigin}`,
+    `frame-src 'self' blob: ${supabaseOrigin}`,
     "worker-src 'self' blob:",
     "object-src 'none'",
     "base-uri 'self'",

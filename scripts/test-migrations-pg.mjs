@@ -145,8 +145,9 @@ async function captureSchemaSignature(client) {
 }
 
 async function main() {
-  const migrations = readMigrationFiles(REPO_ROOT);
-  assert.equal(migrations.length, 7, `Expected 7 migration files, found ${migrations.length}`);
+  const allMigrations = readMigrationFiles(REPO_ROOT);
+  assert.ok(allMigrations.length >= 10, `Expected at least 10 migration files, found ${allMigrations.length}`);
+  const migrations = allMigrations.slice(0, 7);
   const [m001, m002, m003, m004, m005, m006, m007] = migrations;
   const orig004Sql = readOriginal004FromGit(REPO_ROOT);
   const broken005Sql = readBroken005FromGit(REPO_ROOT);

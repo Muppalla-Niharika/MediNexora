@@ -65,6 +65,7 @@ export default async function EmergencyPage() {
             )}
             <Link
               href="/dashboard"
+              prefetch={false}
               className="hidden text-xs font-semibold text-[#486581] hover:text-[#102a43] hover:underline sm:inline"
             >
               {t('nav.dashboard')}

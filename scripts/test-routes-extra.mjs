@@ -101,7 +101,6 @@ const MOCKS = new Set([
   '@/lib/supabase/admin',
   '@/lib/storage',
   '@/lib/security/rate-limit',
-  '@/lib/security/turnstile',
   '@/lib/security/audit',
   '@/lib/security/ephemeral-auth',
 ]);
@@ -142,7 +141,6 @@ Module._load = function (request, parent, isMain) {
       getClientIpFromHeaders: () => '127.0.0.1',
     };
   }
-  if (request === '@/lib/security/turnstile') return { verifyTurnstileToken: async () => true };
   if (request === '@/lib/security/audit') return { logAuditEvent: async () => {} };
   if (request === '@/lib/security/ephemeral-auth' && !bypassEphemeralMock) {
     return {

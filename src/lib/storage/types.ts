@@ -12,8 +12,8 @@ export interface StorageObjectMetadata {
 
 /**
  * Provider-agnostic storage adapter interface.
- * Swap Supabase Storage for AWS S3 Mumbai, Backblaze B2, or Cloudflare R2
- * by implementing this interface and switching STORAGE_PROVIDER.
+ * MediNexora uses Supabase Storage exclusively in V1. Any alternative provider
+ * would require explicit architecture approval and implementing this interface.
  */
 export interface StorageProvider {
   readonly providerName: string;

@@ -3,7 +3,6 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/domain/validation';
 import { isValidTimeZone } from '@/lib/domain/schedule';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
@@ -35,14 +34,6 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? 'Invalid signup details.' },
-        { status: 400 },
-      );
-    }
-
-    const captchaOk = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
-    if (!captchaOk) {
-      return NextResponse.json(
-        { error: 'Security verification failed. Please complete the check and try again.' },
         { status: 400 },
       );
     }

@@ -1,8 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
@@ -14,7 +13,6 @@ export default function SignupPage() {
   const [adultConfirmed, setAdultConfirmed] = useState(false);
   const [dpdpConsent, setDpdpConsent] = useState(false);
   const [timezone, setTimezone] = useState('Asia/Kolkata');
-  const [turnstileToken, setTurnstileToken] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -27,8 +25,6 @@ export default function SignupPage() {
       // keep default
     }
   }, []);
-
-  const handleToken = useCallback((t: string) => setTurnstileToken(t), []);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,7 +43,6 @@ export default function SignupPage() {
           adultConfirmed,
           dpdpConsent,
           timezone,
-          turnstileToken,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -189,8 +184,6 @@ export default function SignupPage() {
               .
             </span>
           </label>
-
-          <TurnstileWidget onToken={handleToken} />
 
           <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
             {loading ? t('auth.creatingAccount') : t('nav.createAccount')}

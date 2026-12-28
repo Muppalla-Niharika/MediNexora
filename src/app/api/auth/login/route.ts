@@ -3,7 +3,6 @@ import { cookies } from 'next/headers';
 import { createServerSupabase, extractJwtSessionId } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema } from '@/lib/domain/validation';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
@@ -55,14 +54,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Too many attempts for this account. Please wait a few minutes.' },
         { status: 429 },
-      );
-    }
-
-    const captchaOk = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
-    if (!captchaOk) {
-      return NextResponse.json(
-        { error: 'Security verification failed. Please try again.' },
-        { status: 400 },
       );
     }
 
