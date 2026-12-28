@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { FileText, Folder, FolderPlus, Pencil, Search, Trash2 } from 'lucide-react';
 import { createFolderAction, trashFolderAction, updateFolderAction } from '@/lib/actions/folders';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 export interface FolderSummary {
   id: string;
@@ -36,6 +37,7 @@ export function FoldersClient({
   searchableFiles: FileSearchHit[];
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState('');
@@ -114,12 +116,11 @@ export function FoldersClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Medical Locker"
-        title="Medical Folders"
+        eyebrow={t('folders.eyebrow')}
+        title={t('folders.title')}
         description={
           <>
-            Organizing records for <strong>{profileName}</strong> · Up to 2 levels: Health Issue →
-            Hospital / Visit
+            <strong>{profileName}</strong> · Up to 2 levels: Health Issue → Hospital / Visit
           </>
         }
         actions={
@@ -129,7 +130,7 @@ export function FoldersClient({
             className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1d3e5e]"
           >
             <FolderPlus className="h-4 w-4" aria-hidden="true" />
-            New health folder
+            {t('folders.newFolder')}
           </button>
         }
       />
@@ -181,7 +182,7 @@ export function FoldersClient({
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search health folders, hospital subfolders, or medical files..."
+          placeholder={t('folders.searchPlaceholder')}
           className="mnx-input pl-11"
         />
       </div>
@@ -210,7 +211,7 @@ export function FoldersClient({
         <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-10 text-center">
           <Folder className="mx-auto h-10 w-10 text-[#829ab1]" />
           <p className="mt-3 text-base font-medium text-[#102a43]">
-            {q ? 'No folders matched your search.' : 'No medical folders yet.'}
+            {q ? 'No folders matched your search.' : t('folders.emptyTitle')}
           </p>
           <p className="mt-1 text-sm text-[#486581]">
             Create folders such as Migraine, Fever, Dental Treatment, or Skin Allergy.
@@ -246,7 +247,7 @@ export function FoldersClient({
                   href={`/folders/${folder.id}`}
                   className="text-sm font-semibold text-teal-800 hover:underline"
                 >
-                  Open folder
+                  {t('folders.openFolder')}
                 </Link>
                 <div className="flex gap-1">
                   <button

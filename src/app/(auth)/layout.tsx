@@ -1,26 +1,30 @@
 import Link from 'next/link';
 import { PhoneCall } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/primitives';
+import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
+import { getServerI18n } from '@/lib/i18n/server';
 
-export default function AuthLayout({ children }: { children: React.ReactNode }) {
+export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  const { t } = await getServerI18n();
   return (
     <div className="mnx-hero-grid flex min-h-screen flex-col">
       <header className="border-b border-[#e4dfd5] bg-[#faf8f4]/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-20 w-full items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
+        <div className="mx-auto flex h-20 w-full items-center justify-between gap-3 px-4 sm:px-8 lg:px-10">
           <BrandLogo href="/" size="lg" />
-          <div className="flex items-center gap-3 sm:gap-4">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <LanguageSwitcherCompact />
             <Link
               href="/emergency"
               className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-xs font-semibold text-[#b42318] transition hover:bg-red-100 sm:inline-flex"
             >
               <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
-              Emergency
+              {t('nav.emergencyShort')}
             </Link>
             <Link
               href="/legal/privacy"
-              className="text-xs font-medium text-[#486581] hover:text-[#102a43] hover:underline"
+              className="hidden text-xs font-medium text-[#486581] hover:text-[#102a43] hover:underline md:inline"
             >
-              Privacy Notice
+              {t('nav.privacyNotice')}
             </Link>
           </div>
         </div>

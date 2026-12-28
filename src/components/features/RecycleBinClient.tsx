@@ -6,6 +6,7 @@ import { Download, FileText, Folder, RotateCcw, Trash2 } from 'lucide-react';
 import { formatBytes, getDaysRemaining } from '@/lib/domain/quotas';
 import { permanentlyDeleteFolderAction, restoreFolderAction } from '@/lib/actions/folders';
 import { ConfirmDialog, PageHeader, StorageMeter } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 export interface TrashedFolder {
   id: string;
@@ -35,6 +36,7 @@ export function RecycleBinClient({
   quotaBytes: number;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [permTarget, setPermTarget] = useState<{ kind: 'file' | 'folder'; id: string; name: string } | null>(null);
   const [error, setError] = useState('');
@@ -85,8 +87,8 @@ export function RecycleBinClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Recovery Window"
-        title="Recycle Bin"
+        eyebrow={t('recycleBin.eyebrow')}
+        title={t('recycleBin.title')}
         description="Deleted files and folders remain here for 30 days before automatic permanent deletion. You can restore or download them anytime during that window."
       />
 
@@ -107,7 +109,7 @@ export function RecycleBinClient({
       {folders.length === 0 && files.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-10 text-center">
           <Trash2 className="mx-auto h-10 w-10 text-[#829ab1]" />
-          <p className="mt-3 text-base font-medium text-[#102a43]">Recycle Bin is empty</p>
+          <p className="mt-3 text-base font-medium text-[#102a43]">{t('recycleBin.empty')}</p>
           <p className="mt-1 text-sm text-[#486581]">Deleted files and folders appear here for 30 days so you can restore them anytime.</p>
         </div>
       ) : (
@@ -138,7 +140,7 @@ export function RecycleBinClient({
                         onClick={() => restoreFolder(folder.id)}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-300 bg-[#eefaf7] px-3.5 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100"
                       >
-                        <RotateCcw className="h-4 w-4" /> Restore
+                        <RotateCcw className="h-4 w-4" /> {t('common.restore')}
                       </button>
                       <button
                         type="button"
@@ -146,7 +148,7 @@ export function RecycleBinClient({
                         onClick={() => setPermTarget({ kind: 'folder', id: folder.id, name: folder.name })}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-sm font-medium text-[#b42318] hover:bg-red-100"
                       >
-                        <Trash2 className="h-4 w-4" /> Delete forever
+                        <Trash2 className="h-4 w-4" /> {t('recycleBin.deleteForever')}
                       </button>
                     </div>
                   </div>
@@ -191,7 +193,7 @@ export function RecycleBinClient({
                         onClick={() => restoreFile(file.id)}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-300 bg-[#eefaf7] px-3.5 py-2 text-sm font-medium text-teal-900 hover:bg-teal-100"
                       >
-                        <RotateCcw className="h-4 w-4" /> Restore
+                        <RotateCcw className="h-4 w-4" /> {t('common.restore')}
                       </button>
                       <button
                         type="button"
@@ -199,7 +201,7 @@ export function RecycleBinClient({
                         onClick={() => setPermTarget({ kind: 'file', id: file.id, name: file.display_name })}
                         className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2 text-sm font-medium text-[#b42318] hover:bg-red-100"
                       >
-                        <Trash2 className="h-4 w-4" /> Delete forever
+                        <Trash2 className="h-4 w-4" /> {t('recycleBin.deleteForever')}
                       </button>
                     </div>
                   </div>

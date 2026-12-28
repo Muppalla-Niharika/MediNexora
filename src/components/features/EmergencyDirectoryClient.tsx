@@ -15,6 +15,7 @@ import {
   detectDefaultCountryCode,
   EMERGENCY_DIRECTORIES,
 } from '@/lib/domain/emergency-numbers';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 const CATEGORY_LABEL: Record<string, { label: string; style: string }> = {
   universal: {
@@ -44,6 +45,7 @@ export function EmergencyDirectoryClient({
   profileName?: string | null;
   savedContacts?: Array<{ id: string; full_name: string; relationship: string; phone: string }>;
 }) {
+  const { t } = useI18n();
   const [countryCode, setCountryCode] = useState('IN');
   const [isOffline, setIsOffline] = useState(false);
 
@@ -69,8 +71,7 @@ export function EmergencyDirectoryClient({
       {/* Immediate Call Alert */}
       {isOffline && (
         <div className="rounded-2xl border border-amber-300 bg-amber-50 px-5 py-3 text-xs font-semibold text-amber-950">
-          You appear to be offline. Cached national emergency numbers remain available below — dial
-          directly using your phone app. Private records are never cached offline for security.
+          {t('emergency.offlineNotice')}
         </div>
       )}
 
@@ -107,10 +108,10 @@ export function EmergencyDirectoryClient({
           <div className="max-w-2xl space-y-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#b42318] px-3 py-0.5 text-xs font-semibold text-white">
               <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-              Immediate Emergency Access
+              {t('emergency.badge')}
             </span>
             <h1 className="text-2xl font-bold tracking-tight text-[#7a271a] sm:text-3xl">
-              Emergency Helpline Directory
+              {t('emergency.title')}
             </h1>
             <p className="text-sm leading-relaxed text-[#912018]">
               Available instantly without logging in or waiting for any assistant. If someone is in
@@ -124,7 +125,7 @@ export function EmergencyDirectoryClient({
               className="flex items-center gap-1.5 text-xs font-semibold text-[#102a43]"
             >
               <Globe className="h-3.5 w-3.5 text-teal-800" aria-hidden="true" />
-              Country / Region
+              {t('emergency.countryLabel')}
             </label>
             <select
               id="emergency-country"
@@ -146,7 +147,7 @@ export function EmergencyDirectoryClient({
       <section className="space-y-3" aria-label={`Emergency numbers for ${selected.name}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-[#102a43]">
-            Verified Numbers — {selected.name}
+            {t('emergency.verifiedNumbers')} — {selected.name}
           </h2>
           <a
             href={selected.sourceUrl}
@@ -190,7 +191,7 @@ export function EmergencyDirectoryClient({
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#b42318] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#912018]"
                   >
                     <PhoneCall className="h-4 w-4" aria-hidden="true" />
-                    Call now
+                    {t('emergency.callNow')}
                   </a>
                 </div>
               </div>

@@ -13,6 +13,7 @@ import {
   ShieldOff,
 } from 'lucide-react';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface ExistingCard {
   id: string;
@@ -49,6 +50,7 @@ export function EmergencyCardClient({
   existingCard: ExistingCard | null;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [includeBloodGroup, setIncludeBloodGroup] = useState(existingCard?.include_blood_group ?? true);
   const [includeAllergies, setIncludeAllergies] = useState(existingCard?.include_allergies ?? true);
   const [includeMedicines, setIncludeMedicines] = useState(existingCard?.include_medicines ?? true);
@@ -134,8 +136,8 @@ export function EmergencyCardClient({
     <div className="space-y-6">
       <div className="no-print">
         <PageHeader
-          eyebrow="Emergency Readiness"
-          title="Emergency Health Card & QR"
+          eyebrow={t('emergencyCard.eyebrow')}
+          title={t('emergencyCard.title')}
           description={`Create a minimal, revocable emergency card for ${profileName}. Scanning the QR never grants access to your private account, folders, or medical documents.`}
           actions={
             <button
@@ -144,7 +146,7 @@ export function EmergencyCardClient({
               className="inline-flex items-center gap-2 rounded-xl border border-[#d9d2c5] bg-white px-4 py-2.5 text-sm font-semibold text-[#102a43] hover:bg-[#f1ede6]"
             >
               <Printer className="h-4 w-4" aria-hidden="true" />
-              Print Card
+              {t('common.print')}
             </button>
           }
         />
@@ -239,7 +241,7 @@ export function EmergencyCardClient({
               className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1d3e5e] disabled:opacity-60"
             >
               <QrCode className="h-4 w-4" aria-hidden="true" />
-              {!isActive ? 'Generate Emergency QR' : 'Save field settings'}
+              {!isActive ? t('emergencyCard.generateQr') : t('common.save')}
             </button>
 
             {isActive && (
@@ -251,7 +253,7 @@ export function EmergencyCardClient({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-teal-300 bg-[#eefaf7] px-3.5 py-2.5 text-sm font-semibold text-teal-900 hover:bg-teal-100"
                 >
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  Regenerate QR
+                  {t('emergencyCard.regenerateQr')}
                 </button>
                 <button
                   type="button"
@@ -260,7 +262,7 @@ export function EmergencyCardClient({
                   className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3.5 py-2.5 text-sm font-semibold text-[#b42318] hover:bg-red-100"
                 >
                   <ShieldOff className="h-4 w-4" aria-hidden="true" />
-                  Revoke QR
+                  {t('emergencyCard.revokeQr')}
                 </button>
               </>
             )}

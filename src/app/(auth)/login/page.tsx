@@ -4,10 +4,12 @@ import { Suspense, useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -224,9 +226,9 @@ function LoginForm() {
 
   return (
     <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
-      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Log in to MediNexora</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">{t('auth.loginTitle')}</h1>
       <p className="mt-1.5 text-sm text-[#486581]">
-        Access your personal and family medical records securely.
+        {t('auth.loginSubtitle')}
       </p>
 
       {notice && (
@@ -244,7 +246,7 @@ function LoginForm() {
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="email" className="mnx-label">
-            Email address
+            {t('auth.emailLabel')}
           </label>
           <input
             id="email"
@@ -260,10 +262,10 @@ function LoginForm() {
         <div>
           <div className="flex items-center justify-between">
             <label htmlFor="password" className="mnx-label">
-              MediNexora password
+              {t('auth.passwordLabel')}
             </label>
             <Link href="/forgot-password" className="text-xs font-semibold text-teal-800 hover:underline">
-              Forgot password?
+              {t('auth.forgotPassword')}
             </Link>
           </div>
           <input
@@ -284,14 +286,14 @@ function LoginForm() {
           disabled={loading}
           className="mnx-btn-primary w-full text-base"
         >
-          {loading ? 'Signing in...' : 'Log in'}
+          {loading ? t('auth.signingIn') : t('nav.login')}
         </button>
       </form>
 
       <p className="mt-6 text-center text-sm text-[#486581]">
-        New to MediNexora?{' '}
+        {t('auth.newHere')}{' '}
         <Link href="/signup" className="font-semibold text-teal-800 hover:underline">
-          Create an account
+          {t('nav.createAccount')}
         </Link>
       </p>
     </div>

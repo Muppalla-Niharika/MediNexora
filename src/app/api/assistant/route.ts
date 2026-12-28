@@ -13,6 +13,7 @@ import {
 } from '@/lib/assistant/service';
 
 import { EMERGENCY_DIRECTORIES } from '@/lib/domain/emergency-numbers';
+import { isValidLocale } from '@/lib/i18n/locales';
 
 const VALID_COUNTRY_CODES = new Set(EMERGENCY_DIRECTORIES.map((d) => d.code));
 
@@ -27,6 +28,11 @@ const assistantRequestSchema = z.object({
     .trim()
     .transform((v) => v.toUpperCase())
     .refine((v) => VALID_COUNTRY_CODES.has(v), 'Unsupported emergency country code.')
+    .optional(),
+  locale: z
+    .string()
+    .trim()
+    .refine(isValidLocale, 'Unsupported language code.')
     .optional(),
 });
 
@@ -159,6 +165,7 @@ export async function POST(request: NextRequest) {
       profileName,
       timeZone: auth.timezone,
       countryCode: parsed.data.countryCode ?? null,
+      locale: parsed.data.locale ?? null,
       data: dataPort,
     });
     return NextResponse.json(reply, { status: 200 });

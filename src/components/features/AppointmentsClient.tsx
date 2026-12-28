@@ -11,6 +11,7 @@ import {
 } from '@/lib/actions/appointments';
 import { countWords, MAX_EXPERIENCE_NOTE_WORDS } from '@/lib/domain/adherence';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface ApptRow {
   id: string;
@@ -45,6 +46,7 @@ export function AppointmentsClient({
   defaultAllergiesText: string;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [hospitalName, setHospitalName] = useState('');
@@ -140,12 +142,11 @@ export function AppointmentsClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Hospital Visits"
-        title="Appointments"
+        eyebrow={t('appointments.eyebrow')}
+        title={t('appointments.title')}
         description={
           <>
-            <strong>{upcoming.length} upcoming</strong> for <strong>{profileName}</strong> — kept
-            separate from medicine reminders ({timeZone}).
+            <strong>{upcoming.length}</strong> · <strong>{profileName}</strong> ({timeZone})
           </>
         }
         actions={
@@ -155,7 +156,7 @@ export function AppointmentsClient({
             className="mnx-btn-primary"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add appointment
+            {t('appointments.addAppointment')}
           </button>
         }
       />
@@ -255,11 +256,11 @@ export function AppointmentsClient({
       )}
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-[#102a43]">Upcoming Appointments</h2>
+        <h2 className="text-base font-semibold text-[#102a43]">{t('appointments.upcomingHeading')}</h2>
         {upcoming.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-white p-8 text-center text-sm text-[#486581]">
             <CalendarClock className="mx-auto mb-2 h-8 w-8 text-[#829ab1]" />
-            No upcoming appointments scheduled.
+            {t('appointments.empty')}
           </div>
         ) : (
           upcoming.map((a) => (
@@ -342,7 +343,7 @@ export function AppointmentsClient({
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-base font-semibold text-[#102a43]">Past &amp; Cancelled History</h2>
+        <h2 className="text-base font-semibold text-[#102a43]">{t('appointments.historyHeading')}</h2>
         {past.length === 0 ? (
           <p className="text-sm text-[#627d98]">No past appointments yet.</p>
         ) : (

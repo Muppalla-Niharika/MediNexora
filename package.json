@@ -17,6 +17,7 @@
     "test:auth-routes": "node scripts/test-recovery-and-routes.mjs",
     "test:routes-extra": "node scripts/test-routes-extra.mjs",
     "test:assistant": "node scripts/test-assistant.mjs",
+    "test:i18n": "node scripts/test-i18n.mjs",
     "test:phase1": "node scripts/test-phase1.mjs",
     "test:phase2": "node scripts/test-phase2.mjs",
     "test:phase3": "node scripts/test-phase3.mjs",

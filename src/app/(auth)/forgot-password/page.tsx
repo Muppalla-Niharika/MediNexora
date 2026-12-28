@@ -3,8 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function ForgotPasswordPage() {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,9 +50,9 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
-      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Reset your password</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">{t('auth.forgotTitle')}</h1>
       <p className="mt-1.5 text-sm text-[#486581]">
-        Enter your registered email address to receive a password recovery link.
+        {t('auth.forgotSubtitle')}
       </p>
 
       {message && (
@@ -67,7 +69,7 @@ export default function ForgotPasswordPage() {
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="email" className="mnx-label">
-            Email address
+            {t('auth.emailLabel')}
           </label>
           <input
             id="email"
@@ -80,13 +82,13 @@ export default function ForgotPasswordPage() {
         </div>
         <TurnstileWidget onToken={handleToken} />
         <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
-          {loading ? 'Sending...' : 'Send reset link'}
+          {loading ? t('common.loading') : t('auth.sendResetLink')}
         </button>
       </form>
 
       <p className="mt-6 text-center text-sm">
         <Link href="/login" className="font-semibold text-teal-800 hover:underline">
-          Back to login
+          {t('auth.backToLogin')}
         </Link>
       </p>
     </div>

@@ -1,21 +1,27 @@
 import Link from 'next/link';
 import { BrandLogo } from '@/components/ui/primitives';
+import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
+import { getServerI18n } from '@/lib/i18n/server';
 
 export const metadata = { title: 'Privacy & Data Protection Notice' };
 
-export default function PrivacyPage() {
+export default async function PrivacyPage() {
+  const { t } = await getServerI18n();
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-4">
+    <div className="min-h-screen bg-[#f8f6f2] text-[#102a43]">
+      <header className="border-b border-[#e4dfd5] bg-[#faf8f4]">
+        <div className="mx-auto flex h-16 max-w-4xl items-center justify-between gap-3 px-4">
           <BrandLogo href="/" />
-          <Link href="/" className="text-sm font-medium text-teal-800 hover:underline">
-            Back to home
-          </Link>
+          <div className="flex items-center gap-3">
+            <LanguageSwitcherCompact />
+            <Link href="/" className="text-sm font-medium text-teal-800 hover:underline">
+              {t('legal.backHome')}
+            </Link>
+          </div>
         </div>
       </header>
-      <main id="main-content" className="mx-auto max-w-4xl space-y-6 px-4 py-10 text-slate-700">
-        <h1 className="text-3xl font-bold text-slate-900">Privacy &amp; Data Protection Notice</h1>
+      <main id="main-content" className="mx-auto max-w-4xl space-y-6 px-4 py-10 text-[#334e68]">
+        <h1 className="text-3xl font-bold text-[#102a43]">{t('legal.privacyTitle')}</h1>
         <p className="text-sm text-slate-500">Notice version: 1.0 · Applies to medinexora.xyz</p>
 
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">

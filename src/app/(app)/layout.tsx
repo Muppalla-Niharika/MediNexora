@@ -2,6 +2,9 @@ import { redirect } from 'next/navigation';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { AppShell, type ShellProfile } from '@/components/layout/AppShell';
+import { I18nProvider } from '@/components/i18n/I18nProvider';
+import { isValidLocale } from '@/lib/i18n/locales';
+import { getRequestLocale } from '@/lib/i18n/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,7 +18,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const [{ data: account }, { data: profileRows }, { count: unreadCount }] = await Promise.all([
     admin
       .from('accounts')
-      .select('active_profile_id, onboarding_completed_at')
+      .select('active_profile_id, onboarding_completed_at, preferred_language')
       .eq('user_id', auth.userId)
       .maybeSingle(),
     admin
@@ -39,13 +42,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const activeProfile =
     profiles.find((p) => p.id === account.active_profile_id) ?? profiles[0] ?? null;
 
+  const cookieLocale = await getRequestLocale();
+  const effectiveLocale =
+    account.preferred_language && isValidLocale(account.preferred_language)
+      ? account.preferred_language
+      : cookieLocale;
+
   return (
-    <AppShell
-      profiles={profiles}
-      activeProfile={activeProfile}
-      unreadCount={unreadCount ?? 0}
-    >
-      {children}
-    </AppShell>
+    <I18nProvider initialLocale={effectiveLocale}>
+      <AppShell
+        profiles={profiles}
+        activeProfile={activeProfile}
+        unreadCount={unreadCount ?? 0}
+      >
+        {children}
+      </AppShell>
+    </I18nProvider>
   );
 }

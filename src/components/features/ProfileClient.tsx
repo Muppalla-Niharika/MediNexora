@@ -17,6 +17,7 @@ import {
   type CaregiverGrantRow,
 } from '@/components/features/CaregiverGrantsSection';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface ProfileRow {
   id: string;
@@ -67,6 +68,7 @@ export function ProfileClient({
   caregiverGrants?: CaregiverGrantRow[];
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -198,12 +200,11 @@ export function ProfileClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Patient & Family"
-        title="Profile, Family & Allergies"
+        eyebrow={t('profile.eyebrow')}
+        title={t('profile.title')}
         description={
           <>
-            Registered email: <strong>{email}</strong> · Age updates automatically from the complete
-            date of birth (day, month, and year).
+            {email} · {t('profile.dateOfBirth')}
           </>
         }
       />
@@ -216,7 +217,7 @@ export function ProfileClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <Users className="h-5 w-5 text-teal-800" aria-hidden="true" />
-            <h2 className="text-lg font-semibold text-[#102a43]">Family Profiles</h2>
+            <h2 className="text-lg font-semibold text-[#102a43]">{t('profile.familyHeading')}</h2>
           </div>
           <button
             type="button"
@@ -224,7 +225,7 @@ export function ProfileClient({
             className="mnx-btn-primary text-sm"
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" />
-            Add child profile (0–17)
+            {t('profile.addChild')}
           </button>
         </div>
 
@@ -380,13 +381,13 @@ export function ProfileClient({
           </div>
         </div>
         <button type="submit" className="mnx-btn-primary">
-          Save patient details
+          {t('profile.saveDetails')}
         </button>
       </form>
 
       {/* Emergency Contact */}
       <form onSubmit={saveContact} className="space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
-        <h2 className="text-lg font-semibold text-[#102a43]">Emergency Contact ({activeProfile.full_name})</h2>
+        <h2 className="text-lg font-semibold text-[#102a43]">{t('profile.emergencyContact')} ({activeProfile.full_name})</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
             <label htmlFor="ec-name" className="mnx-label">Full name *</label>
@@ -406,7 +407,7 @@ export function ProfileClient({
           </div>
         </div>
         <button type="submit" className="mnx-btn-primary">
-          Save emergency contact
+          {t('profile.saveContact')}
         </button>
       </form>
 
@@ -423,7 +424,7 @@ export function ProfileClient({
         <div className="flex items-start gap-2">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
           <div>
-            <h2 className="text-lg font-semibold text-[#102a43]">Allergies ({activeProfile.full_name})</h2>
+            <h2 className="text-lg font-semibold text-[#102a43]">{t('profile.allergiesHeading')} ({activeProfile.full_name})</h2>
             <p className="text-xs text-[#486581]">
               MediNexora stores only what you enter and does not automatically diagnose allergies or determine severity.
             </p>
@@ -503,7 +504,7 @@ export function ProfileClient({
           <div className="flex items-end">
             <button type="submit" className="mnx-btn-primary w-full text-sm">
               <Plus className="h-4 w-4" aria-hidden="true" />
-              {aId ? 'Update' : 'Add allergy'}
+              {aId ? t('common.save') : t('profile.addAllergy')}
             </button>
           </div>
         </form>

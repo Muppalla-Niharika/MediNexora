@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { CheckCircle2, Copy } from 'lucide-react';
 import { completeOnboardingAction } from '@/lib/actions/profiles';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function OnboardingPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [fullName, setFullName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState('female');
@@ -97,7 +99,7 @@ export default function OnboardingPage() {
 
   return (
     <div className="w-full max-w-2xl rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
-      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Complete your patient profile</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">{t('auth.onboardingTitle')}</h1>
       <p className="mt-1.5 text-sm text-[#486581]">
         Your unique Patient ID is generated automatically. Your age is calculated exactly from your
         complete date of birth.

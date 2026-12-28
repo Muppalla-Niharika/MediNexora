@@ -35,6 +35,7 @@ import {
   MAX_SNOOZES_PER_DOSE,
 } from '@/lib/domain/adherence';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface MedicineRow {
   id: string;
@@ -111,6 +112,7 @@ export function MedicinesClient({
   escalationEvents?: EscalationEventRow[];
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -301,12 +303,11 @@ export function MedicinesClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Prescribed Schedules"
-        title="Medicine Reminders"
+        eyebrow={t('medicines.eyebrow')}
+        title={t('medicines.title')}
         description={
           <>
-            Schedule for <strong>{profileName}</strong> ({timeZone}). Enter only medicines and
-            dosages prescribed by your doctor. Track supply, snooze doses, and review weekly adherence.
+            <strong>{profileName}</strong> ({timeZone})
           </>
         }
         actions={
@@ -316,7 +317,7 @@ export function MedicinesClient({
             className="mnx-btn-primary"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
-            Add medicine
+            {t('medicines.addMedicine')}
           </button>
         }
       />
@@ -338,7 +339,7 @@ export function MedicinesClient({
           <div className="flex items-center gap-2 text-amber-950">
             <AlertTriangle className="h-5 w-5 text-amber-700" aria-hidden="true" />
             <h2 className="text-base font-semibold">
-              Refill Alerts ({refillAlerts.length})
+              {t('medicines.refillAlerts')} ({refillAlerts.length})
             </h2>
           </div>
           <ul className="mt-3 space-y-2 text-sm text-amber-950">
@@ -378,7 +379,7 @@ export function MedicinesClient({
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-base font-semibold text-[#102a43]">
-              7-Day Adherence View ({timeZone})
+              {t('medicines.adherenceTitle')} ({timeZone})
             </h2>
             <p className="text-xs text-[#486581]">
               Unconfirmed and delivery-failed alerts stay separate from genuinely missed doses.
@@ -789,7 +790,7 @@ export function MedicinesClient({
                                   onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'taken')}
                                   className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1 text-xs font-semibold text-white"
                                 >
-                                  <Check className="h-3 w-3" /> Taken
+                                  <Check className="h-3 w-3" /> {t('common.taken')}
                                 </button>
                                 {canSnooze && (
                                   <button
@@ -799,7 +800,7 @@ export function MedicinesClient({
                                     }
                                     className="inline-flex items-center gap-1 rounded-lg border border-indigo-300 bg-indigo-50 px-2 py-1 text-xs font-medium text-indigo-900"
                                   >
-                                    <Clock className="h-3 w-3" /> Snooze
+                                    <Clock className="h-3 w-3" /> {t('medicines.snooze')}
                                   </button>
                                 )}
                                 <button

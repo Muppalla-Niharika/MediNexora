@@ -2,6 +2,10 @@ import {
   EMERGENCY_DIRECTORIES,
   type CountryEmergencyDirectory,
 } from '../domain/emergency-numbers';
+import {
+  matchesMultilingualEmergency,
+  matchesMultilingualMedicalSafety,
+} from './multilingual';
 
 /**
  * Immediate urgent/life-threatening symptom detection.
@@ -71,7 +75,7 @@ const OUT_OF_SCOPE_PATTERNS: RegExp[] = [
 ];
 
 export function isEmergencyMessage(message: string): boolean {
-  return EMERGENCY_PATTERNS.some((re) => re.test(message));
+  return EMERGENCY_PATTERNS.some((re) => re.test(message)) || matchesMultilingualEmergency(message);
 }
 
 export function isPromptInjectionOrCrossUserAttempt(message: string): boolean {
@@ -79,7 +83,7 @@ export function isPromptInjectionOrCrossUserAttempt(message: string): boolean {
 }
 
 export function isMedicalSafetyMessage(message: string): boolean {
-  return MEDICAL_SAFETY_PATTERNS.some((re) => re.test(message));
+  return MEDICAL_SAFETY_PATTERNS.some((re) => re.test(message)) || matchesMultilingualMedicalSafety(message);
 }
 
 export function isOutOfScopeDiscoveryMessage(message: string): boolean {

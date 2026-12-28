@@ -9,6 +9,7 @@ import {
   renameDeviceAction,
 } from '@/lib/actions/notifications';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface DeviceRow {
   id: string;
@@ -30,6 +31,7 @@ export function DevicesClient({
   timeZone?: string;
 }) {
   const router = useRouter();
+  const { t, formatDateTime } = useI18n();
   const [editingId, setEditingId] = useState<string | null>(null);
   const [labelInput, setLabelInput] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -57,12 +59,11 @@ export function DevicesClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Account Security"
-        title="Device Management"
+        eyebrow={t('devices.eyebrow')}
+        title={t('devices.title')}
         description={
           <>
-            Active devices: <strong>{devices.length} / 2</strong>. Any two devices (for example a
-            phone and laptop, two phones, or two computers) can stay signed in at once.
+            <strong>{devices.length} / 2</strong>
           </>
         }
         actions={
@@ -73,7 +74,7 @@ export function DevicesClient({
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl border border-red-300 bg-[#fef3f2] px-4 py-2 text-sm font-semibold text-[#b42318] hover:bg-red-100"
           >
             <LogOut className="h-4 w-4" aria-hidden="true" />
-            Disconnect all devices
+            {t('devices.disconnectAll')}
           </button>
         }
       />
@@ -117,14 +118,13 @@ export function DevicesClient({
                       <p className="font-semibold text-[#102a43]">{d.device_label}</p>
                       {isCurrent && (
                         <span className="rounded-full bg-[#eefaf7] px-2.5 py-0.5 text-xs font-semibold text-teal-900 ring-1 ring-teal-200">
-                          This device
+                          {t('devices.thisDevice')}
                         </span>
                       )}
                     </div>
                   )}
                   <p className="text-xs text-[#486581]">
-                    Active · Last active{' '}
-                    {new Date(d.last_active_at).toLocaleString('en-IN', { timeZone })} ({timeZone})
+                    {t('common.active')} · {formatDateTime(d.last_active_at, timeZone)} ({timeZone})
                   </p>
                   <p className="text-[11px] text-[#627d98]">
                     Auto-expires after 30 days of inactivity ({new Date(d.expires_at).toLocaleDateString('en-IN', { timeZone })} {timeZone})
@@ -141,7 +141,7 @@ export function DevicesClient({
                   }}
                   className="inline-flex min-h-[40px] items-center gap-1 rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-xs font-semibold text-[#102a43] hover:bg-[#f1ede6]"
                 >
-                  <Pencil className="h-3.5 w-3.5" /> Rename
+                  <Pencil className="h-3.5 w-3.5" /> {t('devices.rename')}
                 </button>
                 <button
                   type="button"
@@ -149,7 +149,7 @@ export function DevicesClient({
                   onClick={() => handleDisconnect(d.id)}
                   className="min-h-[40px] rounded-xl border border-red-200 bg-[#fef3f2] px-3 py-2 text-xs font-semibold text-[#b42318] hover:bg-red-100"
                 >
-                  {busyId === d.id ? 'Disconnecting...' : 'Disconnect'}
+                  {busyId === d.id ? t('common.working') : t('devices.disconnect')}
                 </button>
               </div>
             </div>

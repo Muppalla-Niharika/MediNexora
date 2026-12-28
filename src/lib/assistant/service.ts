@@ -9,6 +9,9 @@ import {
 import type { AssistantLink } from './website-guide';
 import { parseAssistantIntent } from './intent';
 import { resolveEmergencyDirectoryForUser } from './safety';
+import { detectScriptLocale } from './multilingual';
+import { getLocaleMeta, isValidLocale, type LocaleCode } from '../i18n/locales';
+import { getMessages, translate } from '../i18n/messages';
 
 export interface AssistantFolderRow {
   id: string;
@@ -92,11 +95,20 @@ export async function answerAssistantQuery(params: {
   profileName: string;
   timeZone: string;
   countryCode?: string | null;
+  locale?: LocaleCode | string | null;
   now?: Date;
   data: AssistantDataPort;
 }): Promise<AssistantResponsePayload> {
   const now = params.now ?? new Date();
   const tz = params.timeZone || 'UTC';
+  const detectedLocale = detectScriptLocale(params.message);
+  const effectiveLocale: LocaleCode =
+    detectedLocale ?? (params.locale && isValidLocale(params.locale) ? params.locale : 'en-IN');
+  const useLocalizedChrome = !effectiveLocale.startsWith('en-');
+  const locMessages = useLocalizedChrome ? getMessages(effectiveLocale) : null;
+  const lt = (key: Parameters<typeof translate>[1], fallback: string) =>
+    locMessages ? translate(locMessages, key) : fallback;
+  const locMeta = getLocaleMeta(effectiveLocale);
   const intent = parseAssistantIntent(params.message);
 
   // 1. Urgent emergency — immediate response, zero delay, country-specific numbers
@@ -116,7 +128,9 @@ export async function answerAssistantQuery(params: {
     return {
       intent: 'emergency',
       tone: 'emergency',
-      title: 'Immediate Emergency Guidance',
+      title: useLocalizedChrome
+        ? `${lt('emergency.badge', 'Immediate Emergency Guidance')} (${locMeta.nativeName})`
+        : 'Immediate Emergency Guidance',
       message: directory
         ? `These symptoms may be a medical emergency. Call emergency services immediately. Verified numbers shown below are for ${directory.name}${guessedFromTimezone ? ' (matched from your time zone — switch country on the Emergency Directory if you are elsewhere)' : ''}. Do not wait for chat responses.`
         : 'These symptoms may be a medical emergency. Call your local national emergency number immediately (for example, 112 in India/EU, 911 in the US/Canada, 999 in the UK, or 000 in Australia). Open the Emergency Directory to select your country.',
@@ -127,8 +141,8 @@ export async function answerAssistantQuery(params: {
         'Do not drive yourself if you feel faint, confused, short of breath, or have chest pain.',
       ],
       links: [
-        { label: 'Open Emergency Directory (All Countries)', href: '/emergency' },
-        { label: 'Open Medical Summary', href: '/summary' },
+        { label: useLocalizedChrome ? lt('landing.emergencyBtn', 'Open Emergency Directory (All Countries)') : 'Open Emergency Directory (All Countries)', href: '/emergency' },
+        { label: useLocalizedChrome ? lt('nav.summary', 'Open Medical Summary') : 'Open Medical Summary', href: '/summary' },
       ],
       emergency: {
         countryName: directory?.name ?? null,
@@ -165,7 +179,7 @@ export async function answerAssistantQuery(params: {
     return {
       intent: 'greeting_or_help',
       tone: 'guide',
-      title: 'MediNexora Personal Assistant',
+      title: useLocalizedChrome ? lt('assistant.title', 'MediNexora Personal Assistant') : 'MediNexora Personal Assistant',
       message: `I can help with three things for ${params.profileName}'s profile (your records stay inside MediNexora with no external AI):`,
       items: [],
       steps: [
@@ -174,9 +188,9 @@ export async function answerAssistantQuery(params: {
         'Keep a safe health boundary: I never diagnose conditions, prescribe medicines, or recommend dosages, and I immediately share emergency helplines for urgent symptoms.',
       ],
       links: [
-        { label: 'Medical Folders', href: '/folders' },
-        { label: 'Medicine Reminders', href: '/medicines' },
-        { label: 'Appointments', href: '/appointments' },
+        { label: useLocalizedChrome ? lt('nav.folders', 'Medical Folders') : 'Medical Folders', href: '/folders' },
+        { label: useLocalizedChrome ? lt('nav.medicines', 'Medicine Reminders') : 'Medicine Reminders', href: '/medicines' },
+        { label: useLocalizedChrome ? lt('nav.appointments', 'Appointments') : 'Appointments', href: '/appointments' },
       ],
     };
   }
@@ -208,7 +222,7 @@ export async function answerAssistantQuery(params: {
     return {
       intent: 'medical_safety',
       tone: 'safety',
-      title: 'Safe Health Information Boundary',
+      title: useLocalizedChrome ? lt('assistant.role3Title', 'Safe Health Information Boundary') : 'Safe Health Information Boundary',
       message:
         "I'm sorry you're experiencing that. I cannot diagnose conditions, prescribe medicines, recommend specific drugs or dosages, or advise you to start, stop, or change prescribed medication. Please consult a qualified healthcare professional for appropriate advice.",
       items: [],
@@ -218,9 +232,9 @@ export async function answerAssistantQuery(params: {
         'If you develop severe symptoms (such as chest pain, trouble breathing, weakness on one side, severe swelling, or confusion), seek emergency care immediately.',
       ],
       links: [
-        { label: 'View Emergency Helpline Directory', href: '/emergency' },
-        { label: 'View Your Appointments', href: '/appointments' },
-        { label: 'Open Medical Summary', href: '/summary' },
+        { label: useLocalizedChrome ? lt('nav.emergency', 'View Emergency Helpline Directory') : 'View Emergency Helpline Directory', href: '/emergency' },
+        { label: useLocalizedChrome ? lt('nav.appointments', 'View Your Appointments') : 'View Your Appointments', href: '/appointments' },
+        { label: useLocalizedChrome ? lt('nav.summary', 'Open Medical Summary') : 'Open Medical Summary', href: '/summary' },
       ],
     };
   }

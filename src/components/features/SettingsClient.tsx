@@ -11,6 +11,8 @@ import {
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 import { allocateUniqueZipEntryName } from '@/lib/domain/reminder-policy';
 import { PageHeader } from '@/components/ui/primitives';
+import { LanguageSelectorCard } from '@/components/i18n/LanguageSelector';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface ShareAccessEvent {
   id: string;
@@ -49,6 +51,7 @@ export function SettingsClient({
   activeShares: ShareRow[];
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -282,8 +285,8 @@ export function SettingsClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Security & Privacy"
-        title="Account Settings & Security"
+        eyebrow={t('settings.eyebrow')}
+        title={t('settings.title')}
         description={
           <>
             Signed in as <strong>{email}</strong>
@@ -293,6 +296,9 @@ export function SettingsClient({
 
       {msg && <div className="rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">{msg}</div>}
       {err && <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">{err}</div>}
+
+      {/* Multilingual Language & Regional Format Selector */}
+      <LanguageSelectorCard />
 
       {/* G9: Time Zone Setting */}
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">

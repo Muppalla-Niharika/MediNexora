@@ -23,6 +23,9 @@ import {
   X,
 } from 'lucide-react';
 import { BrandLogo, ServiceWorkerRegistrar } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
+import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
+import type { TranslationKey } from '@/lib/i18n/messages';
 import { switchActiveProfileAction } from '@/lib/actions/profiles';
 
 export interface ShellProfile {
@@ -33,33 +36,36 @@ export interface ShellProfile {
   accent_color: string;
 }
 
-const NAV_GROUPS = [
+const NAV_GROUPS: Array<{
+  labelKey: TranslationKey;
+  items: Array<{ href: string; labelKey: TranslationKey; icon: typeof LayoutDashboard }>;
+}> = [
   {
-    label: 'Overview',
+    labelKey: 'nav.overview',
     items: [
-      { href: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { href: '/assistant', label: 'Assistant', icon: MessageSquare },
-      { href: '/summary', label: 'Medical Summary', icon: FileText },
-      { href: '/emergency-card', label: 'Emergency Card & QR', icon: QrCode },
-      { href: '/emergency', label: 'Emergency Numbers', icon: PhoneCall },
+      { href: '/dashboard', labelKey: 'nav.dashboard', icon: LayoutDashboard },
+      { href: '/assistant', labelKey: 'nav.assistant', icon: MessageSquare },
+      { href: '/summary', labelKey: 'nav.summary', icon: FileText },
+      { href: '/emergency-card', labelKey: 'nav.emergencyCard', icon: QrCode },
+      { href: '/emergency', labelKey: 'nav.emergency', icon: PhoneCall },
     ],
   },
   {
-    label: 'Health Records',
+    labelKey: 'nav.healthRecords',
     items: [
-      { href: '/folders', label: 'Medical Folders', icon: FolderHeart },
-      { href: '/medicines', label: 'Medicine Reminders', icon: Pill },
-      { href: '/appointments', label: 'Appointments', icon: CalendarClock },
-      { href: '/recycle-bin', label: 'Recycle Bin', icon: Trash2 },
+      { href: '/folders', labelKey: 'nav.folders', icon: FolderHeart },
+      { href: '/medicines', labelKey: 'nav.medicines', icon: Pill },
+      { href: '/appointments', labelKey: 'nav.appointments', icon: CalendarClock },
+      { href: '/recycle-bin', labelKey: 'nav.recycleBin', icon: Trash2 },
     ],
   },
   {
-    label: 'Account & Safety',
+    labelKey: 'nav.accountSafety',
     items: [
-      { href: '/profile', label: 'Profile & Family', icon: UserCircle2 },
-      { href: '/notifications', label: 'Notifications', icon: Bell },
-      { href: '/devices', label: 'Devices', icon: Smartphone },
-      { href: '/settings', label: 'Settings', icon: Settings },
+      { href: '/profile', labelKey: 'nav.profile', icon: UserCircle2 },
+      { href: '/notifications', labelKey: 'nav.notifications', icon: Bell },
+      { href: '/devices', labelKey: 'nav.devices', icon: Smartphone },
+      { href: '/settings', labelKey: 'nav.settings', icon: Settings },
     ],
   },
 ];
@@ -86,6 +92,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const [switching, setSwitching] = useState(false);
 
@@ -110,11 +117,11 @@ export function AppShell({
 
   function renderNavLinks(onItemClick?: () => void) {
     return NAV_GROUPS.map((group) => (
-      <div key={group.label} className="space-y-1">
+      <div key={group.labelKey} className="space-y-1">
         <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          {group.label}
+          {t(group.labelKey)}
         </p>
-        {group.items.map(({ href, label, icon: Icon }) => {
+        {group.items.map(({ href, labelKey, icon: Icon }) => {
           const active =
             pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
           const isEmergency = href === '/emergency';
@@ -139,7 +146,7 @@ export function AppShell({
                   }`}
                   aria-hidden="true"
                 />
-                {label}
+                {t(labelKey)}
               </span>
               {href === '/notifications' && unreadCount > 0 && (
                 <span className="rounded-full bg-teal-400 px-2 py-0.5 text-[11px] font-bold text-[#0b1f33]">
@@ -157,8 +164,8 @@ export function AppShell({
     <div className="min-h-screen bg-[#f8f6f2]">
       <ServiceWorkerRegistrar />
 
-      {/* Desktop Deep Navy Sidebar */}
-      <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-68 flex-col bg-[#0b1f33] text-white lg:flex">
+      {/* Desktop Deep Navy Sidebar (flips automatically in RTL) */}
+      <aside className="mnx-sidebar no-print fixed inset-y-0 left-0 z-30 hidden w-68 flex-col bg-[#0b1f33] text-white lg:flex">
         <div className="flex h-16 items-center border-b border-white/10 px-5">
           <BrandLogo href="/dashboard" inverted />
         </div>
@@ -170,7 +177,7 @@ export function AppShell({
         </nav>
         <div className="border-t border-white/10 p-3">
           <p className="px-3.5 pb-2 text-[11px] text-slate-400">
-            Never lose a report, never miss a dose.
+            {t('nav.tagline')}
           </p>
           <button
             type="button"
@@ -178,7 +185,7 @@ export function AppShell({
             className="flex min-h-[42px] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-red-500/20 hover:text-red-100"
           >
             <LogOut className="h-4.5 w-4.5" aria-hidden="true" />
-            Log out
+            {t('nav.logout')}
           </button>
         </div>
       </aside>
@@ -209,17 +216,17 @@ export function AppShell({
                 className="flex w-full items-center gap-3 rounded-xl px-3.5 py-3 text-base font-medium text-red-200 hover:bg-red-500/20"
               >
                 <LogOut className="h-5 w-5" aria-hidden="true" />
-                Log out
+                {t('nav.logout')}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Main Content Area */}
-      <div className="flex min-h-screen flex-col lg:pl-68">
+      {/* Main Content Area (flips automatically in RTL) */}
+      <div className="mnx-main-offset flex min-h-screen flex-col lg:pl-68">
         {/* Top Header */}
-        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#e4dfd5] bg-[#faf8f4]/95 px-4 backdrop-blur-xs lg:px-8">
+        <header className="no-print sticky top-0 z-20 flex h-16 items-center justify-between gap-2 border-b border-[#e4dfd5] bg-[#faf8f4]/95 px-4 backdrop-blur-xs lg:px-8">
           <div className="flex items-center gap-3 lg:hidden">
             <button
               type="button"
@@ -233,16 +240,19 @@ export function AppShell({
           </div>
 
           <div className="hidden text-xs font-medium tracking-wide text-[#486581] lg:block">
-            Personal &amp; Family Healthcare Locker
+            {t('nav.lockerSubtitle')}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <div className="hidden sm:block">
+              <LanguageSwitcherCompact />
+            </div>
             <Link
               href="/emergency"
-              className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3 py-1.5 text-xs font-semibold text-[#b42318] transition hover:bg-red-100 sm:inline-flex"
+              className="hidden items-center gap-1.5 rounded-xl border border-red-200 bg-[#fef3f2] px-3 py-1.5 text-xs font-semibold text-[#b42318] transition hover:bg-red-100 md:inline-flex"
             >
               <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
-              Emergency
+              {t('nav.emergencyShort')}
             </Link>
             {profiles.length > 0 && (
               <div className="flex items-center gap-2">
@@ -255,7 +265,7 @@ export function AppShell({
                   value={activeProfile?.id ?? ''}
                   disabled={switching}
                   onChange={(e) => handleSwitchProfile(e.target.value)}
-                  className="max-w-[185px] rounded-xl border border-[#d9d2c5] bg-white px-3 py-1.5 text-sm font-medium text-[#102a43] sm:max-w-xs"
+                  className="max-w-[160px] rounded-xl border border-[#d9d2c5] bg-white px-2.5 py-1.5 text-sm font-medium text-[#102a43] sm:max-w-[210px]"
                 >
                   {profiles.map((p) => (
                     <option key={p.id} value={p.id}>
@@ -276,13 +286,13 @@ export function AppShell({
           >
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-md bg-white/85 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide shadow-2xs">
-                {activeProfile.profile_type === 'dependent' ? 'Child Profile' : 'My Profile'}
+                {activeProfile.profile_type === 'dependent' ? t('nav.childProfile') : t('nav.myProfile')}
               </span>
-              <span className="font-semibold">Viewing: {activeProfile.full_name}</span>
+              <span className="font-semibold">{t('nav.viewing')}: {activeProfile.full_name}</span>
               <span className="font-mono text-xs opacity-80">ID: {activeProfile.patient_id}</span>
             </div>
             <Link href="/profile" className="text-xs font-semibold underline underline-offset-2">
-              Manage profiles
+              {t('nav.manageProfiles')}
             </Link>
           </div>
         )}
@@ -300,13 +310,15 @@ export function AppShell({
         className="no-print fixed inset-x-0 bottom-0 z-20 flex items-center justify-around border-t border-[#e4dfd5] bg-white/95 px-1 py-1.5 backdrop-blur-xs lg:hidden"
         aria-label="Quick mobile navigation"
       >
-        {[
-          { href: '/dashboard', label: 'Home', icon: LayoutDashboard },
-          { href: '/folders', label: 'Folders', icon: FolderHeart },
-          { href: '/medicines', label: 'Meds', icon: Pill },
-          { href: '/appointments', label: 'Visits', icon: CalendarClock },
-          { href: '/emergency', label: 'Help', icon: PhoneCall },
-        ].map(({ href, label, icon: Icon }) => {
+        {(
+          [
+            { href: '/dashboard', labelKey: 'nav.homeShort', icon: LayoutDashboard },
+            { href: '/folders', labelKey: 'nav.folders', icon: FolderHeart },
+            { href: '/medicines', labelKey: 'nav.medsShort', icon: Pill },
+            { href: '/appointments', labelKey: 'nav.visitsShort', icon: CalendarClock },
+            { href: '/emergency', labelKey: 'nav.helpShort', icon: PhoneCall },
+          ] as Array<{ href: string; labelKey: TranslationKey; icon: typeof LayoutDashboard }>
+        ).map(({ href, labelKey, icon: Icon }) => {
           const active =
             pathname === href || (href !== '/dashboard' && pathname.startsWith(`${href}/`));
           const isEmergency = href === '/emergency';
@@ -315,7 +327,7 @@ export function AppShell({
               key={href}
               href={href}
               aria-current={active ? 'page' : undefined}
-              className={`flex min-h-[48px] min-w-[56px] flex-col items-center justify-center gap-0.5 rounded-xl px-2.5 py-1 text-[11px] font-semibold transition ${
+              className={`flex min-h-[48px] min-w-[56px] max-w-[78px] flex-col items-center justify-center gap-0.5 rounded-xl px-2 py-1 text-[10px] font-semibold transition ${
                 active
                   ? 'bg-[#eefaf7] text-teal-900'
                   : isEmergency
@@ -324,7 +336,7 @@ export function AppShell({
               }`}
             >
               <Icon className="h-5 w-5" aria-hidden="true" />
-              {label}
+              <span className="truncate max-w-full">{t(labelKey)}</span>
             </Link>
           );
         })}

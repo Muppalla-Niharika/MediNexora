@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function ResetPasswordPage() {
+  const { t } = useI18n();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -63,9 +65,9 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
-      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Choose a new password</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">{t('auth.resetTitle')}</h1>
       <p className="mt-1.5 text-sm text-[#486581]">
-        For security, resetting your password disconnects all previously active devices.
+        {t('auth.resetSubtitle')}
       </p>
 
       {message ? (
@@ -107,7 +109,7 @@ export default function ResetPasswordPage() {
           </div>
           <div>
             <label htmlFor="password" className="mnx-label">
-              New password
+              {t('auth.newPasswordLabel')}
             </label>
             <input
               id="password"
@@ -120,7 +122,7 @@ export default function ResetPasswordPage() {
           </div>
           <div>
             <label htmlFor="confirmPassword" className="mnx-label">
-              Confirm new password
+              {t('auth.confirmPasswordLabel')}
             </label>
             <input
               id="confirmPassword"
@@ -161,7 +163,7 @@ export default function ResetPasswordPage() {
           )}
 
           <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
-            {loading ? 'Updating...' : resumable ? 'Resume recovery & finish' : 'Update password'}
+            {loading ? t('common.loading') : resumable ? 'Resume recovery & finish' : t('auth.updatePassword')}
           </button>
         </form>
       )}

@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function SignupPage() {
+  const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -63,9 +65,9 @@ export default function SignupPage() {
 
   return (
     <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
-      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">Create your MediNexora account</h1>
+      <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">{t('auth.signupTitle')}</h1>
       <p className="mt-1.5 text-sm text-[#486581]">
-        Your MediNexora password is separate from your email password.
+        {t('auth.signupSubtitle')}
       </p>
 
       {success ? (
@@ -74,7 +76,7 @@ export default function SignupPage() {
             {success}
           </div>
           <Link href="/login" className="mnx-btn-primary w-full text-base">
-            Go to login
+            {t('auth.backToLogin')}
           </Link>
         </div>
       ) : (
@@ -87,7 +89,7 @@ export default function SignupPage() {
 
           <div>
             <label htmlFor="email" className="mnx-label">
-              Email address
+              {t('auth.emailLabel')}
             </label>
             <input
               id="email"
@@ -102,7 +104,7 @@ export default function SignupPage() {
 
           <div>
             <label htmlFor="password" className="mnx-label">
-              Password
+              {t('auth.passwordLabel')}
             </label>
             <input
               id="password"
@@ -114,13 +116,13 @@ export default function SignupPage() {
               className="mnx-input mt-1.5"
             />
             <p className="mt-1 text-xs text-[#627d98]">
-              At least 10 characters with at least one letter and one number.
+              {t('auth.passwordRule')}
             </p>
           </div>
 
           <div>
             <label htmlFor="confirmPassword" className="mnx-label">
-              Confirm password
+              {t('auth.confirmPasswordLabel')}
             </label>
             <input
               id="confirmPassword"
@@ -135,7 +137,7 @@ export default function SignupPage() {
 
           <div className="rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5">
             <label htmlFor="timezone" className="block text-xs font-semibold text-[#243b53]">
-              Confirm your time zone (used for medicine reminders &amp; appointments)
+              {t('auth.timezoneLabel')}
             </label>
             <select
               id="timezone"
@@ -191,15 +193,15 @@ export default function SignupPage() {
           <TurnstileWidget onToken={handleToken} />
 
           <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
-            {loading ? 'Creating account...' : 'Create account'}
+            {loading ? t('auth.creatingAccount') : t('nav.createAccount')}
           </button>
         </form>
       )}
 
       <p className="mt-6 text-center text-sm text-[#486581]">
-        Already have an account?{' '}
+        {t('auth.alreadyHaveAccount')}{' '}
         <Link href="/login" className="font-semibold text-teal-800 hover:underline">
-          Log in
+          {t('nav.login')}
         </Link>
       </p>
     </div>

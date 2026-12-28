@@ -22,6 +22,7 @@ import {
   EMERGENCY_DIRECTORIES,
 } from '@/lib/domain/emergency-numbers';
 import { PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface AssistantLink {
   label: string;
@@ -85,6 +86,7 @@ export function AssistantClient({
   profileName: string;
   timeZone: string;
 }) {
+  const { t, locale } = useI18n();
   const [countryCode, setCountryCode] = useState('IN');
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -116,7 +118,7 @@ export function AssistantClient({
       const res = await fetch('/api/assistant', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text, countryCode }),
+        body: JSON.stringify({ message: text, countryCode, locale }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data) {
@@ -156,18 +158,17 @@ export function AssistantClient({
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Personal Assistant"
-        title="MediNexora Assistant"
+        eyebrow={t('assistant.eyebrow')}
+        title={t('assistant.title')}
         description={
           <>
-            Retrieving records for <strong>{profileName}</strong> ({timeZone}). Your questions and
-            medical records stay inside MediNexora — never sent to external AI providers.
+            <strong>{profileName}</strong> ({timeZone}). {t('assistant.privacyNote')}
           </>
         }
         actions={
           <div className="flex items-center gap-2 rounded-xl border border-[#d9d2c5] bg-white px-3 py-1.5">
             <label htmlFor="assistant-country" className="text-[11px] font-semibold text-[#486581]">
-              Emergency country
+              {t('assistant.emergencyCountry')}
             </label>
             <select
               id="assistant-country"
@@ -189,7 +190,7 @@ export function AssistantClient({
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-2xl border border-[#e4dfd5] bg-white p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-teal-800">
-            1. Your Records
+            {t('assistant.role1Title')}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-[#486581]">
             Next appointment, medicine reminders, active schedules, and folder/report search.
@@ -197,7 +198,7 @@ export function AssistantClient({
         </div>
         <div className="rounded-2xl border border-[#e4dfd5] bg-white p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-[#102a43]">
-            2. Website Guide
+            {t('assistant.role2Title')}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-[#486581]">
             Step-by-step instructions and troubleshooting for uploads, reminders, 2FA, and sharing.
@@ -205,7 +206,7 @@ export function AssistantClient({
         </div>
         <div className="rounded-2xl border border-amber-200 bg-amber-50/70 p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-amber-900">
-            3. Safety Boundary
+            {t('assistant.role3Title')}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-amber-950">
             Never diagnoses or prescribes medicines. Urgent symptoms immediately show emergency numbers.
@@ -396,7 +397,7 @@ export function AssistantClient({
           {busy && (
             <div className="flex items-center gap-2 text-xs text-[#486581]">
               <Bot className="h-4 w-4 animate-pulse text-teal-700" aria-hidden="true" />
-              Checking your MediNexora records...
+              {t('assistant.checking')}
             </div>
           )}
           <div ref={bottomRef} />
@@ -419,7 +420,7 @@ export function AssistantClient({
               value={input}
               onChange={(e) => setInput(e.target.value)}
               maxLength={500}
-              placeholder="Ask about your appointments, reminders, folders, or how to use MediNexora..."
+              placeholder={t('assistant.inputPlaceholder')}
               className="flex-1 rounded-xl border border-[#d9d2c5] bg-white px-4 py-2.5 text-sm text-[#102a43] placeholder:text-[#829ab1]"
             />
             <button
@@ -428,12 +429,12 @@ export function AssistantClient({
               className="inline-flex items-center gap-1.5 rounded-xl bg-[#102a43] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#1d3e5e] disabled:opacity-50"
             >
               <Send className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Send</span>
+              <span className="hidden sm:inline">{t('common.send')}</span>
             </button>
           </div>
           <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#627d98]">
             <Lock className="h-3 w-3" aria-hidden="true" />
-            Private on-server retrieval under Row Level Security. Not a substitute for medical advice.
+            {t('assistant.privacyNote')}
           </p>
         </form>
       </div>

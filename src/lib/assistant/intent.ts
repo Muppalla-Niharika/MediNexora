@@ -4,6 +4,13 @@ import {
   isOutOfScopeDiscoveryMessage,
   isPromptInjectionOrCrossUserAttempt,
 } from './safety';
+import {
+  MULTILINGUAL_APPT_TERMS,
+  MULTILINGUAL_FOLDER_TERMS,
+  MULTILINGUAL_GREETING_TERMS,
+  MULTILINGUAL_REMINDER_TERMS,
+  MULTILINGUAL_TOMORROW_TERMS,
+} from './multilingual';
 import { matchWebsiteGuide, type GuideEntry } from './website-guide';
 
 export type AssistantIntent =
@@ -132,7 +139,10 @@ export function parseAssistantIntent(rawMessage: string): AssistantIntent {
   }
 
   // 3. Greeting / help overview
-  if (/^(hi|hello|hey|good\s+(morning|afternoon|evening)|help|what\s+can\s+you\s+do)[!.?]*$/i.test(msg)) {
+  if (
+    /^(hi|hello|hey|good\s+(morning|afternoon|evening)|help|what\s+can\s+you\s+do)[!.?]*$/i.test(msg) ||
+    MULTILINGUAL_GREETING_TERMS.some((g) => msg.trim().toLowerCase() === g.toLowerCase())
+  ) {
     return { kind: 'greeting_or_help' };
   }
 
@@ -175,6 +185,12 @@ export function parseAssistantIntent(rawMessage: string): AssistantIntent {
   if (/\b(next|upcoming|earliest|nearest)\s+(hospital\s+|doctor\s+)?(appointment|visit)\b/i.test(lower)) {
     return { kind: 'next_appointment' };
   }
+  if (MULTILINGUAL_APPT_TERMS.some((t) => msg.includes(t))) {
+    if (MULTILINGUAL_TOMORROW_TERMS.some((t) => msg.includes(t))) {
+      return { kind: 'upcoming_appointments', scope: 'tomorrow' };
+    }
+    return { kind: 'next_appointment' };
+  }
   if (/\b(appointment|appointments|visits)\b/i.test(lower)) {
     if (/\btoday\b/i.test(lower)) return { kind: 'upcoming_appointments', scope: 'today' };
     if (/\btomorrow\b/i.test(lower)) return { kind: 'upcoming_appointments', scope: 'tomorrow' };
@@ -186,6 +202,12 @@ export function parseAssistantIntent(rawMessage: string): AssistantIntent {
 
   // 7. Personal data queries — medicine reminders
   if (/\bnext\s+(medicine|medication|pill|tablet|dose)\s*(reminder|schedule)?\b/i.test(lower) || /\bwhen\s+(is|are)\s+my\s+next\s+(medicine|medication|reminder|dose)\b/i.test(lower)) {
+    return { kind: 'next_medicine_reminder' };
+  }
+  if (MULTILINGUAL_REMINDER_TERMS.some((t) => msg.includes(t))) {
+    if (MULTILINGUAL_TOMORROW_TERMS.some((t) => msg.includes(t))) {
+      return { kind: 'reminders_for_day', dayOffset: 1, weekday: null, label: 'tomorrow' };
+    }
     return { kind: 'next_medicine_reminder' };
   }
   if (/\b(reminder|reminders|medicine|medicines|medication|medications|dose|doses|pill|pills|tablet|tablets)\b/i.test(lower)) {
@@ -209,6 +231,9 @@ export function parseAssistantIntent(rawMessage: string): AssistantIntent {
   }
 
   // 8. Personal data queries — folder & medical document search
+  if (MULTILINGUAL_FOLDER_TERMS.some((t) => msg.includes(t))) {
+    return { kind: 'search_records', query: '' };
+  }
   if (
     /\b(find|show|where|search|locate|open|list)\b.*\b(folder|folders|file|files|report|reports|prescription|prescriptions|scan|scans|document|documents|record|records|blood|x-?ray|mri|test|tests)\b/i.test(
       lower,

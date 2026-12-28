@@ -9,6 +9,7 @@ import {
 } from '@/lib/actions/notifications';
 import { LIFESTYLE_CATEGORIES } from '@/lib/domain/lifestyle-messages';
 import { PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface Prefs {
   push_enabled: boolean;
@@ -72,6 +73,7 @@ export function NotificationsClient({
   timeZone?: string;
 }) {
   const router = useRouter();
+  const { t } = useI18n();
   const [p, setP] = useState<Prefs>(initialPrefs);
   const [pushSubscribed, setPushSubscribed] = useState(hasActivePushSub);
   const [msg, setMsg] = useState('');
@@ -167,8 +169,8 @@ export function NotificationsClient({
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow="Alerts & Delivery"
-        title="Notifications & Daily Check-Ins"
+        eyebrow={t('notifications.eyebrow')}
+        title={t('notifications.title')}
         description="Manage Web Push alerts for medicine and appointment reminders separately from optional lifestyle and friendly messages."
       />
 
@@ -215,12 +217,12 @@ export function NotificationsClient({
                   <Bell className="h-4 w-4" /> Send test alert
                 </button>
                 <button type="button" onClick={disablePush} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium">
-                  <BellOff className="h-4 w-4" /> Disable on this device
+                  <BellOff className="h-4 w-4" /> {t('notifications.disablePush')}
                 </button>
               </>
             ) : (
               <button type="button" onClick={enablePush} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white">
-                <Bell className="h-4 w-4" /> Enable Web Push notifications
+                <Bell className="h-4 w-4" /> {t('notifications.enablePush')}
               </button>
             )}
           </div>
@@ -380,13 +382,13 @@ export function NotificationsClient({
           disabled={busy}
           className="mnx-btn-primary px-6"
         >
-          {busy ? 'Saving...' : 'Save notification preferences'}
+          {busy ? t('common.working') : t('notifications.savePrefs')}
         </button>
       </form>
 
       {/* In-App Notification Inbox */}
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-base font-semibold text-slate-900">Recent Notifications</h2>
+        <h2 className="text-base font-semibold text-slate-900">{t('notifications.recentHeading')}</h2>
         {inbox.length === 0 ? (
           <p className="mt-2 text-sm text-slate-500">No notifications yet.</p>
         ) : (
@@ -414,7 +416,7 @@ export function NotificationsClient({
                     }}
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700"
                   >
-                    <Check className="h-3.5 w-3.5" /> Mark read
+                    <Check className="h-3.5 w-3.5" /> {t('notifications.markRead')}
                   </button>
                 )}
               </li>

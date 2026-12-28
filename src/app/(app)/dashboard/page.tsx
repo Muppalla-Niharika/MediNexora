@@ -15,6 +15,8 @@ import {
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { calculateExactAge } from '@/lib/domain/age';
+import { getServerI18n } from '@/lib/i18n/server';
+import { formatLocaleDateTime } from '@/lib/i18n/locales';
 import {
   EmptyState,
   SectionCard,
@@ -29,6 +31,7 @@ export default async function DashboardPage() {
   const auth = await getActiveAuthContext();
   if (!auth) return null;
 
+  const { locale, t } = await getServerI18n();
   const admin = createAdminClient();
   const { data: account } = await admin
     .from('accounts')
@@ -104,7 +107,7 @@ export default async function DashboardPage() {
       .eq('status', 'active')
       .limit(4),
     admin
-      .from('notifications')
+      .from('in_app_notifications')
       .select('id, category, title, body, read_at, created_at')
       .eq('user_id', auth.userId)
       .order('created_at', { ascending: false })
@@ -206,11 +209,10 @@ export default async function DashboardPage() {
               )}
             </div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-              Welcome, {profile?.full_name ?? 'Patient'}
+              {t('dashboard.welcome', { name: profile?.full_name ?? 'Patient' })}
             </h1>
             <p className="max-w-xl text-sm text-slate-300">
-              Never lose a report, never miss a dose. Your time zone is set to{' '}
-              <strong className="text-white">{userTimeZone}</strong>.
+              {t('nav.tagline')} {t('dashboard.timezoneInfo', { timezone: userTimeZone })}
             </p>
           </div>
 
@@ -220,28 +222,28 @@ export default async function DashboardPage() {
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-teal-500 px-4 py-2 text-sm font-semibold text-[#0b1f33] transition hover:bg-teal-400"
             >
               <FolderHeart className="h-4 w-4" aria-hidden="true" />
-              Open Folders
+              {t('dashboard.openFolders')}
             </Link>
             <Link
               href="/assistant"
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/25 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-white/20"
             >
               <MessageSquare className="h-4 w-4" aria-hidden="true" />
-              Ask Assistant
+              {t('dashboard.askAssistant')}
             </Link>
             <Link
               href="/emergency-card"
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2 text-sm font-semibold text-white transition hover:bg-white/15"
             >
               <QrCode className="h-4 w-4" aria-hidden="true" />
-              Emergency Card
+              {t('dashboard.emergencyCard')}
             </Link>
             <Link
               href="/emergency"
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl border border-red-300/40 bg-red-500/20 px-3.5 py-2 text-sm font-semibold text-red-100 transition hover:bg-red-500/30"
             >
               <PhoneCall className="h-4 w-4" aria-hidden="true" />
-              Emergency
+              {t('nav.emergencyShort')}
             </Link>
           </div>
         </div>
@@ -250,25 +252,25 @@ export default async function DashboardPage() {
       {/* Primary Operational Panels — real backend data prioritized first */}
       <div className="grid gap-5 lg:grid-cols-3">
         <SectionCard
-          title="Today's Medicine Reminders"
-          description="Active prescribed schedules"
+          title={t('dashboard.todaysMeds')}
+          description={t('medicines.eyebrow')}
           action={
             <Link
               href="/medicines"
               className="text-xs font-semibold text-teal-800 hover:underline"
             >
-              Manage
+              {t('common.manage')}
             </Link>
           }
         >
           {!activeMeds || activeMeds.length === 0 ? (
             <EmptyState
               icon={Pill}
-              title="No active reminders"
-              description="Add only medicines and dosages prescribed by your doctor."
+              title={t('dashboard.noReminders')}
+              description={t('medicines.empty')}
               action={
                 <Link href="/medicines" className="mnx-btn-primary text-xs">
-                  Add medicine
+                  {t('medicines.addMedicine')}
                 </Link>
               }
             />
@@ -281,7 +283,7 @@ export default async function DashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold text-[#102a43]">{m.name}</p>
-                    <StatusBadge tone="teal">Active</StatusBadge>
+                    <StatusBadge tone="teal">{t('common.active')}</StatusBadge>
                   </div>
                   <p className="mt-1 text-xs text-[#486581]">
                     {m.dosage} · {(m.times_of_day as string[]).join(', ')}
@@ -293,25 +295,25 @@ export default async function DashboardPage() {
         </SectionCard>
 
         <SectionCard
-          title="Upcoming Appointments"
-          description="Displayed in your account time zone"
+          title={t('dashboard.upcomingAppts')}
+          description={userTimeZone}
           action={
             <Link
               href="/appointments"
               className="text-xs font-semibold text-teal-800 hover:underline"
             >
-              View all
+              {t('common.viewAll')}
             </Link>
           }
         >
           {!recentAppts || recentAppts.length === 0 ? (
             <EmptyState
               icon={CalendarClock}
-              title="No upcoming visits yet"
-              description="Add hospital visits and keep reminders separate from medicine alerts."
+              title={t('dashboard.noAppointments')}
+              description={t('appointments.empty')}
               action={
                 <Link href="/appointments" className="mnx-btn-primary text-xs">
-                  Add appointment
+                  {t('appointments.addAppointment')}
                 </Link>
               }
             />
@@ -324,15 +326,11 @@ export default async function DashboardPage() {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-semibold text-[#102a43]">{a.hospital_name}</p>
-                    <StatusBadge tone="navy">Upcoming</StatusBadge>
+                    <StatusBadge tone="navy">{t('common.upcoming')}</StatusBadge>
                   </div>
                   <p className="mt-1 text-xs text-[#486581]">{a.reason}</p>
                   <p className="mt-2 text-xs font-semibold text-teal-800">
-                    {new Date(a.appointment_at).toLocaleString('en-IN', {
-                      timeZone: userTimeZone,
-                      dateStyle: 'medium',
-                      timeStyle: 'short',
-                    })}{' '}
+                    {formatLocaleDateTime(a.appointment_at, locale, userTimeZone)}{' '}
                     <span className="font-normal text-[#627d98]">({userTimeZone})</span>
                   </p>
                 </li>
@@ -342,25 +340,25 @@ export default async function DashboardPage() {
         </SectionCard>
 
         <SectionCard
-          title="Recent Notifications"
-          description="Alerts, refill updates & inbox"
+          title={t('dashboard.recentNotifications')}
+          description={t('notifications.eyebrow')}
           action={
             <Link
               href="/notifications"
               className="text-xs font-semibold text-teal-800 hover:underline"
             >
-              Open inbox
+              {t('common.open')}
             </Link>
           }
         >
           {!recentNotifications || recentNotifications.length === 0 ? (
             <EmptyState
               icon={Bell}
-              title="All caught up"
-              description="Reminder delivery status, refill notices, and updates appear here."
+              title={t('dashboard.allCaughtUp')}
+              description={t('notifications.title')}
               action={
                 <Link href="/notifications" className="mnx-btn-secondary text-xs">
-                  Notification settings
+                  {t('nav.notifications')}
                 </Link>
               }
             />

@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Laptop, Smartphone } from 'lucide-react';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface ActiveDevice {
   id: string;
@@ -16,6 +17,7 @@ interface ActiveDevice {
 
 export default function DeviceLimitPage() {
   const router = useRouter();
+  const { t, formatDateTime } = useI18n();
   const [devices, setDevices] = useState<ActiveDevice[]>([]);
   const [newLabel, setNewLabel] = useState('');
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,7 @@ export default function DeviceLimitPage() {
   return (
     <div className="w-full max-w-lg rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
       <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">
-        Maximum of 2 active devices reached
+        {t('auth.deviceLimitTitle')}
       </h1>
       <p className="mt-2 text-sm leading-relaxed text-[#486581]">
         Your MediNexora account allows any <strong>two active devices</strong> simultaneously (for
@@ -95,7 +97,7 @@ export default function DeviceLimitPage() {
                   <div>
                     <p className="font-semibold text-[#102a43]">{d.device_label}</p>
                     <p className="text-xs text-[#486581]">
-                      Active · Last seen {new Date(d.last_active_at).toLocaleString('en-IN')} (
+                      {t('common.active')} · {formatDateTime(d.last_active_at)} (
                       {Intl.DateTimeFormat().resolvedOptions().timeZone})
                     </p>
                   </div>

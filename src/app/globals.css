@@ -171,6 +171,65 @@ body {
   opacity: 0.6;
 }
 
+/* Multilingual Unicode Indic, Ol Chiki, Meitei Mayek & Perso-Arabic font stacks (CSP font-src 'self') */
+html[data-script="devanagari"] body {
+  font-family: "Nirmala UI", "Noto Sans Devanagari", "Kohinoor Devanagari", "Mangal", var(--font-inter), sans-serif;
+}
+html[data-script="bengali"] body {
+  font-family: "Nirmala UI", "Noto Sans Bengali", "Bangla Sangam MN", "Vrinda", var(--font-inter), sans-serif;
+}
+html[data-script="gujarati"] body {
+  font-family: "Nirmala UI", "Noto Sans Gujarati", "Gujarati Sangam MN", "Shruti", var(--font-inter), sans-serif;
+}
+html[data-script="gurmukhi"] body {
+  font-family: "Nirmala UI", "Noto Sans Gurmukhi", "Gurmukhi MN", "Raavi", var(--font-inter), sans-serif;
+}
+html[data-script="kannada"] body {
+  font-family: "Nirmala UI", "Noto Sans Kannada", "Kannada Sangam MN", "Tunga", var(--font-inter), sans-serif;
+}
+html[data-script="malayalam"] body {
+  font-family: "Nirmala UI", "Noto Sans Malayalam", "Malayalam Sangam MN", "Kartika", var(--font-inter), sans-serif;
+}
+html[data-script="odia"] body {
+  font-family: "Nirmala UI", "Noto Sans Oriya", "Oriya Sangam MN", "Kalinga", var(--font-inter), sans-serif;
+}
+html[data-script="tamil"] body {
+  font-family: "Nirmala UI", "Noto Sans Tamil", "Tamil Sangam MN", "Latha", var(--font-inter), sans-serif;
+}
+html[data-script="telugu"] body {
+  font-family: "Nirmala UI", "Noto Sans Telugu", "Telugu Sangam MN", "Gautami", var(--font-inter), sans-serif;
+}
+html[data-script="arabic"] body {
+  font-family: "Segoe UI", "Noto Nastaliq Urdu", "Noto Naskh Arabic", "Geeza Pro", "Jameel Noori Nastaleeq", "Tahoma", var(--font-inter), sans-serif;
+  line-height: 1.75;
+}
+html[data-script="ol-chiki"] body {
+  font-family: "Nirmala UI", "Noto Sans Ol Chiki", "Segoe UI", var(--font-inter), sans-serif;
+}
+html[data-script="meetei-mayek"] body {
+  font-family: "Nirmala UI", "Noto Sans Meetei Mayek", "Segoe UI", var(--font-inter), sans-serif;
+}
+
+/* Right-to-left (Urdu, Kashmiri, Sindhi) layout mirroring */
+html[dir="rtl"] .mnx-sidebar {
+  left: auto;
+  right: 0;
+}
+@media (min-width: 1024px) {
+  html[dir="rtl"] .mnx-main-offset {
+    padding-left: 0;
+    padding-right: 17rem;
+  }
+}
+html[dir="rtl"] input[type="email"],
+html[dir="rtl"] input[type="tel"],
+html[dir="rtl"] input[type="url"],
+html[dir="rtl"] input[type="date"],
+html[dir="rtl"] input[type="time"] {
+  direction: ltr;
+  text-align: right;
+}
+
 /* Crisp print stylesheet for Medical Summary -> Save as PDF */
 @media print {
   @page {

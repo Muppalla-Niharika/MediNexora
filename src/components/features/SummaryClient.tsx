@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CalendarClock, Download, FileText, Lock, Printer } from 'lucide-react';
 import { PageHeader } from '@/components/ui/primitives';
+import { useI18n } from '@/components/i18n/I18nProvider';
 
 interface AppointmentItem {
   id: string;
@@ -51,6 +52,7 @@ export function SummaryClient({
   appointments: AppointmentItem[];
   reports: ReportItem[];
 }) {
+  const { t } = useI18n();
   const [includeDemographics, setIncludeDemographics] = useState(true);
   const [includeAllergies, setIncludeAllergies] = useState(true);
   const [includeConditions, setIncludeConditions] = useState(true);
@@ -120,8 +122,8 @@ export function SummaryClient({
     <div className="space-y-6">
       <div className="no-print">
         <PageHeader
-          eyebrow="Doctor Visit Preparation"
-          title="Doctor Visit Summary PDF"
+          eyebrow={t('summary.eyebrow')}
+          title={t('summary.title')}
           description="Choose exactly what to include in your downloadable PDF. Private experience notes stay excluded unless you explicitly enable them."
           actions={
             <div className="flex flex-wrap gap-2">
@@ -132,7 +134,7 @@ export function SummaryClient({
                 className="inline-flex items-center gap-2 rounded-xl bg-[#102a43] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#1d3e5e] disabled:opacity-60"
               >
                 <Download className="h-4 w-4" aria-hidden="true" />
-                {busy ? 'Generating PDF...' : 'Download PDF'}
+                {busy ? t('common.working') : t('summary.downloadPdf')}
               </button>
               <button
                 type="button"
@@ -140,7 +142,7 @@ export function SummaryClient({
                 className="inline-flex items-center gap-2 rounded-xl border border-[#d9d2c5] bg-white px-4 py-2.5 text-sm font-semibold text-[#102a43] hover:bg-[#f1ede6]"
               >
                 <Printer className="h-4 w-4" aria-hidden="true" />
-                Print
+                {t('common.print')}
               </button>
             </div>
           }

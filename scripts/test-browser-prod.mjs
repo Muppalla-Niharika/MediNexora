@@ -221,7 +221,7 @@ try {
   const tzCheck = await send('Runtime.evaluate', {
     expression: `(() => {
       const tzEls = document.querySelectorAll('#timezone');
-      const selects = document.querySelectorAll('select');
+      const selects = document.querySelectorAll('main select');
       if (tzEls.length !== 1 || selects.length !== 1) {
         return { ok: false, count: tzEls.length, selectCount: selects.length };
       }
