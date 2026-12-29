@@ -80,7 +80,12 @@ self.addEventListener('push', (event) => {
         title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title : payload.title,
         body: typeof parsed.body === 'string' && parsed.body.trim() ? parsed.body : payload.body,
         tag: typeof parsed.tag === 'string' && parsed.tag.trim() ? parsed.tag : payload.tag,
-        url: typeof parsed.url === 'string' && parsed.url.startsWith('/') ? parsed.url : '/dashboard',
+        url:
+          typeof parsed.url === 'string' &&
+          parsed.url.startsWith('/') &&
+          !parsed.url.startsWith('//')
+            ? parsed.url
+            : '/dashboard',
       };
     } catch {
       const text = event.data.text();

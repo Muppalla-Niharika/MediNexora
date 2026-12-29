@@ -121,9 +121,10 @@ Copy values into `.env.local` (for local dev) and **Vercel Environment Variables
    npx.cmd supabase functions deploy dispatch-notifications --no-verify-jwt
    ```
 3. **Vault secrets can be added either BEFORE or AFTER migrations:**
-   - Add them in the database Vault (replace placeholders):
+   - Add them in the database Vault (note: `edge_function_url` is already stored on `ljoslbulmcrpjrdzvwoz`; only `cron_dispatch_secret` remains):
      ```sql
-     select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co/functions/v1/dispatch-notifications', 'edge_function_url');
+     -- Already configured on ljoslbulmcrpjrdzvwoz (skip if present):
+     -- select vault.create_secret('https://YOUR_PROJECT_REF.supabase.co/functions/v1/dispatch-notifications', 'edge_function_url');
      select vault.create_secret('<YOUR_CRON_DISPATCH_SECRET>', 'cron_dispatch_secret');
      ```
    - If you added Vault secrets **after** running migrations, explicitly schedule the two jobs safely (idempotent — unschedules existing copies first):
