@@ -15,6 +15,7 @@ import path from 'node:path';
 import readline from 'node:readline/promises';
 import pg from 'pg';
 import { createClient } from '@supabase/supabase-js';
+import { pgConnectionConfig } from './pg-connection.mjs';
 
 pg.types.setTypeParser(1082, (v) => v);
 pg.types.setTypeParser(1114, (v) => v);
@@ -125,7 +126,7 @@ if (dbEncPath) {
       }
     }
 
-    const client = new pg.Client({ connectionString: dbUrl });
+    const client = new pg.Client(pgConnectionConfig(dbUrl));
     await client.connect();
     try {
       // Refuse ANY non-empty target database!

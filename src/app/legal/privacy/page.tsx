@@ -32,8 +32,8 @@ export default async function PrivacyPage() {
             date of birth, gender, blood group, optional phone number), emergency contacts, allergies,
             optional guardian-managed dependent profiles for minors aged 0–17, uploaded medical
             documents (PDF, JPG, JPEG, PNG, WebP), folders, notes, medicine reminders, appointments,
-            active device session metadata, notification preferences, and the names and emails of any
-            caregivers you add.
+            active device session metadata, notification preferences, and the name,
+            relationship, email address, and phone number of any caregivers you add.
           </p>
           <p className="text-sm leading-relaxed">
             We also keep technical details needed for security: your IP address, held for about one
@@ -81,7 +81,8 @@ export default async function PrivacyPage() {
             Deleted files and folders remain in your Recycle Bin for 30 days so you can restore or
             download them, after which automated cleanup removes both the stored file and database
             record. When you permanently delete your account, your profile, records, files, active
-            sessions, and notification subscriptions are deleted permanently and cannot be restored.
+            sessions, and notification subscriptions are deleted from the live service, and you cannot
+            undo this.
             Some activity log entries that no longer show your name or email may remain. An encrypted
             backup made before you deleted your account may still contain your data until that backup
             is removed.

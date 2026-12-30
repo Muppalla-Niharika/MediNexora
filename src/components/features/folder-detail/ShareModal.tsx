@@ -88,7 +88,7 @@ export function ShareDocumentsModal({
                 {copied ? 'Copied!' : 'Copy link'}
               </button>
               <a
-                href={`https://wa.me/?text=${encodeURIComponent(`Private medical records shared via Medinexora: ${createdShareUrl}`)}`}
+                href={`https://wa.me/?text=${encodeURIComponent(`Private medical records shared via MediNexora: ${createdShareUrl}`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-sm font-medium text-emerald-900 hover:bg-emerald-100"

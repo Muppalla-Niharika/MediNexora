@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
   const supabase = await createServerSupabase();
   const { data, error } = await supabase.auth.mfa.enroll({
     factorType: 'totp',
-    friendlyName: 'Medinexora Authenticator',
+    friendlyName: 'MediNexora Authenticator',
   });
 
   if (error || !data) {

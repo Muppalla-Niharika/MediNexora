@@ -74,7 +74,7 @@ export async function POST(request: NextRequest) {
     if (!qc.allowed) {
       const msg =
         qc.reason === 'global_quota_reached'
-          ? 'Medinexora storage capacity is currently full. New uploads are temporarily paused to prevent unexpected charges.'
+          ? 'MediNexora storage capacity is currently full. New uploads are temporarily paused to prevent unexpected charges.'
           : 'Your account’s 50 MB shared storage pool is full. Permanently delete unused files from your Recycle Bin to free up space.';
       return NextResponse.json({ error: msg }, { status: 507 });
     }

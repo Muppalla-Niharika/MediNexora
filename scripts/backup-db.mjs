@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import pg from 'pg';
+import { pgConnectionConfig } from './pg-connection.mjs';
 
 // Preserve DATE (1082), TIMESTAMP (1114), and TIMESTAMPTZ (1184) verbatim!
 pg.types.setTypeParser(1082, (v) => v);
@@ -74,7 +75,7 @@ function projectRows(rows, cols) {
   });
 }
 
-const client = new pg.Client({ connectionString: dbUrl });
+const client = new pg.Client(pgConnectionConfig(dbUrl));
 await client.connect();
 
 const tables = {};

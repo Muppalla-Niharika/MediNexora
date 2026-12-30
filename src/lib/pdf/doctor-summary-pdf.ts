@@ -98,10 +98,10 @@ function wrapText(text: string, font: PDFFont, fontSize: number, maxWidth: numbe
  */
 export async function buildDoctorSummaryPdf(input: SummaryPdfInput): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
-  pdf.setTitle(`Medinexora Doctor Visit Summary - ${sanitizePdfText(input.patientName)}`);
-  pdf.setAuthor('Medinexora');
+  pdf.setTitle(`MediNexora Doctor Visit Summary - ${sanitizePdfText(input.patientName)}`);
+  pdf.setAuthor('MediNexora');
   pdf.setSubject('Patient-entered Doctor Visit Summary');
-  pdf.setCreator('Medinexora');
+  pdf.setCreator('MediNexora');
 
   const regular = await pdf.embedFont(StandardFonts.Helvetica);
   const bold = await pdf.embedFont(StandardFonts.HelveticaBold);
@@ -260,7 +260,7 @@ export async function buildDoctorSummaryPdf(input: SummaryPdfInput): Promise<Uin
   if (input.selectedReports.length > 0) {
     drawSectionHeading(`Referenced Medical Reports (${input.selectedReports.length})`);
     drawParagraph(
-      'File contents remain private inside Medinexora and are never published to public URLs. Use a private temporary sharing link if the doctor needs file downloads.',
+      'File contents remain private inside MediNexora and are never published to public URLs. Use a private temporary sharing link if the doctor needs file downloads.',
       { size: 8, color: SLATE, gap: 4 },
     );
     for (const rep of input.selectedReports) {
@@ -307,7 +307,7 @@ export async function buildDoctorSummaryPdf(input: SummaryPdfInput): Promise<Uin
   y -= 8;
   page.drawRectangle({ x: MARGIN, y: y - 40, width: CONTENT_W, height: 42, color: AMBER_BG, borderColor: rgb(0.92, 0.78, 0.45), borderWidth: 0.75 });
   const noticeText =
-    'Important notice: This summary contains patient-entered (or guardian-entered) information organized in Medinexora. It has not been independently verified by a clinic or hospital and should be confirmed by a qualified healthcare professional before making clinical decisions.';
+    'Important notice: This summary contains patient-entered (or guardian-entered) information organized in MediNexora. It has not been independently verified by a clinic or hospital and should be confirmed by a qualified healthcare professional before making clinical decisions.';
   const noticeLines = wrapText(noticeText, regular, 7.6, CONTENT_W - 16);
   let ny = y - 12;
   for (const line of noticeLines.slice(0, 3)) {
@@ -318,7 +318,7 @@ export async function buildDoctorSummaryPdf(input: SummaryPdfInput): Promise<Uin
   // Page numbers footer
   pages.forEach((p, idx) => {
     p.drawText(
-      `Medinexora Patient Summary  |  ${sanitizePdfText(input.patientId)}  |  Page ${idx + 1} of ${pages.length}`,
+      `MediNexora Patient Summary  |  ${sanitizePdfText(input.patientId)}  |  Page ${idx + 1} of ${pages.length}`,
       {
         x: MARGIN,
         y: 22,

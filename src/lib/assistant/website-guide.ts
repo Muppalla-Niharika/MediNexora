@@ -24,7 +24,7 @@ export const WEBSITE_GUIDE_ENTRIES: GuideEntry[] = [
     keywords: ['create', 'new', 'add', 'make', 'folder', 'subfolder', 'hospital', 'organize', 'organise'],
     phrases: ['create a folder', 'new folder', 'add a folder', 'make folder', 'create subfolder', 'organize reports'],
     summary:
-      'Medinexora organizes records in up to two levels: Health Issue Folder → Hospital / Visit Subfolder → Medical Files.',
+      'MediNexora organizes records in up to two levels: Health Issue Folder → Hospital / Visit Subfolder → Medical Files.',
     steps: [
       'Open Medical Folders from the navigation menu.',
       'Click "New health folder".',
@@ -150,7 +150,7 @@ export const WEBSITE_GUIDE_ENTRIES: GuideEntry[] = [
       'Click "Enable Web Push notifications" and allow browser permission when prompted.',
       'Use "Send test alert" to check whether your device accepts push alerts.',
       'Toggle medicine reminders, appointment reminders, lock-screen detail privacy (recommended OFF), and optional lifestyle/funny reminders separately.',
-      'Troubleshooting: On iPhone/iPad (iOS 16.4+), Web Push works only after adding Medinexora to your Home Screen via Safari. On Android, aggressive battery-saver settings (Xiaomi, Oppo, Vivo, Realme, Samsung) can pause background alerts.',
+      'Troubleshooting: On iPhone/iPad (iOS 16.4+), Web Push works only after adding MediNexora to your Home Screen via Safari. On Android, aggressive battery-saver settings (Xiaomi, Oppo, Vivo, Realme, Samsung) can pause background alerts.',
     ],
     links: [{ label: 'Open Notifications', href: '/notifications' }],
   },

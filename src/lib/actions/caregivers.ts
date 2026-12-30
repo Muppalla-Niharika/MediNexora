@@ -261,7 +261,7 @@ export async function checkCaregiverEscalationsAction(profileId: string) {
     status: 'queued',
     reason: c.reason,
     scheduled_for: c.scheduledFor,
-    delivery_note: 'Queued in MediNexora — external email/SMS delivery requires live notification setup.',
+    delivery_note: 'Queued in MediNexora. External email/SMS delivery requires live notification setup.',
   }));
 
   const { error } = await admin.from('caregiver_escalation_events').insert(rows);
