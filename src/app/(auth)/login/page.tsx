@@ -13,6 +13,7 @@ function LoginForm() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -53,6 +54,7 @@ function LoginForm() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || 'Could not log in right now. Please try again.');
+        setTurnstileReset((n) => n + 1);
         return;
       }
       if (data.status === 'mfa_required') {
@@ -75,6 +77,7 @@ function LoginForm() {
       router.refresh();
     } catch {
       setError('Network error. Please check your connection and try again.');
+      setTurnstileReset((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -279,7 +282,7 @@ function LoginForm() {
           />
         </div>
 
-        <TurnstileWidget onToken={handleToken} />
+        <TurnstileWidget onToken={handleToken} resetSignal={turnstileReset} />
 
         <button
           type="submit"

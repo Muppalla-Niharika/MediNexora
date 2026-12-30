@@ -15,6 +15,7 @@ export default function SignupPage() {
   const [dpdpConsent, setDpdpConsent] = useState(false);
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -53,11 +54,13 @@ export default function SignupPage() {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setError(data.error || 'Could not create account right now. Please try again.');
+        setTurnstileReset((n) => n + 1);
         return;
       }
       setSuccess(data.message);
     } catch {
       setError('Network error. Please try again.');
+      setTurnstileReset((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -190,7 +193,7 @@ export default function SignupPage() {
             </span>
           </label>
 
-          <TurnstileWidget onToken={handleToken} />
+          <TurnstileWidget onToken={handleToken} resetSignal={turnstileReset} />
 
           <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
             {loading ? t('auth.creatingAccount') : t('nav.createAccount')}

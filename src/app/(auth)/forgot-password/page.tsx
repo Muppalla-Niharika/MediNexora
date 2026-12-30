@@ -9,6 +9,7 @@ export default function ForgotPasswordPage() {
   const { t } = useI18n();
   const [email, setEmail] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -38,11 +39,13 @@ export default function ForgotPasswordPage() {
       const data = await res.json();
       if (!res.ok) {
         setError(data.error || 'Could not send reset email.');
+        setTurnstileReset((n) => n + 1);
         return;
       }
       setMessage(data.message);
     } catch {
       setError('Network error. Please try again.');
+      setTurnstileReset((n) => n + 1);
     } finally {
       setLoading(false);
     }
@@ -80,7 +83,7 @@ export default function ForgotPasswordPage() {
             className="mnx-input mt-1.5"
           />
         </div>
-        <TurnstileWidget onToken={handleToken} />
+        <TurnstileWidget onToken={handleToken} resetSignal={turnstileReset} />
         <button type="submit" disabled={loading} className="mnx-btn-primary w-full text-base">
           {loading ? t('common.loading') : t('auth.sendResetLink')}
         </button>

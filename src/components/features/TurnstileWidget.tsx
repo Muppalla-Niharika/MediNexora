@@ -14,8 +14,16 @@ declare global {
   }
 }
 
-export function TurnstileWidget({ onToken }: { onToken: (token: string) => void }) {
+export function TurnstileWidget({
+  onToken,
+  resetSignal = 0,
+}: {
+  onToken: (token: string) => void;
+  /** Increase after a failed submit: Turnstile tokens are single-use. */
+  resetSignal?: number;
+}) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<string | null>(null);
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? '';
 
   useEffect(() => {
@@ -24,7 +32,7 @@ export function TurnstileWidget({ onToken }: { onToken: (token: string) => void 
     const existing = document.querySelector('script[data-turnstile]');
     const renderWidget = () => {
       if (window.turnstile && containerRef.current && containerRef.current.childElementCount === 0) {
-        window.turnstile.render(containerRef.current, {
+        widgetIdRef.current = window.turnstile.render(containerRef.current, {
           sitekey: siteKey,
           callback: onToken,
           'expired-callback': () => onToken(''),
@@ -45,6 +53,12 @@ export function TurnstileWidget({ onToken }: { onToken: (token: string) => void 
     script.onload = renderWidget;
     document.head.appendChild(script);
   }, [siteKey, onToken]);
+
+  useEffect(() => {
+    if (resetSignal === 0 || !widgetIdRef.current) return;
+    onToken('');
+    window.turnstile?.reset(widgetIdRef.current);
+  }, [resetSignal, onToken]);
 
   if (!siteKey) return null;
   return <div ref={containerRef} className="my-2" />;
