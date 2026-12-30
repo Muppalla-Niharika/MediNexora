@@ -233,7 +233,13 @@ export async function startLocalPostgres() {
       },
       async pool(max = 12) {
         assertLocalDatabaseHost(host);
-        return new pg.Pool({ ...baseConfig, database: dbName, max });
+        const pool = new pg.Pool({ ...baseConfig, database: dbName, max });
+        // pool.end() can resolve before its sockets close; ignore only that late shutdown notice.
+        pool.on('error', (err) => {
+          if (pool.ending && err.code === '57P01') return;
+          throw err;
+        });
+        return pool;
       },
     };
   }
