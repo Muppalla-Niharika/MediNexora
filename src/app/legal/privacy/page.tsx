@@ -27,12 +27,18 @@ export default async function PrivacyPage() {
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-semibold text-slate-900">1. What Information We Collect</h2>
           <p className="text-sm leading-relaxed">
-            When you create a MediNexora account, we collect only the information you choose to enter:
+            When you create a MediNexora account, we collect the information you enter:
             account email address, hashed authentication credentials, patient profile details (name,
             date of birth, gender, blood group, optional phone number), emergency contacts, allergies,
             optional guardian-managed dependent profiles for minors aged 0–17, uploaded medical
             documents (PDF, JPG, JPEG, PNG, WebP), folders, notes, medicine reminders, appointments,
-            active device session metadata, and notification preferences.
+            active device session metadata, notification preferences, and the names and emails of any
+            caregivers you add.
+          </p>
+          <p className="text-sm leading-relaxed">
+            We also keep technical details needed for security: your IP address, held for about one
+            day to limit repeated attempts; a log of account activity such as logins and shares; and
+            basic device details when someone opens a link you shared.
           </p>
         </section>
 
@@ -76,8 +82,9 @@ export default async function PrivacyPage() {
             download them, after which automated cleanup removes both the stored file and database
             record. When you permanently delete your account, your profile, records, files, active
             sessions, and notification subscriptions are deleted permanently and cannot be restored.
-            If encrypted operational backups exist, they rotate out automatically; irreversible
-            deletion markers prevent deleted accounts from being unintentionally restored.
+            Some activity log entries that no longer show your name or email may remain. An encrypted
+            backup made before you deleted your account may still contain your data until that backup
+            is removed.
           </p>
         </section>
 

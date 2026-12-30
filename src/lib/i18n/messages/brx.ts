@@ -78,12 +78,12 @@ export const brxMsg: MessageDictionary = {
   'nav.childProfile': 'गथनि प्रोफाइल',
   'nav.myProfile': 'आंनि प्रोफाइल',
   'nav.lockerSubtitle': 'गावनि आरो नखरनि सावस्रि लकार',
-  'nav.tagline': 'जेबो रिपोर्ट दा गोमा, जेबो मुलि दा नागार।',
+  'nav.tagline': 'गासै रिपोर्टखौ दोनथुम। गासै मुलिखौ गोसोखां।',
 
   // Landing page
   'landing.badge': 'गावनि आरो नखरनि सावस्रि हेफाजाब थावनि',
-  'landing.heroTitleLine1': 'जेबो रिपोर्ट दा गोमा,',
-  'landing.heroTitleLine2': 'जेबो मुलि दा नागार।',
+  'landing.heroTitleLine1': 'गासै रिपोर्टखौ दोनथुम।',
+  'landing.heroTitleLine2': 'गासै मुलिखौ गोसोखां।',
   'landing.heroDescription':
     'MediNexora आ नोंथांनि प्रेस्क्रिप्सन, मेडिकल रिपोर्ट, एलार्जी, डाक्टर लोगो हमनाय आरो गोसो खांहोनायफोरखौ मोनसे गोजोन आरो गोथार थावनियाव लाखियो, गावनि आरो नखरनि थाखाय बानायनाय, आरो गोबां बैसो जानायफोरनि थाखायबो फोथायथाव आरो गोरलै।',
   'landing.ctaPrimary': 'नोंथांनि लकार दा',

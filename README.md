@@ -2,7 +2,7 @@
   <img src="public/images/medinexora-logo.png" alt="MediNexora — Health Vault" width="280" />
 
   <h1>MediNexora</h1>
-  <p><strong>Never lose a report, never miss a dose.</strong></p>
+  <p><strong>Keep every report. Remember every dose.</strong></p>
   <p>A privacy-first personal and family healthcare management platform built with Next.js App Router, TypeScript, and Supabase PostgreSQL with Row Level Security.</p>
 
   <p>

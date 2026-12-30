@@ -79,12 +79,12 @@ export const urMsg: MessageDictionary = {
   'nav.childProfile': 'بچے کا پروفائل',
   'nav.myProfile': 'میرا پروفائل',
   'nav.lockerSubtitle': 'ذاتی اور خاندانی طبی لاکر',
-  'nav.tagline': 'نہ کوئی رپورٹ کھوئے، نہ کوئی دوا چھوٹے۔',
+  'nav.tagline': 'ہر رپورٹ سنبھال کر رکھیں۔ دوا کی ہر خوراک یاد رکھیں۔',
 
   // Landing page
   'landing.badge': 'ذاتی اور خاندانی صحت کا پلیٹ فارم',
-  'landing.heroTitleLine1': 'نہ کوئی رپورٹ کھوئے،',
-  'landing.heroTitleLine2': 'نہ کوئی دوا چھوٹے۔',
+  'landing.heroTitleLine1': 'ہر رپورٹ سنبھال کر رکھیں۔',
+  'landing.heroTitleLine2': 'دوا کی ہر خوراک یاد رکھیں۔',
   'landing.heroDescription':
     'MediNexora آپ کے نسخے، طبی رپورٹس، الرجی، ڈاکٹر کی ملاقاتیں اور یاد دہانیاں ایک پرسکون اور محفوظ جگہ پر جمع کرتا ہے، افراد اور خاندانوں کے لیے، اور اتنا آسان کہ بزرگ بھی اعتماد کے ساتھ استعمال کر سکیں۔',
   'landing.ctaPrimary': 'اپنا لاکر بنائیں',

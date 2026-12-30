@@ -78,12 +78,12 @@ export const maiMsg: MessageDictionary = {
   'nav.childProfile': 'बच्चाक प्रोफाइल',
   'nav.myProfile': 'हमर प्रोफाइल',
   'nav.lockerSubtitle': 'व्यक्तिगत आ पारिवारिक स्वास्थ्य लॉकर',
-  'nav.tagline': 'न कोनो रिपोर्ट हेराए, न कोनो खुराक छूटे।',
+  'nav.tagline': 'प्रत्येक रिपोर्ट सम्हारि कऽ राखू। दवाइक प्रत्येक खुराक मोन राखू।',
 
   // Landing page
   'landing.badge': 'व्यक्तिगत आ पारिवारिक स्वास्थ्य मंच',
-  'landing.heroTitleLine1': 'न कोनो रिपोर्ट हेराए,',
-  'landing.heroTitleLine2': 'न कोनो खुराक छूटे।',
+  'landing.heroTitleLine1': 'प्रत्येक रिपोर्ट सम्हारि कऽ राखू।',
+  'landing.heroTitleLine2': 'दवाइक प्रत्येक खुराक मोन राखू।',
   'landing.heroDescription':
     'MediNexora अहाँक पर्ची, चिकित्सा रिपोर्ट, एलर्जी, डॉक्टरक भेंट-समय आ रिमाइंडर केँ एकटा शांत आ निजी स्थान पर एकत्रित रखैत अछि, ई व्यक्ति आ परिवारक लेल बनाओल गेल अछि आ बुजुर्ग लोकक लेल सेहो विश्वासक संग उपयोग करबाक लेल सरल अछि।',
   'landing.ctaPrimary': 'अपन लॉकर बनाउ',

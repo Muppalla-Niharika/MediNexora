@@ -79,7 +79,7 @@ export function BrandLogo({
                 inverted ? 'text-slate-300' : 'text-[#486581]'
               }`}
             >
-              Never lose a report. Never miss a dose.
+              Keep every report. Remember every dose.
             </span>
           )}
         </span>

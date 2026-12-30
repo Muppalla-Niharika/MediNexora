@@ -76,12 +76,12 @@ export const enIN = {
   'nav.childProfile': 'Child Profile',
   'nav.myProfile': 'My Profile',
   'nav.lockerSubtitle': 'Personal & Family Healthcare Locker',
-  'nav.tagline': 'Never lose a report, never miss a dose.',
+  'nav.tagline': 'Keep every report. Remember every dose.',
 
   // Landing page
   'landing.badge': 'Personal & Family Healthcare Platform',
-  'landing.heroTitleLine1': 'Never lose a report,',
-  'landing.heroTitleLine2': 'never miss a dose.',
+  'landing.heroTitleLine1': 'Keep every report.',
+  'landing.heroTitleLine2': 'Remember every dose.',
   'landing.heroDescription':
     'MediNexora brings your prescriptions, medical reports, allergies, appointments, and reminders into one calm, private place, designed for individuals and families, and simple enough for older adults to use with confidence.',
   'landing.ctaPrimary': 'Create your locker',

@@ -77,12 +77,12 @@ export const ksMsg: MessageDictionary = {
   'nav.childProfile': 'شُرِس پروفائل',
   'nav.myProfile': 'میون پروفائل',
   'nav.lockerSubtitle': 'ذٲتی تہٕ خانٛدانی صِحت لاکر',
-  'nav.tagline': 'کُنہِ رپورٹ مَہ رٲوِو، کُنہِ دَوا مَہ مِس کٔرِو۔',
+  'nav.tagline': 'پرٛیٚتھ رِپورٹ محفوظ تھٲوِو۔ دَواہٕچ پرٛیٚتھ خۄراک یاد تھٲوِو۔',
 
   // Landing page
   'landing.badge': 'ذٲتی تہٕ خانٛدانی صِحت پلیٹ فارم',
-  'landing.heroTitleLine1': 'کُنہِ رپورٹ مَہ رٲوِو،',
-  'landing.heroTitleLine2': 'کُنہِ دَوا مَہ مِس کٔرِو۔',
+  'landing.heroTitleLine1': 'پرٛیٚتھ رِپورٹ محفوظ تھٲوِو۔',
+  'landing.heroTitleLine2': 'دَواہٕچ پرٛیٚتھ خۄراک یاد تھٲوِو۔',
   'landing.heroDescription':
     'MediNexora چُھ تُہنٛدۍ نُسخہٕ، طبی رِپورٹہٕ، الرجی، مُلاقاتہٕ تہٕ یاد دھٲنیہٕ اَکِس پُرسکون تہٕ ذٲتی جاے پؠٹھ جمع تھوان، فردَن تہٕ خانٛدانَن خٲطرٕ بناونہٕ آمُت، تہٕ بزرگن خٲطرٕ تہِ اِستعمال کرُن واریاہ آسان۔',
   'landing.ctaPrimary': 'پَنُن لاکر بَنٲوِو',

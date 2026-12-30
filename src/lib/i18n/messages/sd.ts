@@ -77,12 +77,12 @@ export const sdMsg: MessageDictionary = {
   'nav.childProfile': 'ٻار جي پروفائل',
   'nav.myProfile': 'منهنجي پروفائل',
   'nav.lockerSubtitle': 'ذاتي ۽ خانداني صحت لاڪر',
-  'nav.tagline': 'نه ڪا رپورٽ وڃايو، نه ڪا خوراڪ ڇڏيو.',
+  'nav.tagline': 'هر رپورٽ سنڀالي رکو. دوا جي هر خوراڪ ياد رکو.',
 
   // Landing page
   'landing.badge': 'ذاتي ۽ خانداني صحت پليٽ فارم',
-  'landing.heroTitleLine1': 'نه ڪا رپورٽ وڃايو،',
-  'landing.heroTitleLine2': 'نه ڪا خوراڪ ڇڏيو.',
+  'landing.heroTitleLine1': 'هر رپورٽ سنڀالي رکو.',
+  'landing.heroTitleLine2': 'دوا جي هر خوراڪ ياد رکو.',
   'landing.heroDescription':
     'MediNexora توهان جا نسخا، طبي رپورٽون، الرجي، ملاقاتون ۽ ياد ڏياريندڙ هڪ پرسڪون ۽ رازدار هنڌ تي محفوظ رکي ٿو، فردن ۽ خاندانن لاءِ ٺهيل، ۽ وڏن عمر وارن لاءِ پڻ اعتماديءَ سان استعمال ڪرڻ ۾ بلڪل آسان.',
   'landing.ctaPrimary': 'پنهنجو لاڪر ٺاهيو',

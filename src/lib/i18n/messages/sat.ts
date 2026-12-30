@@ -77,12 +77,12 @@ export const satMsg: MessageDictionary = {
   'nav.childProfile': 'ᱜᱤᱫᱽᱨᱟᱹ ᱯᱨᱳᱯᱷᱟᱭᱤᱞ',
   'nav.myProfile': 'ᱤᱧᱟᱜ ᱯᱨᱳᱯᱷᱟᱭᱤᱞ',
   'nav.lockerSubtitle': 'ᱱᱤᱡᱮᱨ ᱟᱨ ᱜᱷᱟᱨᱚᱸᱡᱽ ᱥᱟᱶᱟᱨ ᱞᱚᱠᱚᱨ',
-  'nav.tagline': 'ᱢᱤᱫᱴᱟᱹᱝ ᱨᱤᱯᱳᱨᱴ ᱦᱚᱸ ᱟᱞᱚᱢ ᱟᱫᱟ, ᱢᱤᱫ ᱫᱷᱟᱣ ᱨᱟᱱ ᱦᱚᱸ ᱟᱞᱚᱢ ᱦᱤᱲᱤᱧᱟ᱾',
+  'nav.tagline': 'ᱡᱚᱛᱚ ᱨᱤᱯᱳᱨᱴ ᱫᱚᱦᱚᱭ ᱢᱮ᱾ ᱨᱟᱱ ᱨᱮᱭᱟᱜ ᱡᱚᱛᱚ ᱫᱷᱟᱣ ᱩᱭᱦᱟᱹᱨ ᱢᱮ᱾',
 
   // Landing page
   'landing.badge': 'ᱱᱤᱡᱮᱨ ᱟᱨ ᱜᱷᱟᱨᱚᱸᱡᱽ ᱥᱟᱶᱟᱨ ᱴᱷᱟᱶ',
-  'landing.heroTitleLine1': 'ᱢᱤᱫᱴᱟᱹᱝ ᱨᱤᱯᱳᱨᱴ ᱦᱚᱸ ᱟᱞᱚᱢ ᱟᱫᱟ,',
-  'landing.heroTitleLine2': 'ᱢᱤᱫ ᱫᱷᱟᱣ ᱨᱟᱱ ᱦᱚᱸ ᱟᱞᱚᱢ ᱦᱤᱲᱤᱧᱟ᱾',
+  'landing.heroTitleLine1': 'ᱡᱚᱛᱚ ᱨᱤᱯᱳᱨᱴ ᱫᱚᱦᱚᱭ ᱢᱮ᱾',
+  'landing.heroTitleLine2': 'ᱨᱟᱱ ᱨᱮᱭᱟᱜ ᱡᱚᱛᱚ ᱫᱷᱟᱣ ᱩᱭᱦᱟᱹᱨ ᱢᱮ᱾',
   'landing.heroDescription':
     'MediNexora ᱟᱢᱟᱜ ᱨᱟᱱ ᱠᱟᱜᱚᱡᱽ, ᱪᱤᱠᱤᱛᱥᱟ ᱨᱤᱯᱳᱨᱴ, ᱮᱞᱟᱨᱡᱤ, ᱰᱟᱠᱛᱚᱨ ᱧᱟᱯᱟᱢ ᱟᱨ ᱩᱭᱦᱟᱹᱨ ᱠᱚ ᱢᱤᱫ ᱱᱤᱨᱚᱲ, ᱱᱤᱡᱮᱨ ᱴᱷᱟᱶ ᱨᱮ ᱥᱟᱡᱟᱣ ᱠᱟᱛᱮ ᱫᱚᱦᱚᱭᱟ, ᱱᱤᱡᱮ ᱟᱨ ᱜᱷᱟᱨᱚᱸᱡᱽ ᱞᱟᱹᱜᱤᱫ ᱵᱮᱱᱟᱣ ᱟᱠᱟᱱᱟ, ᱟᱨ ᱥᱮᱬᱟ ᱦᱚᱲ ᱠᱚ ᱦᱚᱸ ᱟᱞᱜᱟ ᱛᱮ ᱵᱷᱚᱨᱥᱟ ᱥᱟᱶ ᱵᱮᱵᱷᱟᱨ ᱫᱟᱲᱮᱭᱟᱜ-ᱟ᱾',
   'landing.ctaPrimary': 'ᱟᱢᱟᱜ ᱞᱚᱠᱚᱨ ᱵᱮᱱᱟᱣ ᱢᱮ',

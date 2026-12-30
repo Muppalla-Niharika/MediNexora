@@ -78,12 +78,12 @@ export const bhoMsg: MessageDictionary = {
   'nav.childProfile': 'लइका के प्रोफाइल',
   'nav.myProfile': 'हमार प्रोफाइल',
   'nav.lockerSubtitle': 'निजी आ परिवार के सेहत लॉकर',
-  'nav.tagline': 'कवनो रिपोर्ट मत हेराईं, कवनो दवाई के खुराक मत छोड़ीं।',
+  'nav.tagline': 'हर रिपोर्ट सँभाल के राखीं। दवाई के हर खुराक याद राखीं।',
 
   // Landing page
   'landing.badge': 'निजी आ परिवार के स्वास्थ्य सेवा मंच',
-  'landing.heroTitleLine1': 'कवनो रिपोर्ट मत हेराईं,',
-  'landing.heroTitleLine2': 'कवनो दवाई के खुराक मत छोड़ीं।',
+  'landing.heroTitleLine1': 'हर रिपोर्ट सँभाल के राखीं।',
+  'landing.heroTitleLine2': 'दवाई के हर खुराक याद राखीं।',
   'landing.heroDescription':
     'MediNexora राउर पर्चा, मेडिकल रिपोर्ट, एलर्जी, डॉक्टर से भेंट आ दवाई के याद के एगो शांत आ सुरक्षित जगह पर राखेला, अपना आ परिवार खातिर बनावल गइल बा, आ बुजुर्ग लोग भी आसानी आ भरोसा से चला सकेला।',
   'landing.ctaPrimary': 'आपन लॉकर बनाईं',

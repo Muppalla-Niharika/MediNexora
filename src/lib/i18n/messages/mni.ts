@@ -78,12 +78,12 @@ export const mniMsg: MessageDictionary = {
   'nav.childProfile': 'ꯑꯉꯥꯡꯒꯤ ꯁꯛꯇꯥꯛ',
   'nav.myProfile': 'ꯑꯩꯒꯤ ꯁꯛꯇꯥꯛ',
   'nav.lockerSubtitle': 'ꯂꯅꯥꯏ ꯑꯃꯁꯨꯡ ꯏꯃꯨꯡꯒꯤ ꯍꯛꯁꯦꯜ ꯂꯣꯀꯔ',
-  'nav.tagline': 'ꯔꯤꯄꯣꯔ꯭ꯇ ꯑꯃꯠꯇ ꯃꯥꯡꯍꯜꯂꯣꯏ, ꯍꯤꯗꯥꯛ ꯑꯃꯠꯇ ꯆꯥꯍꯧꯗꯕ ꯂꯩꯔꯣꯏ।',
+  'nav.tagline': 'ꯔꯤꯄꯣꯔ꯭ꯇ ꯈꯨꯗꯤꯡꯃꯛ ꯊꯝꯕꯤꯌꯨ। ꯍꯤꯗꯥꯛꯀꯤ ꯗꯣꯖ ꯈꯨꯗꯤꯡꯃꯛ ꯅꯤꯡꯁꯤꯡꯕꯤꯌꯨ।',
 
   // Landing page
   'landing.badge': 'ꯂꯅꯥꯏ ꯑꯃꯁꯨꯡ ꯏꯃꯨꯡꯒꯤ ꯍꯛꯁꯦꯜ ꯄ꯭ꯂꯦꯠꯐꯣꯔ꯭ꯃ',
-  'landing.heroTitleLine1': 'ꯔꯤꯄꯣꯔ꯭ꯇ ꯑꯃꯠꯇ ꯃꯥꯡꯍꯜꯂꯣꯏ,',
-  'landing.heroTitleLine2': 'ꯍꯤꯗꯥꯛ ꯑꯃꯠꯇ ꯆꯥꯍꯧꯗꯕ ꯂꯩꯔꯣꯏ।',
+  'landing.heroTitleLine1': 'ꯔꯤꯄꯣꯔ꯭ꯇ ꯈꯨꯗꯤꯡꯃꯛ ꯊꯝꯕꯤꯌꯨ।',
+  'landing.heroTitleLine2': 'ꯍꯤꯗꯥꯛꯀꯤ ꯗꯣꯖ ꯈꯨꯗꯤꯡꯃꯛ ꯅꯤꯡꯁꯤꯡꯕꯤꯌꯨ।',
   'landing.heroDescription':
     'MediNexora ꯅ ꯅꯍꯥꯛꯀꯤ ꯍꯤꯗꯥꯛ ꯆꯦ, ꯍꯛꯁꯦꯜꯒꯤ ꯔꯤꯄꯣꯔ꯭ꯇ, ꯑꯦꯂꯔꯖꯤ, ꯗꯣꯛꯇꯔ ꯎꯅꯕ ꯃꯇꯝ ꯑꯃꯁꯨꯡ ꯅꯤꯡꯁꯤꯡꯍꯟꯕꯁꯤꯡ ꯏꯪ-ꯆꯤꯛꯄ ꯑꯃꯁꯨꯡ ꯑꯔꯣꯟꯕ ꯃꯐꯝ ꯑꯃꯗ ꯄꯨꯟꯁꯤꯜꯂꯤ, ꯃꯤꯑꯣꯏ ꯑꯃꯃꯝ ꯑꯃꯁꯨꯡ ꯏꯃꯨꯡꯁꯤꯡꯒꯤ ꯁꯦꯝꯕ, ꯑꯍꯜꯁꯤꯡꯅꯁꯨ ꯊꯥꯖꯕꯒ ꯂꯣꯏꯅꯅ ꯁꯤꯖꯤꯟꯅꯕ ꯌꯥꯅ ꯂꯥꯏꯕ।',
   'landing.ctaPrimary': 'ꯅꯍꯥꯛꯀꯤ ꯂꯣꯀꯔ ꯁꯦꯝꯕ',

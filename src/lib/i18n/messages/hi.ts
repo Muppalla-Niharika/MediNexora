@@ -77,12 +77,12 @@ export const hiMsg: MessageDictionary = {
   'nav.childProfile': 'बच्चे की प्रोफ़ाइल',
   'nav.myProfile': 'मेरी प्रोफ़ाइल',
   'nav.lockerSubtitle': 'व्यक्तिगत और पारिवारिक स्वास्थ्य लॉकर',
-  'nav.tagline': 'कभी कोई रिपोर्ट न खोएँ, कभी कोई खुराक न चूकें।',
+  'nav.tagline': 'हर रिपोर्ट सँभालकर रखें। दवा की हर खुराक याद रखें।',
 
   // Landing page
   'landing.badge': 'व्यक्तिगत और पारिवारिक स्वास्थ्य मंच',
-  'landing.heroTitleLine1': 'कभी कोई रिपोर्ट न खोएँ,',
-  'landing.heroTitleLine2': 'कभी कोई खुराक न चूकें।',
+  'landing.heroTitleLine1': 'हर रिपोर्ट सँभालकर रखें।',
+  'landing.heroTitleLine2': 'दवा की हर खुराक याद रखें।',
   'landing.heroDescription':
     'MediNexora आपके पर्चों, मेडिकल रिपोर्टों, एलर्जी, अपॉइंटमेंट और रिमाइंडर को एक शांत, निजी स्थान पर एक साथ रखता है, व्यक्तियों और परिवारों के लिए बनाया गया, और बुज़ुर्गों के लिए भी भरोसे के साथ उपयोग करने में बेहद आसान।',
   'landing.ctaPrimary': 'अपना लॉकर बनाएँ',

@@ -78,12 +78,12 @@ export const doiMsg: MessageDictionary = {
   'nav.childProfile': 'बच्चे दी प्रोफाइल',
   'nav.myProfile': 'मेरी प्रोफाइल',
   'nav.lockerSubtitle': 'निजी ते परिवार दा सेहत लॉकर',
-  'nav.tagline': 'कोई रिपोर्ट मत गवाओ, कोई दवाई दी खुराक मत छुड़ो।',
+  'nav.tagline': 'हर रिपोर्ट सँभाली रक्खो। दवाई दी हर खुराक चेता रक्खो।',
 
   // Landing page
   'landing.badge': 'निजी ते परिवार दा स्वास्थ्य सेवा मंच',
-  'landing.heroTitleLine1': 'कोई रिपोर्ट मत गवाओ,',
-  'landing.heroTitleLine2': 'कोई दवाई दी खुराक मत छुड़ो।',
+  'landing.heroTitleLine1': 'हर रिपोर्ट सँभाली रक्खो।',
+  'landing.heroTitleLine2': 'दवाई दी हर खुराक चेता रक्खो।',
   'landing.heroDescription':
     'MediNexora तुंदे पर्चे, मेडिकल रिपोर्ट, एलर्जी, मुलाकात ते चेता कराने आह्‌लियें गल्लें गी इक शांत ते निजी थाहरै च सँभाली रखदा ऐ, इकले ते परिवार आस्तै बनाया गेआ ऐ, ते बजुर्गें आस्तै बी भरोसे कन्नै बरतने च सौखा ऐ।',
   'landing.ctaPrimary': 'अपना लॉकर बनाओ',

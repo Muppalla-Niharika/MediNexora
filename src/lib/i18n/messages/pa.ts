@@ -77,12 +77,12 @@ export const paMsg: MessageDictionary = {
   'nav.childProfile': 'ਬੱਚੇ ਦੀ ਪ੍ਰੋਫਾਈਲ',
   'nav.myProfile': 'ਮੇਰੀ ਪ੍ਰੋਫਾਈਲ',
   'nav.lockerSubtitle': 'ਨਿੱਜੀ ਤੇ ਪਰਿਵਾਰਕ ਸਿਹਤ ਲਾਕਰ',
-  'nav.tagline': 'ਕੋਈ ਰਿਪੋਰਟ ਨਾ ਗੁਆਓ, ਕੋਈ ਖੁਰਾਕ ਨਾ ਖੁੰਝਾਓ।',
+  'nav.tagline': 'ਹਰ ਰਿਪੋਰਟ ਸਾਂਭ ਕੇ ਰੱਖੋ। ਦਵਾਈ ਦੀ ਹਰ ਖੁਰਾਕ ਯਾਦ ਰੱਖੋ।',
 
   // Landing page
   'landing.badge': 'ਨਿੱਜੀ ਤੇ ਪਰਿਵਾਰਕ ਸਿਹਤ-ਸੰਭਾਲ ਪਲੇਟਫਾਰਮ',
-  'landing.heroTitleLine1': 'ਕੋਈ ਰਿਪੋਰਟ ਨਾ ਗੁਆਓ,',
-  'landing.heroTitleLine2': 'ਕੋਈ ਖੁਰਾਕ ਨਾ ਖੁੰਝਾਓ।',
+  'landing.heroTitleLine1': 'ਹਰ ਰਿਪੋਰਟ ਸਾਂਭ ਕੇ ਰੱਖੋ।',
+  'landing.heroTitleLine2': 'ਦਵਾਈ ਦੀ ਹਰ ਖੁਰਾਕ ਯਾਦ ਰੱਖੋ।',
   'landing.heroDescription':
     'MediNexora ਤੁਹਾਡੀਆਂ ਪਰਚੀਆਂ, ਮੈਡੀਕਲ ਰਿਪੋਰਟਾਂ, ਐਲਰਜੀਆਂ, ਮੁਲਾਕਾਤਾਂ ਅਤੇ ਰੀਮਾਈਂਡਰਾਂ ਨੂੰ ਇੱਕ ਸ਼ਾਂਤ ਤੇ ਨਿੱਜੀ ਥਾਂ ’ਤੇ ਰੱਖਦਾ ਹੈ, ਵਿਅਕਤੀਆਂ ਅਤੇ ਪਰਿਵਾਰਾਂ ਲਈ ਬਣਾਇਆ ਗਿਆ, ਅਤੇ ਬਜ਼ੁਰਗਾਂ ਲਈ ਵੀ ਭਰੋਸੇ ਨਾਲ ਵਰਤਣ ਵਿੱਚ ਬਿਲਕੁਲ ਸੌਖਾ।',
   'landing.ctaPrimary': 'ਆਪਣਾ ਲਾਕਰ ਬਣਾਓ',

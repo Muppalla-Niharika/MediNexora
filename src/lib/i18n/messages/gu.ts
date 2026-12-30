@@ -77,12 +77,12 @@ export const guMsg: MessageDictionary = {
   'nav.childProfile': 'બાળકની પ્રોફાઇલ',
   'nav.myProfile': 'મારી પ્રોફાઇલ',
   'nav.lockerSubtitle': 'વ્યક્તિગત અને કૌટુંબિક આરોગ્ય લોકર',
-  'nav.tagline': 'ક્યારેય કોઈ રિપોર્ટ ન ગુમાવો, ક્યારેય કોઈ દવા ન ચૂકો.',
+  'nav.tagline': 'દરેક રિપોર્ટ સાચવીને રાખો. દવાનો દરેક ડોઝ યાદ રાખો.',
 
   // Landing page
   'landing.badge': 'વ્યક્તિગત અને કૌટુંબિક આરોગ્ય પ્લેટફોર્મ',
-  'landing.heroTitleLine1': 'ક્યારેય કોઈ રિપોર્ટ ન ગુમાવો,',
-  'landing.heroTitleLine2': 'ક્યારેય કોઈ દવા ન ચૂકો.',
+  'landing.heroTitleLine1': 'દરેક રિપોર્ટ સાચવીને રાખો.',
+  'landing.heroTitleLine2': 'દવાનો દરેક ડોઝ યાદ રાખો.',
   'landing.heroDescription':
     'MediNexora તમારા પ્રિસ્ક્રિપ્શન, તબીબી રિપોર્ટ્સ, એલર્જી, એપોઇન્ટમેન્ટ અને રીમાઇન્ડરને એક શાંત, ખાનગી જગ્યાએ એકત્ર કરે છે, વ્યક્તિઓ અને પરિવારો માટે બનાવેલું, અને વડીલો પણ વિશ્વાસથી વાપરી શકે તેટલું સરળ.',
   'landing.ctaPrimary': 'તમારું લોકર બનાવો',
