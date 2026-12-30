@@ -33,6 +33,11 @@ export async function prepareTurnstileForAuth(
   return verified ? { ok: true } : { ok: false };
 }
 
+/** Logs only Cloudflare's reason code. Never log the secret, token, email or IP. */
+function logTurnstileFailure(reason: string): void {
+  console.error('[MediNexora] Turnstile verification failed:', reason.replace(/[^a-z0-9,-]/gi, '').slice(0, 120));
+}
+
 /**
  * Verifies Cloudflare Turnstile bot-protection tokens server-side.
  * In local development with no TURNSTILE_SECRET_KEY set, returns true so
@@ -41,7 +46,9 @@ export async function prepareTurnstileForAuth(
 export async function verifyTurnstileToken(token: string | undefined, remoteIp?: string): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret) {
-    return process.env.NODE_ENV !== 'production';
+    if (process.env.NODE_ENV !== 'production') return true;
+    logTurnstileFailure('secret-not-configured');
+    return false;
   }
   if (!token || token.trim().length === 0) {
     return false;
@@ -59,10 +66,16 @@ export async function verifyTurnstileToken(token: string | undefined, remoteIp?:
       body: form.toString(),
       cache: 'no-store',
     });
-    if (!res.ok) return false;
-    const data = (await res.json()) as { success?: boolean };
-    return data.success === true;
+    const data = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      'error-codes'?: unknown;
+    } | null;
+    if (res.ok && data?.success === true) return true;
+    const codes = Array.isArray(data?.['error-codes']) ? data['error-codes'] : [];
+    logTurnstileFailure(codes.length > 0 ? codes.join(',') : `http-${res.status}`);
+    return false;
   } catch {
+    logTurnstileFailure('request-failed');
     return false;
   }
 }
