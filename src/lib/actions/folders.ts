@@ -16,6 +16,14 @@ export async function createFolderAction(profileId: string, raw: Record<string, 
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid folder name.' };
 
   const admin = createAdminClient();
+  const { data: prof } = await admin
+    .from('patient_profiles')
+    .select('id')
+    .eq('id', profileId)
+    .eq('owner_user_id', auth.userId)
+    .maybeSingle();
+  if (!prof) return { error: 'Patient profile not found.' };
+
   const { error } = await admin.from('folders').insert({
     owner_user_id: auth.userId,
     patient_profile_id: profileId,
@@ -90,14 +98,15 @@ export async function trashFolderAction(folderId: string) {
 
   const allFolderIds = [folderId, ...(children ?? []).map((c) => c.id)];
 
-  await admin
+  const { error: fTrashErr } = await admin
     .from('folders')
     .update({ trashed_at: now.toISOString(), purge_after: purgeAfter, trashed_root_id: folderId })
     .in('id', allFolderIds)
     .eq('owner_user_id', auth.userId)
     .is('trashed_at', null);
+  if (fTrashErr) return { error: 'Could not move folder to Recycle Bin.' };
 
-  await admin
+  const { error: mTrashErr } = await admin
     .from('medical_files')
     .update({
       upload_state: 'trashed',
@@ -108,6 +117,9 @@ export async function trashFolderAction(folderId: string) {
     .in('folder_id', allFolderIds)
     .eq('owner_user_id', auth.userId)
     .eq('upload_state', 'active');
+  if (mTrashErr) {
+    return { error: 'Folder moved to Recycle Bin, but some files could not be updated. Please retry.' };
+  }
 
   await logAuditEvent({ userId: auth.userId, eventType: 'folder_trashed', entityType: 'folder', entityId: folderId });
 
@@ -133,28 +145,31 @@ export async function restoreFolderAction(folderId: string) {
 
   // Ensure parent is restored if restoring a level-2 Hospital/Visit subfolder
   if (folder.parent_folder_id) {
-    await admin
+    const { error: parentErr } = await admin
       .from('folders')
       .update({ trashed_at: null, purge_after: null, trashed_root_id: null })
       .eq('id', folder.parent_folder_id)
       .eq('owner_user_id', auth.userId);
+    if (parentErr) return { error: 'Could not restore parent folder.' };
   }
 
-  const { data: children } = await admin
+  const { data: children, error: childErr } = await admin
     .from('folders')
     .select('id')
     .eq('parent_folder_id', folderId)
     .eq('owner_user_id', auth.userId);
+  if (childErr) return { error: 'Could not read subfolders to restore.' };
 
   const allFolderIds = [folderId, ...(children ?? []).map((c) => c.id)];
 
-  await admin
+  const { error: fRestErr } = await admin
     .from('folders')
     .update({ trashed_at: null, purge_after: null, trashed_root_id: null })
     .in('id', allFolderIds)
     .eq('owner_user_id', auth.userId);
+  if (fRestErr) return { error: 'Could not restore folder from Recycle Bin.' };
 
-  await admin
+  const { error: mRestErr } = await admin
     .from('medical_files')
     .update({
       upload_state: 'active',
@@ -165,6 +180,7 @@ export async function restoreFolderAction(folderId: string) {
     .in('folder_id', allFolderIds)
     .eq('owner_user_id', auth.userId)
     .eq('trashed_by_folder_id', folderId);
+  if (mRestErr) return { error: 'Folder restored, but some files could not be restored. Please retry.' };
 
   revalidatePath('/folders');
   revalidatePath('/recycle-bin');

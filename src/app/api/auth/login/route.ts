@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { createServerSupabase, extractJwtSessionId } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema } from '@/lib/domain/validation';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { prepareTurnstileForAuth } from '@/lib/security/turnstile';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
@@ -58,8 +58,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const captchaOk = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
-    if (!captchaOk) {
+    const captcha = await prepareTurnstileForAuth(parsed.data.turnstileToken, ip);
+    if (!captcha.ok) {
       return NextResponse.json(
         { error: 'Security verification failed. Please try again.' },
         { status: 400 },
@@ -70,10 +70,19 @@ export async function POST(request: NextRequest) {
     const { data, error } = await supabase.auth.signInWithPassword({
       email: parsed.data.email,
       password: parsed.data.password,
+      ...(captcha.supabaseCaptchaToken
+        ? { options: { captchaToken: captcha.supabaseCaptchaToken } }
+        : {}),
     });
 
     if (error || !data.user || !data.session) {
       const msg = error?.message ?? '';
+      if (/captcha/i.test(msg)) {
+        return NextResponse.json(
+          { error: 'Security verification failed. Please complete the check and try again.' },
+          { status: 400 },
+        );
+      }
       if (/email not confirmed/i.test(msg)) {
         return NextResponse.json(
           { error: 'Please verify your email address before logging in. Check your inbox and spam folder.' },
@@ -93,7 +102,7 @@ export async function POST(request: NextRequest) {
     const nowIso = new Date().toISOString();
 
     // Ensure accounts & notification_preferences rows exist
-    await admin.from('accounts').upsert(
+    const { error: acctUpsertErr } = await admin.from('accounts').upsert(
       {
         user_id: data.user.id,
         email: data.user.email ?? parsed.data.email,
@@ -101,10 +110,17 @@ export async function POST(request: NextRequest) {
       },
       { onConflict: 'user_id', ignoreDuplicates: true },
     );
-    await admin.from('notification_preferences').upsert(
+    const { error: prefUpsertErr } = await admin.from('notification_preferences').upsert(
       { user_id: data.user.id },
       { onConflict: 'user_id', ignoreDuplicates: true },
     );
+    if (acctUpsertErr || prefUpsertErr) {
+      await supabase.auth.signOut({ scope: 'local' });
+      return NextResponse.json(
+        { error: 'Could not initialize your account settings. Please try again.' },
+        { status: 500 },
+      );
+    }
 
     const authSessionId = extractJwtSessionId(data.session.access_token);
     if (!authSessionId) {
@@ -165,7 +181,7 @@ export async function POST(request: NextRequest) {
       const tokenHash = hashToken(swapToken);
       const expiresAt = new Date(Date.now() + 5 * 60_000).toISOString();
 
-      await admin.from('pending_device_swaps').insert({
+      const { error: swapInsertErr } = await admin.from('pending_device_swaps').insert({
         user_id: data.user.id,
         token_hash: tokenHash,
         new_auth_session_id: authSessionId,
@@ -175,6 +191,13 @@ export async function POST(request: NextRequest) {
         new_os_family: deviceInfo.osFamily,
         expires_at: expiresAt,
       });
+      if (swapInsertErr) {
+        await supabase.auth.signOut({ scope: 'local' });
+        return NextResponse.json(
+          { error: 'Could not prepare device switch right now. Please try again.' },
+          { status: 500 },
+        );
+      }
 
       // Do NOT add this 3rd session to device_sessions yet.
       // Middleware, getActiveAuthContext(), and Postgres RLS `is_active_device_session()`

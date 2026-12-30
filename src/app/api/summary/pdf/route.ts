@@ -6,6 +6,7 @@ import { doctorSummaryRequestSchema } from '@/lib/domain/validation';
 import { calculateExactAge } from '@/lib/domain/age';
 import { formatInTimeZoneWithLabel } from '@/lib/domain/schedule';
 import { buildDoctorSummaryPdf } from '@/lib/pdf/doctor-summary-pdf';
+import { getServerI18n } from '@/lib/i18n/server';
 
 export const dynamic = 'force-dynamic';
 
@@ -108,7 +109,9 @@ export async function POST(request: NextRequest) {
 
   const folderNameMap = new Map((folders ?? []).map((f) => [f.id, f.name]));
   const age = calculateExactAge(profile.date_of_birth, undefined, auth.timezone);
-  const generatedAtLabel = new Date().toLocaleDateString('en-IN', {
+  const { locale } = await getServerI18n();
+  const pdfLocale = locale.startsWith('en-') ? locale : 'en-IN';
+  const generatedAtLabel = new Date().toLocaleDateString(pdfLocale, {
     timeZone: auth.timezone,
     dateStyle: 'long',
   });
@@ -167,7 +170,7 @@ export async function POST(request: NextRequest) {
       displayName: f.display_name,
       folderName: folderNameMap.get(f.folder_id) ?? 'Medical Folder',
       mimeType: f.mime_type,
-      uploadedLabel: new Date(f.uploaded_at || f.created_at).toLocaleDateString('en-IN', {
+      uploadedLabel: new Date(f.uploaded_at || f.created_at).toLocaleDateString(pdfLocale, {
         timeZone: auth.timezone,
       }),
       notes: f.notes,

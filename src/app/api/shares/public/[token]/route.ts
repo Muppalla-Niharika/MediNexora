@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
 import { hashToken, verifySecret } from '@/lib/security/crypto';
-import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
@@ -24,8 +24,14 @@ export async function POST(
     if (originErr) return originErr;
 
     const ip = getClientIpFromHeaders(request.headers);
-    const allowed = await consumeRateLimit(`share:${ip}`, 20, 300);
-    if (!allowed) {
+    const limitStatus = await checkRateLimit(`share:${ip}`, 20, 300);
+    if (limitStatus === 'unavailable') {
+      return NextResponse.json(
+        { error: 'Sharing service is temporarily unavailable. Please try again shortly.' },
+        { status: 503 },
+      );
+    }
+    if (limitStatus === 'limited') {
       return NextResponse.json(
         { error: 'Too many attempts. Please wait a few minutes.' },
         { status: 429 },

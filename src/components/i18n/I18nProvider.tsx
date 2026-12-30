@@ -36,7 +36,7 @@ interface I18nContextValue {
   formatDate: (input: Date | string | number, timeZone?: string, options?: Intl.DateTimeFormatOptions) => string;
   formatDateTime: (input: Date | string | number, timeZone?: string) => string;
   formatNumber: (value: number) => string;
-  setLocale: (next: LocaleCode) => Promise<{ ok: boolean; error?: string }>;
+  setLocale: (next: LocaleCode) => Promise<{ ok: boolean; error?: string; warning?: string }>;
 }
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -70,7 +70,7 @@ export function I18nProvider({
   }, [meta]);
 
   const setLocale = useCallback(
-    async (next: LocaleCode): Promise<{ ok: boolean; error?: string }> => {
+    async (next: LocaleCode): Promise<{ ok: boolean; error?: string; warning?: string }> => {
       setSwitching(true);
       try {
         const res = await fetch('/api/preferences/language', {
@@ -84,7 +84,10 @@ export function I18nProvider({
         }
         setLocaleState(next);
         router.refresh();
-        return { ok: true };
+        return {
+          ok: true,
+          ...(typeof data?.warning === 'string' ? { warning: data.warning } : {}),
+        };
       } catch {
         return { ok: false, error: translate(messages, 'errors.network') };
       } finally {

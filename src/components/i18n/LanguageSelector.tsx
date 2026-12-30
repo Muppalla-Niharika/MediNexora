@@ -44,6 +44,7 @@ export function LanguageSelectorCard() {
     setErr('');
     const res = await setLocale(code);
     if (!res.ok) setErr(res.error || t('language.saveFailed'));
+    else if (res.warning) setErr(res.warning);
     else setMsg(t('language.saved'));
   }
 

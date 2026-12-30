@@ -60,7 +60,10 @@ export const patientProfileSchema = z.object({
 
 export const emergencyContactSchema = z.object({
   fullName: z.string().trim().min(1, 'Contact name is required.').max(120),
-  phone: z.string().trim().min(7, 'Enter a valid phone number.').max(20),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^\+?[0-9\s\-()]{7,20}$/, 'Enter a valid phone number (digits, +, spaces, hyphens, or parentheses only).'),
   relationship: z.string().trim().min(1, 'Relationship is required.').max(60),
 });
 
@@ -133,8 +136,7 @@ export const caregiverGrantSchema = z
     caregiverPhone: z
       .string()
       .trim()
-      .min(7, 'Enter a valid caregiver phone number.')
-      .max(20)
+      .regex(/^\+?[0-9\s\-()]{7,20}$/, 'Enter a valid caregiver phone number.')
       .optional()
       .or(z.literal('')),
     relationship: z.string().trim().min(1, 'Relationship is required.').max(60),

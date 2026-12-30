@@ -142,7 +142,13 @@ Module._load = function (request, parent, isMain) {
       getClientIpFromHeaders: () => '127.0.0.1',
     };
   }
-  if (request === '@/lib/security/turnstile') return { verifyTurnstileToken: async () => true };
+  if (request === '@/lib/security/turnstile') {
+    return {
+      verifyTurnstileToken: async () => true,
+      prepareTurnstileForAuth: async () => ({ ok: true }),
+      isSupabaseCaptchaEnabled: () => false,
+    };
+  }
   if (request === '@/lib/security/audit') return { logAuditEvent: async () => {} };
   if (request === '@/lib/security/ephemeral-auth' && !bypassEphemeralMock) {
     return {
@@ -183,6 +189,15 @@ Module._load = function (request, parent, isMain) {
             },
           },
         },
+        rpc: async (fn, args) => {
+          if (fn === 'adjust_medicine_quantity') {
+            const cur = Number(mock.medicineRow.quantity_remaining ?? 0);
+            const next = Math.max(0, Number((cur + Number(args.p_delta)).toFixed(2)));
+            mock.medicineRow.quantity_remaining = next;
+            return { data: next, error: null };
+          }
+          return { data: null, error: null };
+        },
         from: (table) => makeQuery(table),
       }),
     };
@@ -193,9 +208,10 @@ Module._load = function (request, parent, isMain) {
 function makeQuery(table) {
   let op = 'select';
   let payload = null;
+  const filters = {};
   const q = {
     select: () => q,
-    eq: () => q,
+    eq: (col, val) => { filters[col] = val; return q; },
     is: () => q,
     in: () => q,
     order: () => q,
@@ -227,6 +243,15 @@ function makeQuery(table) {
     update: (row) => { op = 'update'; payload = row; return q; },
     delete: () => { op = 'delete'; return q; },
     maybeSingle: async () => {
+      if (table === 'dose_logs' && op === 'update') {
+        const row = mock.doseLogs[0];
+        if (!row) return { data: null, error: null };
+        if (filters.status !== undefined && row.status !== filters.status) {
+          return { data: null, error: null };
+        }
+        Object.assign(row, payload);
+        return { data: { id: row.id }, error: null };
+      }
       if (table === 'medicines') return { data: mock.medicineRow, error: null };
       if (table === 'folders') return { data: { id: 'f-1', owner_user_id: mock.authContext.userId }, error: null };
       if (table === 'dose_logs') return { data: mock.doseLogs[0] ?? null, error: null };
@@ -430,9 +455,11 @@ async function main() {
   // 5. Real verifyPasswordWithoutMutatingSession against local HTTP mock GoTrue (127.0.0.1)
   await test('Real verifyPasswordWithoutMutatingSession calls local GoTrue endpoint without persisting session', async () => {
     let sawTokenReq = false;
+    let sawServiceRoleHeader = false;
     const server = http.createServer((reqHttp, resHttp) => {
       if (reqHttp.url?.includes('/auth/v1/token')) {
         sawTokenReq = true;
+        sawServiceRoleHeader = reqHttp.headers.apikey === 'synthetic-service-role-key';
         let body = '';
         reqHttp.on('data', (c) => { body += c; });
         reqHttp.on('end', () => {
@@ -459,18 +486,20 @@ async function main() {
     await new Promise((r) => server.listen(0, '127.0.0.1', r));
     const port = server.address().port;
     const prevUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const prevAnon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    const prevService = process.env.SUPABASE_SERVICE_ROLE_KEY;
     process.env.NEXT_PUBLIC_SUPABASE_URL = `http://127.0.0.1:${port}`;
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'synthetic-anon-key';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'synthetic-service-role-key';
     try {
       const ok = await realEphemeral.verifyPasswordWithoutMutatingSession('a@example.invalid', 'RightPass123');
       const bad = await realEphemeral.verifyPasswordWithoutMutatingSession('a@example.invalid', 'WrongPass');
       assert.equal(sawTokenReq, true);
+      assert.equal(sawServiceRoleHeader, true);
       assert.equal(ok.ok, true);
       assert.equal(bad.ok, false);
     } finally {
       process.env.NEXT_PUBLIC_SUPABASE_URL = prevUrl;
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = prevAnon;
+      if (prevService === undefined) delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      else process.env.SUPABASE_SERVICE_ROLE_KEY = prevService;
       server.close();
     }
   });

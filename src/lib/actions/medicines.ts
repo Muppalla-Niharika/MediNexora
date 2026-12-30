@@ -110,21 +110,52 @@ export async function refillMedicineAction(medicineId: string, addAmount: number
   }
 
   const admin = createAdminClient();
-  const { data: med } = await admin
+  const { data: med, error: readErr } = await admin
     .from('medicines')
-    .select('id, quantity_remaining, quantity_unit')
+    .select('id, patient_profile_id, quantity_remaining, quantity_unit')
     .eq('id', medicineId)
     .eq('owner_user_id', auth.userId)
     .maybeSingle();
+  if (readErr) return { error: 'Could not read medicine supply.' };
   if (!med) return { error: 'Medicine reminder not found.' };
 
-  const nextQty = Number(((Number(med.quantity_remaining ?? 0)) + amount).toFixed(2));
-  const { error } = await admin
-    .from('medicines')
-    .update({ quantity_remaining: nextQty, last_refill_alert_at: null })
-    .eq('id', medicineId)
-    .eq('owner_user_id', auth.userId);
-  if (error) return { error: 'Could not record refill supply.' };
+  let nextQty: number | null = null;
+  if (med.quantity_remaining === null || med.quantity_remaining === undefined) {
+    const { data: initRow, error: initErr } = await admin
+      .from('medicines')
+      .update({ quantity_remaining: Number(amount.toFixed(2)), last_refill_alert_at: null })
+      .eq('id', medicineId)
+      .eq('owner_user_id', auth.userId)
+      .is('quantity_remaining', null)
+      .select('quantity_remaining')
+      .maybeSingle();
+    if (initErr) return { error: 'Could not record refill supply.' };
+    if (initRow && initRow.quantity_remaining !== null && initRow.quantity_remaining !== undefined) {
+      nextQty = Number(initRow.quantity_remaining);
+    }
+  }
+
+  if (nextQty === null) {
+    const { data: adjQty, error: adjErr } = await admin.rpc('adjust_medicine_quantity', {
+      p_user_id: auth.userId,
+      p_profile_id: med.patient_profile_id,
+      p_medicine_id: medicineId,
+      p_delta: amount,
+    });
+    if (adjErr || adjQty === null || adjQty === undefined) {
+      return { error: 'Could not record refill supply.' };
+    }
+    nextQty = Number(adjQty);
+
+    const { error: alertResetErr } = await admin
+      .from('medicines')
+      .update({ last_refill_alert_at: null })
+      .eq('id', medicineId)
+      .eq('owner_user_id', auth.userId);
+    if (alertResetErr) {
+      return { error: 'Refill supply updated, but refill alert status could not be reset. Please refresh.' };
+    }
+  }
 
   revalidatePath('/medicines');
   revalidatePath('/dashboard');
@@ -188,7 +219,8 @@ export async function deleteMedicineAction(medicineId: string) {
   const auth = await getActiveAuthContext();
   if (!auth) return { error: 'Authentication required.' };
   const admin = createAdminClient();
-  await admin.from('medicines').delete().eq('id', medicineId).eq('owner_user_id', auth.userId);
+  const { error } = await admin.from('medicines').delete().eq('id', medicineId).eq('owner_user_id', auth.userId);
+  if (error) return { error: 'Could not delete medicine reminder.' };
   revalidatePath('/medicines');
   revalidatePath('/dashboard');
   revalidatePath('/summary');
@@ -300,7 +332,7 @@ export async function logDoseAction(
     const snoozedUntilIso = new Date(now.getTime() + validatedSnoozeMinutes * 60_000).toISOString();
 
     if (existing?.id) {
-      const { error } = await admin
+      const { data: updSnooze, error } = await admin
         .from('dose_logs')
         .update({
           status: 'snoozed',
@@ -316,8 +348,12 @@ export async function logDoseAction(
         })
         .eq('id', existing.id)
         .eq('owner_user_id', auth.userId)
-        .eq('patient_profile_id', profileId);
+        .eq('patient_profile_id', profileId)
+        .eq('status', existing.status)
+        .select('id')
+        .maybeSingle();
       if (error) return { error: 'Could not snooze medicine dose.' };
+      if (!updSnooze) return { error: 'This dose was updated in another tab or device. Please refresh and try again.' };
     } else {
       const { error } = await admin.from('dose_logs').insert({
         owner_user_id: auth.userId,
@@ -333,7 +369,12 @@ export async function logDoseAction(
         responded_at: nowIso,
         notes: notes?.trim() || null,
       });
-      if (error) return { error: 'Could not snooze medicine dose.' };
+      if (error) {
+        if (error.code === '23505') {
+          return { error: 'This dose was already updated in another tab or device. Please refresh and try again.' };
+        }
+        return { error: 'Could not snooze medicine dose.' };
+      }
     }
 
     revalidatePath('/medicines');
@@ -345,13 +386,14 @@ export async function logDoseAction(
   let savedDoseLogId = existing?.id ?? null;
 
   if (existing?.id) {
-    // Cancel pending retries cleanly without erasing an already-sent/failed delivery record
+    // Cancel pending retries cleanly without erasing an already-sent/failed delivery record.
+    // Optimistic CAS on `status` guarantees two simultaneous requests cannot BOTH adjust supply!
     const nextDeliveryStatus =
       existing.delivery_status === 'retry_scheduled' || existing.delivery_status === 'pending'
         ? 'cancelled'
         : existing.delivery_status;
 
-    const { error } = await admin
+    const { data: updatedRow, error } = await admin
       .from('dose_logs')
       .update({
         status,
@@ -366,9 +408,15 @@ export async function logDoseAction(
       })
       .eq('id', existing.id)
       .eq('owner_user_id', auth.userId)
-      .eq('patient_profile_id', profileId);
+      .eq('patient_profile_id', profileId)
+      .eq('status', existing.status)
+      .select('id')
+      .maybeSingle();
 
     if (error) return { error: 'Could not update scheduled dose response.' };
+    if (!updatedRow) {
+      return { error: 'This dose was just updated in another tab or device. Please refresh and try again.' };
+    }
   } else {
     const { data: inserted, error } = await admin
       .from('dose_logs')
@@ -387,7 +435,12 @@ export async function logDoseAction(
       })
       .select('id')
       .single();
-    if (error) return { error: 'Could not log medicine dose.' };
+    if (error) {
+      if (error.code === '23505') {
+        return { error: 'This dose was already logged in another tab or device. Please refresh and try again.' };
+      }
+      return { error: 'Could not log medicine dose.' };
+    }
     savedDoseLogId = inserted?.id ?? null;
   }
 
@@ -404,97 +457,111 @@ export async function logDoseAction(
       .eq('status', 'queued');
   }
 
-  // Automatically decrement/restore remaining supply only on real transition to/from 'taken'
+  // Automatically decrement/restore remaining supply atomically on real transition to/from 'taken'
   if (med.quantity_remaining !== null && med.quantity_remaining !== undefined) {
     const doseQty = Number(med.dose_quantity ?? 1);
-    const currentQty = Number(med.quantity_remaining);
-    let updatedQty: number | null = null;
+    let delta: number | null = null;
 
     if (status === 'taken' && prevStatus !== 'taken') {
-      updatedQty = Number(Math.max(0, currentQty - doseQty).toFixed(2));
+      delta = -doseQty;
     } else if (status !== 'taken' && prevStatus === 'taken') {
-      updatedQty = Number((currentQty + doseQty).toFixed(2));
+      delta = doseQty;
     }
 
-    if (updatedQty !== null) {
-      await admin
-        .from('medicines')
-        .update({ quantity_remaining: updatedQty })
-        .eq('id', medicineId)
-        .eq('owner_user_id', auth.userId);
-
-      // Evaluate refill alert cleanly (deduped to once per 24h)
-      const refill = calculateRefillEstimate({
-        quantityRemaining: updatedQty,
-        quantityUnit: med.quantity_unit ?? 'tablets',
-        doseQuantity: doseQty,
-        timesOfDay: med.times_of_day,
-        daysOfWeek: med.days_of_week,
-        refillThreshold:
-          med.refill_threshold !== null && med.refill_threshold !== undefined
-            ? Number(med.refill_threshold)
-            : null,
-        refillThresholdDays: Number(med.refill_threshold_days ?? 5),
-        timeZone: auth.timezone,
-        status: med.status,
-        endDate: med.end_date,
-        now,
+    if (delta !== null) {
+      const { data: adjQty, error: adjErr } = await admin.rpc('adjust_medicine_quantity', {
+        p_user_id: auth.userId,
+        p_profile_id: profileId,
+        p_medicine_id: medicineId,
+        p_delta: delta,
       });
 
-      const lastAlertMs = med.last_refill_alert_at
-        ? new Date(med.last_refill_alert_at).getTime()
-        : 0;
-      if (refill.needsRefill && now.getTime() - lastAlertMs >= 24 * 60 * 60_000) {
-        const { data: prefs } = await admin
-          .from('notification_preferences')
-          .select('refill_alerts_enabled, caregiver_alerts_enabled')
-          .eq('user_id', auth.userId)
-          .maybeSingle();
+      if (adjErr || adjQty === null || adjQty === undefined) {
+        revalidatePath('/medicines');
+        revalidatePath('/dashboard');
+        revalidatePath('/notifications');
+        return {
+          error:
+            'Your dose response was saved, but the remaining medicine supply could not be updated. Please check your supply count and refresh.',
+          doseSaved: true,
+        };
+      }
 
-        const refillEnabled = prefs?.refill_alerts_enabled !== false;
-        const caregiverEnabled = prefs?.caregiver_alerts_enabled !== false;
+      const updatedQty = Number(adjQty);
+        // Evaluate refill alert cleanly (deduped to once per 24h)
+        const refill = calculateRefillEstimate({
+          quantityRemaining: updatedQty,
+          quantityUnit: med.quantity_unit ?? 'tablets',
+          doseQuantity: doseQty,
+          timesOfDay: med.times_of_day,
+          daysOfWeek: med.days_of_week,
+          refillThreshold:
+            med.refill_threshold !== null && med.refill_threshold !== undefined
+              ? Number(med.refill_threshold)
+              : null,
+          refillThresholdDays: Number(med.refill_threshold_days ?? 5),
+          timeZone: auth.timezone,
+          status: med.status,
+          endDate: med.end_date,
+          now,
+        });
 
-        if (refillEnabled) {
-          await admin
-            .from('medicines')
-            .update({ last_refill_alert_at: nowIso })
-            .eq('id', medicineId)
-            .eq('owner_user_id', auth.userId);
+        const lastAlertMs = med.last_refill_alert_at
+          ? new Date(med.last_refill_alert_at).getTime()
+          : 0;
+        if (refill.needsRefill && now.getTime() - lastAlertMs >= 24 * 60 * 60_000) {
+          const { data: prefs } = await admin
+            .from('notification_preferences')
+            .select('refill_alerts_enabled, caregiver_alerts_enabled')
+            .eq('user_id', auth.userId)
+            .maybeSingle();
 
-          await admin.from('in_app_notifications').insert({
-            user_id: auth.userId,
-            category: 'medicine',
-            title: 'Medicine Refill Reminder',
-            body: `${med.name} is running low (${refill.reason ?? `${updatedQty} ${med.quantity_unit} left`}).`,
-          });
+          const refillEnabled = prefs?.refill_alerts_enabled !== false;
+          const caregiverEnabled = prefs?.caregiver_alerts_enabled !== false;
 
-          if (caregiverEnabled) {
-            // Queue honest refill alert for active caregivers with refill permission
-            const { data: refillGrants } = await admin
-              .from('caregiver_grants')
-              .select('id')
-              .eq('owner_user_id', auth.userId)
-              .eq('patient_profile_id', profileId)
-              .eq('status', 'active')
-              .eq('can_receive_refill_alerts', true);
+          if (refillEnabled) {
+            await admin
+              .from('medicines')
+              .update({ last_refill_alert_at: nowIso })
+              .eq('id', medicineId)
+              .eq('owner_user_id', auth.userId);
 
-            if (refillGrants && refillGrants.length > 0) {
-              await admin.from('caregiver_escalation_events').insert(
-                refillGrants.map((g) => ({
-                  owner_user_id: auth.userId,
-                  patient_profile_id: profileId,
-                  caregiver_grant_id: g.id,
-                  medicine_id: medicineId,
-                  dose_log_id: null,
-                  event_type: 'refill_alert',
-                  status: 'queued',
-                  reason: `${med.name}: ${refill.reason ?? 'Low supply'}`,
-                  delivery_note: 'Queued in MediNexora — external email/SMS delivery requires live notification setup.',
-                })),
-              );
+            await admin.from('in_app_notifications').insert({
+              user_id: auth.userId,
+              patient_profile_id: profileId,
+              category: 'medicine',
+              title: 'Medicine Refill Reminder',
+              body: `${med.name} is running low (${refill.reason ?? `${updatedQty} ${med.quantity_unit} left`}).`,
+              action_url: '/medicines',
+            });
+
+            if (caregiverEnabled) {
+              // Queue honest refill alert for active caregivers with refill permission
+              const { data: refillGrants } = await admin
+                .from('caregiver_grants')
+                .select('id')
+                .eq('owner_user_id', auth.userId)
+                .eq('patient_profile_id', profileId)
+                .eq('status', 'active')
+                .eq('can_receive_refill_alerts', true);
+
+              if (refillGrants && refillGrants.length > 0) {
+                await admin.from('caregiver_escalation_events').insert(
+                  refillGrants.map((g) => ({
+                    owner_user_id: auth.userId,
+                    patient_profile_id: profileId,
+                    caregiver_grant_id: g.id,
+                    medicine_id: medicineId,
+                    dose_log_id: null,
+                    event_type: 'refill_alert',
+                    status: 'queued',
+                    reason: `${med.name}: ${refill.reason ?? 'Low supply'}`,
+                    delivery_note: 'Queued in MediNexora — external email/SMS delivery requires live notification setup.',
+                  })),
+                );
+              }
             }
           }
-        }
       }
     }
   }

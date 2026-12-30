@@ -239,11 +239,50 @@ export async function startLocalPostgres() {
   }
 
   async function stop() {
-    try {
-      await pgServer.stop();
-    } catch {
-      // ignore stop errors on teardown
+    const proc = pgServer.process;
+    if (proc && proc.exitCode === null && proc.signalCode === null) {
+      if (process.platform === 'win32') {
+        // Avoid embedded-postgres's Windows stop() which spawns an unmanaged taskkill
+        // child and leaves stdio Socket handles keeping Node's event loop alive.
+        await new Promise((resolve) => {
+          let settled = false;
+          const done = () => {
+            if (settled) return;
+            settled = true;
+            resolve();
+          };
+          proc.once('exit', done);
+          const timer = setTimeout(done, 3000);
+          timer.unref?.();
+          try {
+            proc.kill();
+          } catch {
+            clearTimeout(timer);
+            done();
+          }
+        });
+      } else {
+        await Promise.race([
+          pgServer.stop().catch(() => {}),
+          new Promise((resolve) => {
+            const timer = setTimeout(resolve, 3000);
+            timer.unref?.();
+          }),
+        ]);
+      }
     }
+    if (proc) {
+      try {
+        proc.stdout?.destroy();
+        proc.stderr?.destroy();
+        proc.stdin?.destroy();
+        proc.removeAllListeners?.();
+        proc.unref?.();
+      } catch {
+        // ignore handle cleanup errors
+      }
+    }
+    pgServer.process = undefined;
     try {
       fs.rmSync(dataDir, { recursive: true, force: true });
     } catch {

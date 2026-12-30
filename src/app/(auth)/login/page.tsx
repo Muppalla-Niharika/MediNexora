@@ -40,6 +40,11 @@ function LoginForm() {
             ? 'Please log in to access your medical records.'
             : '';
 
+  const linkError =
+    params.get('error') === 'link_expired_or_invalid'
+      ? 'This email link is invalid or has expired. If you already confirmed your email in another browser or device, you can log in normally below. Otherwise, please request a new link.'
+      : '';
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (loading) return;
@@ -240,9 +245,9 @@ function LoginForm() {
         </div>
       )}
 
-      {error && (
-        <div className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
-          {error}
+      {(error || linkError) && (
+        <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
+          {error || linkError}
         </div>
       )}
 

@@ -1,0 +1,90 @@
+# =============================================================================
+# TEMPLATE ONLY — DO NOT PLACE IN .github/workflows/ OF A PUBLIC REPOSITORY!
+#
+# Muppalla-Niharika/MediNexora is PUBLIC. Any GitHub Actions artifact uploaded
+# from a public repository can be downloaded by any authenticated GitHub user.
+#
+# Copy this file ONLY into a SEPARATE, PRIVATE repository (e.g.
+# medinexora-ops-private) that stores NO source code secrets and configures:
+#   - BACKUP_DATABASE_URL (GitHub Secret)
+#   - BACKUP_ENCRYPTION_KEY (GitHub Secret, 32+ random chars — keep offline copy)
+#   - NEXT_PUBLIC_SUPABASE_URL (GitHub Variable or Secret)
+#   - SUPABASE_SERVICE_ROLE_KEY (GitHub Secret)
+# =============================================================================
+name: MediNexora Encrypted Off-Machine Backup
+
+on:
+  schedule:
+    # Daily at 21:00 UTC (02:30 IST — 30 min after nightly recycle purge)
+    - cron: '0 21 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  encrypted-backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout application scripts (read-only)
+        uses: actions/checkout@v4
+        with:
+          repository: Muppalla-Niharika/MediNexora
+          ref: feat/frontend-foundation
+          sparse-checkout: |
+            package.json
+            package-lock.json
+            scripts/backup-db.mjs
+            scripts/backup-files.mjs
+            scripts/restore-backup.mjs
+
+      - name: Verify repository running this workflow is PRIVATE
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          is_private=$(gh api "repos/${{ github.repository }}" --jq '.private')
+          if [ "$is_private" != "true" ]; then
+            echo "REFUSED: Backup artifacts must NEVER be uploaded from a public repository."
+            exit 1
+          fi
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies (includes pg; skips embedded-postgres postinstall)
+        run: npm ci --ignore-scripts
+
+      - name: Run encrypted DB backup
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: npm run backup:db
+
+      - name: Run encrypted Storage file backup
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: npm run backup:files
+
+      - name: Verify encrypted backups (dry-run checksum check)
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: |
+          DB_FILE=$(ls -t backups/medinexora-db-*.json.enc | head -n1)
+          MANIFEST=$(ls -t backups/files-*.manifest.json.enc | head -n1)
+          FILES_DIR="${MANIFEST%.manifest.json.enc}"
+          node scripts/restore-backup.mjs --file "$DB_FILE"
+          node scripts/restore-backup.mjs --manifest "$MANIFEST" --files-dir "$FILES_DIR"
+
+      - name: Upload encrypted backup artifact (14-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: medinexora-encrypted-backup-${{ github.run_id }}
+          path: backups/
+          retention-days: 14
+          if-no-files-found: error

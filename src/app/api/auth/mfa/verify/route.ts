@@ -1,11 +1,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { z } from 'zod';
 import { cookies } from 'next/headers';
-import { createServerSupabase, extractJwtSessionId } from '@/lib/supabase/server';
+import { createServerSupabase, extractJwtSessionId, getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { generateOpaqueToken, hashToken, verifySecret } from '@/lib/security/crypto';
-import { consumeRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
@@ -23,8 +23,11 @@ export async function POST(request: NextRequest) {
     if (originErr) return originErr;
 
     const ip = getClientIpFromHeaders(request.headers);
-    const allowed = await consumeRateLimit(`mfa:${ip}`, 15, 300);
-    if (!allowed) {
+    const ipLimit = await checkRateLimit(`mfa:${ip}`, 15, 300);
+    if (ipLimit === 'unavailable') {
+      return NextResponse.json({ error: 'Verification service temporarily unavailable. Please try again.' }, { status: 503 });
+    }
+    if (ipLimit === 'limited') {
       return NextResponse.json({ error: 'Too many verification attempts. Wait a few minutes.' }, { status: 429 });
     }
 
@@ -32,6 +35,14 @@ export async function POST(request: NextRequest) {
     const parsed = verifySchema.safeParse(body);
     if (!parsed.success) {
       return NextResponse.json({ error: 'Enter a valid 6-digit code or recovery code.' }, { status: 400 });
+    }
+
+    // Revoked devices must never be allowed to enroll a new MFA factor
+    if (parsed.data.mode === 'enroll') {
+      const activeAuth = await getActiveAuthContext();
+      if (!activeAuth) {
+        return NextResponse.json({ error: 'Active session required to enable two-factor authentication.' }, { status: 401 });
+      }
     }
 
     const supabase = await createServerSupabase();
@@ -48,8 +59,11 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies();
 
     // Per-account rate limit in addition to per-IP limit
-    const acctAllowed = await consumeRateLimit(`mfa:user:${hashToken(user.id).slice(0, 16)}`, 10, 300);
-    if (!acctAllowed) {
+    const acctLimit = await checkRateLimit(`mfa:user:${hashToken(user.id).slice(0, 16)}`, 10, 300);
+    if (acctLimit === 'unavailable') {
+      return NextResponse.json({ error: 'Verification service temporarily unavailable. Please try again.' }, { status: 503 });
+    }
+    if (acctLimit === 'limited') {
       return NextResponse.json({ error: 'Too many verification attempts for this account. Wait a few minutes.' }, { status: 429 });
     }
 
@@ -158,7 +172,7 @@ export async function POST(request: NextRequest) {
 
     if ((regResult as { status: string }).status === 'limit_reached') {
       const swapToken = generateOpaqueToken(32);
-      await admin.from('pending_device_swaps').insert({
+      const { error: swapErr } = await admin.from('pending_device_swaps').insert({
         user_id: user.id,
         token_hash: hashToken(swapToken),
         new_auth_session_id: authSessionId,
@@ -168,6 +182,9 @@ export async function POST(request: NextRequest) {
         new_os_family: deviceInfo.osFamily,
         expires_at: new Date(Date.now() + 5 * 60_000).toISOString(),
       });
+      if (swapErr) {
+        return NextResponse.json({ error: 'Could not prepare device switch right now. Please try again.' }, { status: 500 });
+      }
       cookieStore.set(PENDING_SWAP_COOKIE, swapToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',

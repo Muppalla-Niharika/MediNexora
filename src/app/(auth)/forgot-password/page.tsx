@@ -16,9 +16,14 @@ export default function ForgotPasswordPage() {
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (params.get('error') === 'recovery_save_failed') {
+    const errCode = params.get('error');
+    if (errCode === 'recovery_save_failed') {
       setError(
         'We verified your email link, but could not prepare the secure reset session right now. Please request a fresh password-reset link and retry.',
+      );
+    } else if (errCode === 'link_expired_or_invalid') {
+      setError(
+        'This password-reset link is invalid or has expired. Please request a fresh password-reset link below.',
       );
     }
   }, []);

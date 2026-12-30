@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
 import { AlertTriangle, PhoneCall, ShieldAlert } from 'lucide-react';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { hashToken } from '@/lib/security/crypto';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import {
   buildMinimisedEmergencyCardPayload,
   isEmergencyCardAccessible,
@@ -24,6 +26,19 @@ export default async function PublicEmergencyCardPage({
 
   if (!token || token.length < 16 || token.length > 128) {
     return <InvalidCardState />;
+  }
+
+  const ip = getClientIpFromHeaders(await headers());
+  const limitStatus = await checkRateLimit(`emcard:${ip}`, 30, 300);
+  if (limitStatus === 'limited') {
+    return (
+      <InvalidCardState message="Too many requests right now. Please wait a moment and scan the QR code again." />
+    );
+  }
+  if (limitStatus === 'unavailable') {
+    return (
+      <InvalidCardState message="Emergency card lookup is temporarily unavailable. Use the emergency helpline directory below." />
+    );
   }
 
   const admin = createAdminClient();
@@ -246,7 +261,7 @@ export default async function PublicEmergencyCardPage({
   );
 }
 
-function InvalidCardState() {
+function InvalidCardState({ message }: { message?: string } = {}) {
   return (
     <div className="min-h-screen bg-[#f8f6f2] text-[#102a43]">
       <header className="border-b border-[#e4dfd5] bg-[#faf8f4]">
@@ -261,7 +276,7 @@ function InvalidCardState() {
             Emergency card unavailable
           </h1>
           <p className="mt-2 text-sm text-[#486581]">
-            This QR code is invalid, has expired, or has been revoked by the patient.
+            {message ?? 'This QR code is invalid, has expired, or has been revoked by the patient.'}
           </p>
           <Link
             href="/emergency"

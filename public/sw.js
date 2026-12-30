@@ -107,9 +107,10 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
+  const rawUrl = event.notification.data && event.notification.data.url;
   const targetUrl =
-    event.notification.data && typeof event.notification.data.url === 'string'
-      ? event.notification.data.url
+    typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//')
+      ? rawUrl
       : '/dashboard';
 
   event.waitUntil(

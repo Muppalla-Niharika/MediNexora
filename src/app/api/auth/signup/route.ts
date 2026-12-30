@@ -3,7 +3,7 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { signupSchema } from '@/lib/domain/validation';
 import { isValidTimeZone } from '@/lib/domain/schedule';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { prepareTurnstileForAuth } from '@/lib/security/turnstile';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
@@ -39,8 +39,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const captchaOk = await verifyTurnstileToken(parsed.data.turnstileToken, ip);
-    if (!captchaOk) {
+    const captcha = await prepareTurnstileForAuth(parsed.data.turnstileToken, ip);
+    if (!captcha.ok) {
       return NextResponse.json(
         { error: 'Security verification failed. Please complete the check and try again.' },
         { status: 400 },
@@ -54,10 +54,17 @@ export async function POST(request: NextRequest) {
       password: parsed.data.password,
       options: {
         emailRedirectTo: `${appUrl}/api/auth/callback?next=/login?verified=1`,
+        ...(captcha.supabaseCaptchaToken ? { captchaToken: captcha.supabaseCaptchaToken } : {}),
       },
     });
 
     if (error) {
+      if (/captcha/i.test(error.message)) {
+        return NextResponse.json(
+          { error: 'Security verification failed. Please complete the check and try again.' },
+          { status: 400 },
+        );
+      }
       // Do not reveal whether the email already exists in sensitive phrasing
       if (/already registered|already exists/i.test(error.message)) {
         return NextResponse.json({
@@ -97,7 +104,7 @@ export async function POST(request: NextRequest) {
         parsed.data.timezone && isValidTimeZone(parsed.data.timezone)
           ? parsed.data.timezone
           : 'Asia/Kolkata';
-      await admin.from('accounts').upsert(
+      const { error: acctErr } = await admin.from('accounts').upsert(
         {
           user_id: data.user.id,
           email: parsed.data.email,
@@ -108,7 +115,7 @@ export async function POST(request: NextRequest) {
         },
         { onConflict: 'user_id' },
       );
-      await admin.from('notification_preferences').upsert(
+      const { error: prefErr } = await admin.from('notification_preferences').upsert(
         {
           user_id: data.user.id,
           push_enabled: false,
@@ -121,6 +128,16 @@ export async function POST(request: NextRequest) {
         },
         { onConflict: 'user_id' },
       );
+      if (acctErr || prefErr) {
+        console.error('[Medinexora] Signup profile bootstrap warning:', acctErr?.code ?? prefErr?.code ?? 'unknown');
+        return NextResponse.json(
+          {
+            error:
+              'Your account was created, but initial preferences could not be saved. Please try logging in after verifying your email.',
+          },
+          { status: 500 },
+        );
+      }
 
       await logAuditEvent({
         userId: data.user.id,

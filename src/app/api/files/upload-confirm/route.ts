@@ -88,6 +88,29 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: sizeCheck.error }, { status: 400 });
     }
 
+    // Re-check pool quota when the uploaded blob is larger than the reserved estimate
+    if (actualSize > file.size_bytes) {
+      const extraBytes = actualSize - file.size_bytes;
+      const { data: quotaCheck, error: qErr } = await admin.rpc('check_upload_quota', {
+        p_user_id: auth.userId,
+        p_incoming_bytes: extraBytes,
+      });
+      const qc = quotaCheck as { allowed?: boolean; reason?: string } | null;
+      if (qErr || !qc?.allowed) {
+        await storage.deleteObject(file.storage_bucket, file.storage_key).catch(() => {});
+        await admin.from('medical_files').delete().eq('id', file.id);
+        return NextResponse.json(
+          {
+            error:
+              qc?.reason === 'global_quota_reached'
+                ? 'Storage capacity is full. The uploaded file was rejected.'
+                : 'This file exceeds your remaining 50 MB account storage pool and was rejected.',
+          },
+          { status: qErr ? 500 : 507 },
+        );
+      }
+    }
+
     const { error: updErr } = await admin
       .from('medical_files')
       .update({

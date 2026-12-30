@@ -113,11 +113,14 @@ export async function getActiveAuthContext(): Promise<ActiveAuthContext | null> 
     }
   }
 
-  const { data: account } = await admin
+  const { data: account, error: acctErr } = await admin
     .from('accounts')
     .select('active_profile_id, timezone')
     .eq('user_id', user.id)
     .maybeSingle();
+  if (acctErr) {
+    console.error('[Medinexora] Failed to read account context:', acctErr.code ?? 'unknown');
+  }
 
   return {
     userId: user.id,

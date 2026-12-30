@@ -77,7 +77,13 @@ export function SettingsClient({
   const [mfaQr, setMfaQr] = useState<string | null>(null);
   const [mfaSecret, setMfaSecret] = useState<string | null>(null);
   const [mfaCode, setMfaCode] = useState('');
+  const [removingFactorId, setRemovingFactorId] = useState<string | null>(null);
+  const [removeMfaPassword, setRemoveMfaPassword] = useState('');
+  const [removeMfaCode, setRemoveMfaCode] = useState('');
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [regenPassword, setRegenPassword] = useState('');
+  const [regenMfaCode, setRegenMfaCode] = useState('');
+  const [regenBusy, setRegenBusy] = useState(false);
 
   // Complete ZIP Export state with live progress
   const [exportBusy, setExportBusy] = useState(false);
@@ -141,12 +147,18 @@ export function SettingsClient({
     router.refresh();
   }
 
-  async function disableTotp(factorId: string) {
+  async function disableTotp(e: React.FormEvent, factorId: string) {
+    e.preventDefault();
     setErr('');
+    setMsg('');
     const res = await fetch('/api/auth/mfa/unenroll', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ factorId }),
+      body: JSON.stringify({
+        factorId,
+        currentPassword: removeMfaPassword,
+        ...(removeMfaCode.trim() ? { code: removeMfaCode.trim() } : {}),
+      }),
     });
     const data = await res.json();
     if (!res.ok) {
@@ -154,6 +166,9 @@ export function SettingsClient({
       return;
     }
     setMfaFactors((prev) => prev.filter((f) => f.id !== factorId));
+    setRemovingFactorId(null);
+    setRemoveMfaPassword('');
+    setRemoveMfaCode('');
     setMsg('Two-factor authentication removed.');
     router.refresh();
   }
@@ -364,15 +379,46 @@ export function SettingsClient({
         {mfaFactors.length > 0 && (
           <div className="space-y-2">
             {mfaFactors.map((f) => (
-              <div key={f.id} className="flex items-center justify-between rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm">
-                <span className="font-medium text-teal-950">Enabled: {f.friendlyName || 'Authenticator App'}</span>
-                <button
-                  type="button"
-                  onClick={() => disableTotp(f.id)}
-                  className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-800"
-                >
-                  Remove
-                </button>
+              <div key={f.id} className="space-y-2 rounded-xl border border-teal-200 bg-teal-50 p-3 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-teal-950">Enabled: {f.friendlyName || 'Authenticator App'}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRemovingFactorId((prev) => (prev === f.id ? null : f.id));
+                      setRemoveMfaPassword('');
+                      setRemoveMfaCode('');
+                    }}
+                    className="rounded-lg border border-red-200 bg-white px-3 py-1 text-xs font-semibold text-red-800"
+                  >
+                    {removingFactorId === f.id ? 'Cancel' : 'Remove'}
+                  </button>
+                </div>
+                {removingFactorId === f.id && (
+                  <form onSubmit={(e) => disableTotp(e, f.id)} className="flex flex-wrap gap-2 pt-1">
+                    <input
+                      type="password"
+                      required
+                      placeholder="Current password"
+                      value={removeMfaPassword}
+                      onChange={(e) => setRemoveMfaPassword(e.target.value)}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <input
+                      required
+                      inputMode="numeric"
+                      pattern="\d{6}"
+                      maxLength={6}
+                      placeholder="6-digit code"
+                      value={removeMfaCode}
+                      onChange={(e) => setRemoveMfaCode(e.target.value)}
+                      className="w-32 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <button type="submit" className="rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white">
+                      Confirm removal
+                    </button>
+                  </form>
+                )}
               </div>
             ))}
           </div>
@@ -418,16 +464,58 @@ export function SettingsClient({
           One-time codes accepted during two-step login if you lose your authenticator app.
           Regenerating invalidates your previous set.
         </p>
-        <button
-          type="button"
-          onClick={async () => {
-            const res = await regenerateRecoveryCodesAction();
-            if (res.recoveryCodes) setRecoveryCodes(res.recoveryCodes);
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setRegenBusy(true);
+            setErr('');
+            setMsg('');
+            const res = await regenerateRecoveryCodesAction({
+              currentPassword: regenPassword,
+              ...(regenMfaCode.trim() ? { mfaCode: regenMfaCode.trim() } : {}),
+            });
+            setRegenBusy(false);
+            if (res.error) {
+              setErr(res.error);
+              return;
+            }
+            if (res.recoveryCodes) {
+              setRecoveryCodes(res.recoveryCodes);
+              setRegenPassword('');
+              setRegenMfaCode('');
+              setMsg('New recovery codes generated. Save them somewhere safe now — they are shown only once.');
+            }
           }}
-          className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50"
+          className="flex flex-wrap items-center gap-2"
         >
-          Generate new recovery codes
-        </button>
+          <input
+            type="password"
+            required
+            placeholder="Current password"
+            value={regenPassword}
+            onChange={(e) => setRegenPassword(e.target.value)}
+            className="rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+          />
+          {mfaFactors.length > 0 && (
+            <input
+              required
+              inputMode="numeric"
+              pattern="\d{6}"
+              maxLength={6}
+              placeholder="6-digit 2FA code"
+              value={regenMfaCode}
+              onChange={(e) => setRegenMfaCode(e.target.value)}
+              className="w-36 rounded-xl border border-slate-300 px-3.5 py-2 text-sm"
+            />
+          )}
+          <button
+            type="submit"
+            disabled={regenBusy}
+            className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-50 disabled:opacity-60"
+          >
+            {regenBusy ? 'Generating...' : 'Generate new recovery codes'}
+          </button>
+        </form>
         {recoveryCodes && (
           <div className="grid max-w-md grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-4 font-mono text-sm font-semibold">
             {recoveryCodes.map((c) => <span key={c}>{c}</span>)}

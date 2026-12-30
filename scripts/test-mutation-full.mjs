@@ -473,7 +473,7 @@ async function main() {
       'if (listErr) {', 'if (false) {',
       'scripts/test-routes-extra.mjs');
     runSubRepoMutation('l7_delete_order', 'App', 'src/app/api/account/delete/route.ts',
-      'if (delErr) {\n      return NextResponse.json(\n        { error: \'Could not delete account right now. None of your documents were removed.\' },\n        { status: 500 },\n      );\n    }',
+      'if (delErr) {\n      return NextResponse.json(\n        { error: \'Could not delete account right now. Active shares, QR codes, and caregiver access were revoked for safety, and none of your documents were removed. Please retry.\' },\n        { status: 500 },\n      );\n    }',
       'if (false) { return NextResponse.json({ error: "x" }, { status: 500 }); }',
       'scripts/test-routes-extra.mjs');
     runSubRepoMutation('g3_dose_time_validation', 'App', 'src/lib/actions/medicines.ts',

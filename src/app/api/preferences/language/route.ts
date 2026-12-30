@@ -61,6 +61,7 @@ export async function POST(request: NextRequest) {
 
   const locale = parsed.data.locale;
   let persistedInAccount = false;
+  let accountPersistFailed = false;
 
   // Persist to account when signed in and Supabase is configured
   try {
@@ -73,6 +74,8 @@ export async function POST(request: NextRequest) {
         .eq('user_id', auth.userId);
       if (!error) {
         persistedInAccount = true;
+      } else {
+        accountPersistFailed = true;
       }
     }
   } catch {
@@ -84,6 +87,9 @@ export async function POST(request: NextRequest) {
     locale,
     meta: getLocaleMeta(locale),
     persistedInAccount,
+    ...(accountPersistFailed
+      ? { warning: 'Language updated on this device, but could not be saved to your account. Please retry.' }
+      : {}),
   });
 
   response.cookies.set(LOCALE_COOKIE_NAME, locale, {

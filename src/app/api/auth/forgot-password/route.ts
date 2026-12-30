@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { emailSchema } from '@/lib/domain/validation';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
-import { verifyTurnstileToken } from '@/lib/security/turnstile';
+import { prepareTurnstileForAuth } from '@/lib/security/turnstile';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 
 export async function POST(request: NextRequest) {
@@ -32,16 +32,27 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Enter a valid email address.' }, { status: 400 });
   }
 
-  const captchaOk = await verifyTurnstileToken(body?.turnstileToken, ip);
-  if (!captchaOk) {
+  const captcha = await prepareTurnstileForAuth(body?.turnstileToken, ip);
+  if (!captcha.ok) {
     return NextResponse.json({ error: 'Security verification failed.' }, { status: 400 });
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
   const supabase = await createServerSupabase();
-  await supabase.auth.resetPasswordForEmail(emailParsed.data, {
+  const { error: resetErr } = await supabase.auth.resetPasswordForEmail(emailParsed.data, {
     redirectTo: `${appUrl}/api/auth/callback?next=/reset-password`,
+    ...(captcha.supabaseCaptchaToken ? { captchaToken: captcha.supabaseCaptchaToken } : {}),
   });
+  if (resetErr && /captcha/i.test(resetErr.message ?? '')) {
+    return NextResponse.json(
+      { error: 'Security verification failed. Please complete the check and try again.' },
+      { status: 400 },
+    );
+  }
+  if (resetErr) {
+    // Scrubbed log only — never log email address or tokens; keep generic response below
+    console.error('[Medinexora] Password reset email dispatch error:', resetErr.status ?? 'unknown');
+  }
 
   // Always return a generic message to prevent account enumeration
   return NextResponse.json({

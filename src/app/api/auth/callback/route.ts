@@ -17,9 +17,14 @@ export async function GET(request: NextRequest) {
     const supabase = await createServerSupabase();
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
 
+    if (error) {
+      const errTarget = safeNext.startsWith('/reset-password') ? '/forgot-password' : '/login';
+      return NextResponse.redirect(`${origin}${errTarget}?error=link_expired_or_invalid`);
+    }
+
     // F8 fix: Issue a DB-backed, cryptographically random, user-bound, single-use
     // recovery token (replaces unsigned mnx_recovery_ok=1 cookie!).
-    if (!error && data.user && safeNext.startsWith('/reset-password')) {
+    if (data.user && safeNext.startsWith('/reset-password')) {
       const rawToken = generateOpaqueToken(32);
       const tokenHash = hashToken(rawToken);
       const expiresAt = new Date(Date.now() + 10 * 60_000).toISOString();

@@ -71,7 +71,7 @@ export async function completeOnboardingAction(input: {
     }
     profileId = inserted.id;
   } else {
-    await admin
+    const { error: updProfErr } = await admin
       .from('patient_profiles')
       .update({
         full_name: profParsed.data.fullName,
@@ -82,11 +82,20 @@ export async function completeOnboardingAction(input: {
       })
       .eq('id', profileId)
       .eq('owner_user_id', auth.userId);
+    if (updProfErr) {
+      return { error: 'Could not update your patient profile.' };
+    }
   }
 
   // Primary emergency contact
-  await admin.from('emergency_contacts').delete().eq('patient_profile_id', profileId).eq('owner_user_id', auth.userId);
-  await admin.from('emergency_contacts').insert({
+  const { error: delEcErr } = await admin
+    .from('emergency_contacts')
+    .delete()
+    .eq('patient_profile_id', profileId)
+    .eq('owner_user_id', auth.userId);
+  if (delEcErr) return { error: 'Could not update emergency contact.' };
+
+  const { error: insEcErr } = await admin.from('emergency_contacts').insert({
     owner_user_id: auth.userId,
     patient_profile_id: profileId,
     full_name: contactParsed.data.fullName,
@@ -94,12 +103,13 @@ export async function completeOnboardingAction(input: {
     relationship: contactParsed.data.relationship,
     is_primary: true,
   });
+  if (insEcErr) return { error: 'Could not save emergency contact.' };
 
   // Optional initial allergies
   for (const raw of input.allergies ?? []) {
     const parsed = allergySchema.safeParse(raw);
     if (parsed.success) {
-      await admin.from('allergies').insert({
+      const { error: algErr } = await admin.from('allergies').insert({
         owner_user_id: auth.userId,
         patient_profile_id: profileId,
         name: parsed.data.name,
@@ -108,26 +118,30 @@ export async function completeOnboardingAction(input: {
         severity: parsed.data.severity,
         notes: parsed.data.notes || null,
       });
+      if (algErr) return { error: 'Could not save initial allergy details. Please retry.' };
     }
   }
 
-  // Generate 8 one-time recovery codes (shown ONCE to the user)
+  // Generate 8 one-time recovery codes atomically (shown ONCE to the user)
   const recoveryCodes = generateRecoveryCodes(8);
-  await admin.from('recovery_codes').delete().eq('user_id', auth.userId);
-  await admin.from('recovery_codes').insert(
-    recoveryCodes.map((code) => ({
-      user_id: auth.userId,
-      code_hash: hashSecret(code),
-    })),
-  );
+  const { error: rcErr } = await admin.rpc('replace_recovery_codes', {
+    p_user_id: auth.userId,
+    p_code_hashes: recoveryCodes.map((code) => hashSecret(code)),
+  });
+  if (rcErr) {
+    return { error: 'Could not save recovery codes. Please try completing setup again.' };
+  }
 
-  await admin
+  const { error: acctErr } = await admin
     .from('accounts')
     .update({
       active_profile_id: profileId,
       onboarding_completed_at: new Date().toISOString(),
     })
     .eq('user_id', auth.userId);
+  if (acctErr) {
+    return { error: 'Profile saved, but setup could not be finalized. Please retry.' };
+  }
 
   await logAuditEvent({
     userId: auth.userId,
@@ -154,10 +168,11 @@ export async function switchActiveProfileAction(profileId: string) {
 
   if (!prof) return { error: 'Profile not found.' };
 
-  await admin
+  const { error: swErr } = await admin
     .from('accounts')
     .update({ active_profile_id: profileId })
     .eq('user_id', auth.userId);
+  if (swErr) return { error: 'Could not switch active profile.' };
 
   revalidatePath('/', 'layout');
   return { ok: true };
@@ -192,7 +207,7 @@ export async function updateProfileAction(profileId: string, raw: Record<string,
     };
   }
 
-  await admin
+  const { error: updErr } = await admin
     .from('patient_profiles')
     .update({
       full_name: parsed.data.fullName,
@@ -207,6 +222,7 @@ export async function updateProfileAction(profileId: string, raw: Record<string,
     })
     .eq('id', profileId)
     .eq('owner_user_id', auth.userId);
+  if (updErr) return { error: 'Could not update profile details.' };
 
   revalidatePath('/', 'layout');
   return { ok: true };
@@ -293,8 +309,16 @@ export async function saveEmergencyContactAction(profileId: string, contactId: s
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid contact details.' };
 
   const admin = createAdminClient();
+  const { data: prof } = await admin
+    .from('patient_profiles')
+    .select('id')
+    .eq('id', profileId)
+    .eq('owner_user_id', auth.userId)
+    .maybeSingle();
+  if (!prof) return { error: 'Patient profile not found.' };
+
   if (contactId) {
-    await admin
+    const { data, error } = await admin
       .from('emergency_contacts')
       .update({
         full_name: parsed.data.fullName,
@@ -303,9 +327,12 @@ export async function saveEmergencyContactAction(profileId: string, contactId: s
       })
       .eq('id', contactId)
       .eq('owner_user_id', auth.userId)
-      .eq('patient_profile_id', profileId);
+      .eq('patient_profile_id', profileId)
+      .select('id')
+      .maybeSingle();
+    if (error || !data) return { error: 'Could not update emergency contact.' };
   } else {
-    await admin.from('emergency_contacts').insert({
+    const { error } = await admin.from('emergency_contacts').insert({
       owner_user_id: auth.userId,
       patient_profile_id: profileId,
       full_name: parsed.data.fullName,
@@ -313,6 +340,7 @@ export async function saveEmergencyContactAction(profileId: string, contactId: s
       relationship: parsed.data.relationship,
       is_primary: true,
     });
+    if (error) return { error: 'Could not save emergency contact.' };
   }
 
   revalidatePath('/profile');
@@ -327,8 +355,16 @@ export async function saveAllergyAction(profileId: string, allergyId: string | n
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? 'Invalid allergy details.' };
 
   const admin = createAdminClient();
+  const { data: prof } = await admin
+    .from('patient_profiles')
+    .select('id')
+    .eq('id', profileId)
+    .eq('owner_user_id', auth.userId)
+    .maybeSingle();
+  if (!prof) return { error: 'Patient profile not found.' };
+
   if (allergyId) {
-    await admin
+    const { data, error } = await admin
       .from('allergies')
       .update({
         name: parsed.data.name,
@@ -339,9 +375,12 @@ export async function saveAllergyAction(profileId: string, allergyId: string | n
       })
       .eq('id', allergyId)
       .eq('owner_user_id', auth.userId)
-      .eq('patient_profile_id', profileId);
+      .eq('patient_profile_id', profileId)
+      .select('id')
+      .maybeSingle();
+    if (error || !data) return { error: 'Could not update allergy.' };
   } else {
-    await admin.from('allergies').insert({
+    const { error } = await admin.from('allergies').insert({
       owner_user_id: auth.userId,
       patient_profile_id: profileId,
       name: parsed.data.name,
@@ -350,6 +389,7 @@ export async function saveAllergyAction(profileId: string, allergyId: string | n
       severity: parsed.data.severity,
       notes: parsed.data.notes || null,
     });
+    if (error) return { error: 'Could not save allergy.' };
   }
 
   revalidatePath('/profile');
@@ -361,7 +401,8 @@ export async function deleteAllergyAction(allergyId: string) {
   const auth = await getActiveAuthContext();
   if (!auth) return { error: 'Authentication required.' };
   const admin = createAdminClient();
-  await admin.from('allergies').delete().eq('id', allergyId).eq('owner_user_id', auth.userId);
+  const { error } = await admin.from('allergies').delete().eq('id', allergyId).eq('owner_user_id', auth.userId);
+  if (error) return { error: 'Could not delete allergy.' };
   revalidatePath('/profile');
   revalidatePath('/summary');
   return { ok: true };

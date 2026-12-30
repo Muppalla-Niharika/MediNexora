@@ -4,6 +4,8 @@ import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { isAllowedPushEndpoint } from '@/lib/security/push-validation';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { hashToken } from '@/lib/security/crypto';
 
 export async function POST(request: NextRequest) {
   try {
@@ -11,6 +13,14 @@ export async function POST(request: NextRequest) {
     if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+
+    const limitStatus = await checkRateLimit(`push-test:${hashToken(auth.userId).slice(0, 16)}`, 5, 300);
+    if (limitStatus === 'unavailable') {
+      return NextResponse.json({ error: 'Notification service temporarily unavailable.' }, { status: 503 });
+    }
+    if (limitStatus === 'limited') {
+      return NextResponse.json({ error: 'Too many test notifications. Please wait a few minutes.' }, { status: 429 });
+    }
 
     const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
     const privateKey = process.env.VAPID_PRIVATE_KEY;

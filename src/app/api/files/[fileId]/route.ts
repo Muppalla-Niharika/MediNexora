@@ -47,7 +47,7 @@ export async function PATCH(
     if (parsed.data.action === 'trash') {
       const now = new Date();
       const purgeAfter = new Date(now.getTime() + 30 * 86_400_000).toISOString();
-      await admin
+      const { error: trashErr } = await admin
         .from('medical_files')
         .update({
           upload_state: 'trashed',
@@ -57,6 +57,7 @@ export async function PATCH(
         })
         .eq('id', fileId)
         .eq('owner_user_id', auth.userId);
+      if (trashErr) return NextResponse.json({ error: 'Could not move file to Recycle Bin.' }, { status: 500 });
 
       await logAuditEvent({ userId: auth.userId, eventType: 'file_trashed', entityType: 'medical_file', entityId: fileId });
       return NextResponse.json({ ok: true });
@@ -68,24 +69,27 @@ export async function PATCH(
         .from('folders')
         .select('id, parent_folder_id, trashed_at')
         .eq('id', file.folder_id)
+        .eq('owner_user_id', auth.userId)
         .maybeSingle();
 
       if (folder?.trashed_at) {
         if (folder.parent_folder_id) {
-          await admin
+          const { error: pErr } = await admin
             .from('folders')
             .update({ trashed_at: null, purge_after: null, trashed_root_id: null })
             .eq('id', folder.parent_folder_id)
             .eq('owner_user_id', auth.userId);
+          if (pErr) return NextResponse.json({ error: 'Could not restore parent folder.' }, { status: 500 });
         }
-        await admin
+        const { error: fErr } = await admin
           .from('folders')
           .update({ trashed_at: null, purge_after: null, trashed_root_id: null })
           .eq('id', folder.id)
           .eq('owner_user_id', auth.userId);
+        if (fErr) return NextResponse.json({ error: 'Could not restore containing folder.' }, { status: 500 });
       }
 
-      await admin
+      const { error: restErr } = await admin
         .from('medical_files')
         .update({
           upload_state: 'active',
@@ -95,6 +99,7 @@ export async function PATCH(
         })
         .eq('id', fileId)
         .eq('owner_user_id', auth.userId);
+      if (restErr) return NextResponse.json({ error: 'Could not restore file.' }, { status: 500 });
 
       await logAuditEvent({ userId: auth.userId, eventType: 'file_restored', entityType: 'medical_file', entityId: fileId });
       return NextResponse.json({ ok: true });
@@ -109,11 +114,12 @@ export async function PATCH(
     }
 
     if (Object.keys(updates).length > 0) {
-      await admin
+      const { error: updErr } = await admin
         .from('medical_files')
         .update(updates)
         .eq('id', fileId)
         .eq('owner_user_id', auth.userId);
+      if (updErr) return NextResponse.json({ error: 'Could not update file details.' }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true });
@@ -122,7 +128,12 @@ export async function PATCH(
   }
 }
 
-/** Permanent manual deletion — removes storage blob FIRST, then DB row! */
+/**
+ * Permanent manual deletion — deletes DB row FIRST (trigger `trg_medical_files_enqueue_storage_delete`
+ * atomically queues the blob for cleanup), then attempts immediate storage removal and marks the
+ * queue row succeeded. A failed DB delete leaves both row and blob intact; a failed immediate
+ * blob delete remains safely queued for retry by `daily_recycle_purge`!
+ */
 export async function DELETE(
   request: NextRequest,
   context: { params: Promise<{ fileId: string }> },
@@ -151,18 +162,38 @@ export async function DELETE(
     // F1 defense-in-depth: never delete a storage key outside this user+profile prefix
     assertValidStorageKeyForOwner(auth.userId, file.patient_profile_id, file.storage_key);
 
-    const storage = getStorageProvider();
-    await storage.deleteObject(file.storage_bucket, file.storage_key);
-    await admin.from('medical_files').delete().eq('id', fileId).eq('owner_user_id', auth.userId);
+    const { error: dbDelErr } = await admin
+      .from('medical_files')
+      .delete()
+      .eq('id', fileId)
+      .eq('owner_user_id', auth.userId);
+    if (dbDelErr) {
+      return NextResponse.json({ error: 'Could not permanently delete file. Nothing was removed.' }, { status: 500 });
+    }
+
+    let queuedForRetry = false;
+    try {
+      const storage = getStorageProvider();
+      await storage.deleteObject(file.storage_bucket, file.storage_key);
+      const { error: qErr } = await admin
+        .from('storage_deletion_queue')
+        .update({ status: 'succeeded', completed_at: new Date().toISOString(), last_error: null })
+        .eq('bucket', file.storage_bucket)
+        .eq('storage_key', file.storage_key);
+      if (qErr) queuedForRetry = true;
+    } catch {
+      queuedForRetry = true;
+    }
 
     await logAuditEvent({
       userId: auth.userId,
       eventType: 'file_permanently_deleted',
       entityType: 'medical_file',
       entityId: fileId,
+      metadata: { queued_for_retry: queuedForRetry },
     });
 
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, queuedForRetry });
   } catch {
     return NextResponse.json({ error: 'Could not permanently delete file.' }, { status: 500 });
   }

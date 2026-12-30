@@ -36,7 +36,7 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminClient();
-    await admin.from('push_subscriptions').upsert(
+    const { error: subErr } = await admin.from('push_subscriptions').upsert(
       {
         user_id: auth.userId,
         device_session_id: auth.deviceSessionId,
@@ -48,10 +48,19 @@ export async function POST(request: NextRequest) {
       },
       { onConflict: 'device_session_id,endpoint' },
     );
+    if (subErr) {
+      return NextResponse.json({ error: 'Could not save notification subscription.' }, { status: 500 });
+    }
 
-    await admin
+    const { error: prefErr } = await admin
       .from('notification_preferences')
       .upsert({ user_id: auth.userId, push_enabled: true }, { onConflict: 'user_id' });
+    if (prefErr) {
+      return NextResponse.json(
+        { error: 'Device subscribed, but notification preference could not be updated. Please retry.' },
+        { status: 500 },
+      );
+    }
 
     return NextResponse.json({ ok: true });
   } catch {

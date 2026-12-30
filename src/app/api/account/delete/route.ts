@@ -2,29 +2,49 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerSupabase, getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
-import { computeDeletionTombstoneHash } from '@/lib/security/crypto';
+import { computeDeletionTombstoneHash, hashToken } from '@/lib/security/crypto';
 import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { verifyPasswordWithoutMutatingSession } from '@/lib/security/ephemeral-auth';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 
 const PAGE_SIZE = 500;
 
 /**
  * L7 fix: Safe permanent account deletion order:
- *   1. Verify password using isolated non-mutating client (R5).
- *   2. Read and validate the COMPLETE paginated file list. Stop immediately if listing fails.
- *   3. Write irreversible deletion tombstone (if configured) and check its error.
- *   4. Delete the account via admin API FIRST. If account deletion fails, ZERO documents are touched!
- *   5. DB trigger `trg_medical_files_enqueue_storage_delete` atomically queues every cascaded file.
- *   6. Attempt immediate best-effort file removal; mark successfully removed queue items 'succeeded'.
- *   7. Any remaining storage errors stay 'pending' in `storage_deletion_queue` for automatic retries.
+ *   1. Rate-limit by IP and user ID to block password brute-forcing.
+ *   2. Verify password using isolated non-mutating client (R5).
+ *   3. Read and validate the COMPLETE paginated file list. Stop immediately if listing fails.
+ *   4. Write irreversible deletion tombstone (if configured) and check its error.
+ *   5. Revoke active caregiver grants, escalations, QR cards, and share links; abort if any fails.
+ *   6. Delete the account via admin API FIRST. If account deletion fails, ZERO documents are touched!
+ *   7. DB trigger `trg_medical_files_enqueue_storage_delete` atomically queues every cascaded file.
+ *   8. Attempt immediate best-effort file removal; mark successfully removed queue items 'succeeded'.
+ *   9. Any remaining storage errors stay 'pending' in `storage_deletion_queue` for automatic retries.
  */
 export async function POST(request: NextRequest) {
   try {
     const originErr = rejectCrossOriginIfInvalid(request);
     if (originErr) return originErr;
+    const ip = getClientIpFromHeaders(request.headers);
+    const ipLimit = await checkRateLimit(`acct-delete:ip:${ip}`, 8, 900);
+    if (ipLimit === 'unavailable') {
+      return NextResponse.json({ error: 'Security service temporarily unavailable. Please retry.' }, { status: 503 });
+    }
+    if (ipLimit === 'limited') {
+      return NextResponse.json({ error: 'Too many deletion attempts. Please wait a few minutes.' }, { status: 429 });
+    }
+
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+
+    const userLimit = await checkRateLimit(`acct-delete:user:${hashToken(auth.userId).slice(0, 16)}`, 5, 900);
+    if (userLimit === 'unavailable') {
+      return NextResponse.json({ error: 'Security service temporarily unavailable. Please retry.' }, { status: 503 });
+    }
+    if (userLimit === 'limited') {
+      return NextResponse.json({ error: 'Too many deletion attempts for this account. Please wait a few minutes.' }, { status: 429 });
+    }
 
     const body = await request.json().catch(() => null);
     const password = typeof body?.password === 'string' ? body.password : '';
@@ -100,9 +120,9 @@ export async function POST(request: NextRequest) {
 
     // 3. Immediately invalidate active caregiver grants, pending escalations,
     //    Emergency QR tokens, and share links before deleting the auth user.
-    //    If deleteUser fails below, no documents are removed and the user is told honestly.
+    //    Abort cleanly if any revocation fails so we never report false safety.
     const preRevokeAt = new Date().toISOString();
-    await Promise.all([
+    const [cgRevoke, escRevoke, ecRevoke, slRevoke] = await Promise.all([
       admin
         .from('caregiver_grants')
         .update({ status: 'revoked', revoked_at: preRevokeAt })
@@ -124,6 +144,12 @@ export async function POST(request: NextRequest) {
         .eq('owner_user_id', auth.userId)
         .is('revoked_at', null),
     ]);
+    if (cgRevoke?.error || escRevoke?.error || ecRevoke?.error || slRevoke?.error) {
+      return NextResponse.json(
+        { error: 'Could not revoke active sharing links or caregiver access right now. Your account and documents were NOT deleted. Please retry.' },
+        { status: 500 },
+      );
+    }
 
     // 4. Delete auth user FIRST (cascades DB rows & trigger queues every file in storage_deletion_queue).
     // If this fails, ZERO documents in storage have been touched!

@@ -1,11 +1,31 @@
-import { NextResponse } from 'next/server';
+import { NextResponse, type NextRequest } from 'next/server';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getStorageProvider } from '@/lib/storage';
 import { isValidStorageKeyForOwner } from '@/lib/security/storage-path';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { hashToken } from '@/lib/security/crypto';
 import { logAuditEvent } from '@/lib/security/audit';
 
 const PAGE_SIZE = 500;
+const SIGN_CONCURRENCY = 10;
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  limit: number,
+  worker: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  async function run() {
+    while (nextIndex < items.length) {
+      const i = nextIndex++;
+      results[i] = await worker(items[i]!);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, () => run()));
+  return results;
+}
 
 async function fetchAllRows<T>(
   queryFactory: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message?: string } | null }>,
@@ -36,17 +56,26 @@ async function fetchAllRows<T>(
  *  - Excludes secrets, token hashes, PIN hashes, and push auth keys.
  *  - Includes integrity counts and 5-minute signed download URLs for documents.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    void request;
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+
+    const limitStatus = await checkRateLimit(`acct-export:${hashToken(auth.userId).slice(0, 16)}`, 6, 300);
+    if (limitStatus === 'unavailable') {
+      return NextResponse.json({ error: 'Export service temporarily unavailable. Please retry.' }, { status: 503 });
+    }
+    if (limitStatus === 'limited') {
+      return NextResponse.json({ error: 'Too many export requests. Please wait a few minutes.' }, { status: 429 });
+    }
 
     const admin = createAdminClient();
     const uid = auth.userId;
 
     const { data: account, error: acctErr } = await admin
       .from('accounts')
-      .select('email, timezone, storage_used_bytes, storage_quota_bytes, dpdp_consent_version, dpdp_consented_at, created_at')
+      .select('email, timezone, preferred_language, storage_used_bytes, storage_quota_bytes, dpdp_consent_version, dpdp_consented_at, created_at')
       .eq('user_id', uid)
       .single();
     if (acctErr || !account) throw new Error('Export query failed for account');
@@ -99,40 +128,38 @@ export async function GET() {
 
     const storage = getStorageProvider();
     let failedUrls = 0;
-    const exportedFiles = await Promise.all(
-      files.map(async (f) => {
-        let downloadUrl: string | null = null;
-        if (
-          (f.upload_state === 'active' || f.upload_state === 'trashed') &&
-          isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)
-        ) {
-          try {
-            downloadUrl = await storage.createSignedReadUrl(
-              f.storage_bucket,
-              f.storage_key,
-              300,
-              f.display_name,
-            );
-          } catch {
-            failedUrls += 1;
-          }
+    const exportedFiles = await mapWithConcurrency(files, SIGN_CONCURRENCY, async (f) => {
+      let downloadUrl: string | null = null;
+      if (
+        (f.upload_state === 'active' || f.upload_state === 'trashed') &&
+        isValidStorageKeyForOwner(f.owner_user_id, f.patient_profile_id, f.storage_key)
+      ) {
+        try {
+          downloadUrl = await storage.createSignedReadUrl(
+            f.storage_bucket,
+            f.storage_key,
+            300,
+            f.display_name,
+          );
+        } catch {
+          failedUrls += 1;
         }
-        return {
-          id: f.id,
-          patient_profile_id: f.patient_profile_id,
-          folder_id: f.folder_id,
-          display_name: f.display_name,
-          notes: f.notes,
-          mime_type: f.mime_type,
-          size_bytes: f.size_bytes,
-          upload_state: f.upload_state,
-          uploaded_at: f.uploaded_at,
-          trashed_at: f.trashed_at,
-          purge_after: f.purge_after,
-          temporary_download_url: downloadUrl,
-        };
-      }),
-    );
+      }
+      return {
+        id: f.id,
+        patient_profile_id: f.patient_profile_id,
+        folder_id: f.folder_id,
+        display_name: f.display_name,
+        notes: f.notes,
+        mime_type: f.mime_type,
+        size_bytes: f.size_bytes,
+        upload_state: f.upload_state,
+        uploaded_at: f.uploaded_at,
+        trashed_at: f.trashed_at,
+        purge_after: f.purge_after,
+        temporary_download_url: downloadUrl,
+      };
+    });
 
     await logAuditEvent({ userId: uid, eventType: 'account_data_exported', entityType: 'account', entityId: uid });
 

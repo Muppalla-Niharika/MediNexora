@@ -332,13 +332,23 @@ export async function POST(request: NextRequest) {
     cookieStore.set(RECOVERY_TOKEN_COOKIE, '', { maxAge: 0, path: '/' });
 
     // Revoke ALL active device sessions & push subscriptions on password reset
-    await admin
+    const { error: dsRevErr } = await admin
       .from('device_sessions')
       .update({ revoked_at: new Date().toISOString(), revoke_reason: 'password_reset' })
       .eq('user_id', user.id)
       .is('revoked_at', null);
 
-    await admin.from('push_subscriptions').update({ is_active: false }).eq('user_id', user.id);
+    const { error: psRevErr } = await admin
+      .from('push_subscriptions')
+      .update({ is_active: false })
+      .eq('user_id', user.id);
+
+    if (dsRevErr || psRevErr) {
+      console.error(
+        '[Medinexora] Post-reset revocation warning:',
+        dsRevErr?.code ?? psRevErr?.code ?? 'unknown',
+      );
+    }
 
     await supabase.auth.signOut({ scope: 'global' });
 

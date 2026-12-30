@@ -165,7 +165,11 @@ Module._load = function (request, parent, isMain) {
     };
   }
   if (request === '@/lib/security/turnstile') {
-    return { verifyTurnstileToken: async () => true };
+    return {
+      verifyTurnstileToken: async () => true,
+      prepareTurnstileForAuth: async () => ({ ok: true }),
+      isSupabaseCaptchaEnabled: () => false,
+    };
   }
   if (request === '@/lib/security/audit') {
     return { logAuditEvent: async (ev) => mockState.auditEvents.push(ev) };
@@ -404,7 +408,7 @@ async function run() {
   // 1. Real verifyPasswordWithoutMutatingSession (NOT mocked!)
   await test('Real verifyPasswordWithoutMutatingSession creates non-persisting client and signs out locally', async () => {
     process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://127.0.0.1:54321';
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = 'synthetic-anon-key';
+    process.env.SUPABASE_SERVICE_ROLE_KEY = 'synthetic-service-role-key';
     const bad = await ephemeralMod.verifyPasswordWithoutMutatingSession('test@example.invalid', 'WrongPw');
     assert.equal(bad.ok, false);
     assert.equal(mockState.ephemeralCreatedOptions?.auth?.persistSession, false);
