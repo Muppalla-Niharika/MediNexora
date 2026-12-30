@@ -100,7 +100,7 @@ export function EmergencyCardClient({
       if (data?.cardUrl) setCardUrl(data.cardUrl);
       setMsg(
         data?.qrRotated
-          ? 'New Emergency QR generated. Save or print it now — older QR codes no longer work.'
+          ? 'New Emergency QR generated. Save or print it now. Older QR codes no longer work.'
           : 'Emergency Health Card settings updated. Your existing QR stays active.',
       );
       router.refresh();

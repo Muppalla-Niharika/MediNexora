@@ -206,7 +206,7 @@ export function NotificationsClient({
             <h2 className="text-lg font-semibold text-slate-900">This Device’s Web Push Status</h2>
             <p className="text-sm text-slate-600">
               {pushSubscribed
-                ? 'Active — this device can receive background alerts even when the site is closed.'
+                ? 'Active. This device can receive background alerts even when the site is closed.'
                 : 'Not enabled on this device yet.'}
             </p>
           </div>
@@ -231,7 +231,7 @@ export function NotificationsClient({
         <div className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950 sm:grid-cols-2">
           <div>
             <strong>iPhone / iPad users (iOS 16.4+):</strong> Web Push works <em>only</em> after you
-            tap <strong>Share → Add to Home Screen</strong> in Safari and open Medinexora from your
+            tap <strong>Share → Add to Home Screen</strong> in Safari and open MediNexora from your
             Home Screen icon.
           </div>
           <div>
@@ -283,7 +283,7 @@ export function NotificationsClient({
             <Sparkles className="mt-0.5 h-5 w-5 text-indigo-600" />
             <div>
               <h2 className="text-lg font-semibold text-slate-900">
-                2. Lifestyle &amp; Funny Notifications (Optional — OFF by default)
+                2. Lifestyle &amp; Funny Notifications (Optional, off by default)
               </h2>
               <p className="text-xs text-slate-600">
                 Kept completely separate from serious medical alerts. Never claim to treat or cure

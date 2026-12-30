@@ -61,7 +61,7 @@ export default function OnboardingPage() {
         <div className="flex items-center gap-2 text-teal-700">
           <CheckCircle2 className="h-6 w-6 shrink-0" />
           <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">
-            Profile created — save your recovery codes
+            Profile created. Save your recovery codes
           </h1>
         </div>
         <p className="mt-2 text-sm text-[#486581]">
@@ -90,7 +90,7 @@ export default function OnboardingPage() {
             onClick={() => router.push('/dashboard')}
             className="mnx-btn-primary"
           >
-            I have saved them — open Dashboard
+            I have saved them, open Dashboard
           </button>
         </div>
       </div>

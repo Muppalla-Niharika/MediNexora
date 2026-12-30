@@ -24,7 +24,7 @@ export const EMERGENCY_DIRECTORIES: CountryEmergencyDirectory[] = [
     name: 'India',
     defaultNote:
       '112 is India’s single national emergency response number (works across states and supports calls even with limited signal in many regions).',
-    sourceLabel: 'ERSS 112 — Ministry of Home Affairs, India',
+    sourceLabel: 'ERSS 112: Ministry of Home Affairs, India',
     sourceUrl: 'https://112.gov.in/',
     helplines: [
       {
@@ -81,7 +81,7 @@ export const EMERGENCY_DIRECTORIES: CountryEmergencyDirectory[] = [
     code: 'US',
     name: 'United States',
     defaultNote: 'Dial 911 for immediate life-threatening police, fire, or medical emergencies.',
-    sourceLabel: 'FCC — 911 & 988 Public Guides',
+    sourceLabel: 'FCC: 911 & 988 Public Guides',
     sourceUrl: 'https://www.fcc.gov/consumers/guides/911-wireless-services',
     helplines: [
       {
@@ -109,7 +109,7 @@ export const EMERGENCY_DIRECTORIES: CountryEmergencyDirectory[] = [
     name: 'United Kingdom',
     defaultNote:
       'Use 999 for life-threatening emergencies and 111 for urgent, non-life-threatening NHS medical advice.',
-    sourceLabel: 'NHS — When to call 999 / 111',
+    sourceLabel: 'NHS: When to call 999 / 111',
     sourceUrl: 'https://www.nhs.uk/nhs-services/urgent-and-emergency-care-services/when-to-call-999/',
     helplines: [
       {
@@ -136,7 +136,7 @@ export const EMERGENCY_DIRECTORIES: CountryEmergencyDirectory[] = [
     code: 'CA',
     name: 'Canada',
     defaultNote: 'Dial 911 for immediate emergency services across most Canadian regions.',
-    sourceLabel: 'Public Safety Canada — 911',
+    sourceLabel: 'Public Safety Canada: 911',
     sourceUrl: 'https://www.publicsafety.gc.ca/',
     helplines: [
       {
@@ -163,7 +163,7 @@ export const EMERGENCY_DIRECTORIES: CountryEmergencyDirectory[] = [
     code: 'AU',
     name: 'Australia',
     defaultNote: 'Triple Zero (000) is Australia’s primary emergency service number.',
-    sourceLabel: 'Australian Government — Triple Zero',
+    sourceLabel: 'Australian Government: Triple Zero',
     sourceUrl: 'https://www.triplezero.gov.au/',
     helplines: [
       {
@@ -191,7 +191,7 @@ export const EMERGENCY_DIRECTORIES: CountryEmergencyDirectory[] = [
     name: 'European Union (General)',
     defaultNote:
       '112 works free of charge across all European Union member states for ambulance, fire, and police.',
-    sourceLabel: 'European Commission — 112 Emergency Number',
+    sourceLabel: 'European Commission: 112 Emergency Number',
     sourceUrl: 'https://digital-strategy.ec.europa.eu/en/policies/112',
     helplines: [
       {

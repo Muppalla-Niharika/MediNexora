@@ -78,7 +78,7 @@ export function EmergencyDirectoryClient({
       {signedIn && savedContacts.length > 0 && (
         <section className="rounded-2xl border border-teal-200 bg-[#eefaf7] p-5">
           <h2 className="text-sm font-bold text-teal-950">
-            Saved Emergency Contacts {profileName ? `— ${profileName}` : ''}
+            Saved Emergency Contacts {profileName ? `for ${profileName}` : ''}
           </h2>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {savedContacts.map((c) => (
@@ -147,7 +147,7 @@ export function EmergencyDirectoryClient({
       <section className="space-y-3" aria-label={`Emergency numbers for ${selected.name}`}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-[#102a43]">
-            {t('emergency.verifiedNumbers')} — {selected.name}
+            {t('emergency.verifiedNumbers')}: {selected.name}
           </h2>
           <a
             href={selected.sourceUrl}
@@ -231,7 +231,7 @@ export function EmergencyDirectoryClient({
               Your Personal Emergency Details
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-[#486581]">
-              If you have a Medinexora account, your saved blood group, allergies, active
+              If you have a MediNexora account, your saved blood group, allergies, active
               medicines, and emergency contact are available inside your Profile and Medical
               Summary.
             </p>
@@ -269,7 +269,7 @@ export function EmergencyDirectoryClient({
         </p>
         <p className="mt-1.5">
           Regional numbers and state services can change; verify local numbers with official
-          government directories. Medinexora does not dispatch ambulances or provide medical
+          government directories. MediNexora does not dispatch ambulances or provide medical
           diagnosis. This public helpline page is cached for offline use by your browser’s service
           worker once visited; private account data is never cached offline.
         </p>

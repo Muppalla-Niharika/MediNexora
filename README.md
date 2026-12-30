@@ -19,10 +19,6 @@
 
 > **Development status:** All core application phases (Stage 1 security hardening, Phases 1–3 features, UI/UX refinements, and Phase C multilingual support) are implemented and verified locally. In **Phase 4**, the disposable Supabase project (`ap-south-1`), migrations `001–011`, `dispatch-notifications` Edge Function, `medinexora_hourly_cleanup` cron job, live RLS/security SQL checks, and Vercel preview deployment are live. Final server-only secret entry, Cloudflare Turnstile keys, Resend SMTP verification, real-device Web Push delivery, end-to-end authenticated testing, production promotion, and `medinexora.xyz` DNS cutover remain pending.
 
-<p align="center">
-  <img src="public/images/hero-consultation.jpg" alt="Doctor consulting an adult patient in a calm modern clinic" width="760" />
-</p>
-
 ## Table of Contents
 
 - [Overview & Target Users](#overview--target-users)
@@ -164,7 +160,7 @@ flowchart LR
 MediNexora/
 ├── public/
 │   ├── icons/                      # PWA icons
-│   ├── images/                     # Brand logo, emblem, and editorial hero photo
+│   ├── images/                     # Brand logo and emblem
 │   ├── manifest.json               # Web app manifest
 │   └── sw.js                       # Offline caching & push service worker
 ├── scripts/

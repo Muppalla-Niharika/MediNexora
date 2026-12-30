@@ -351,7 +351,7 @@ export function AppointmentsClient({
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e4dfd5] bg-[#faf8f4] p-4">
               <div>
                 <p className="font-medium text-[#102a43]">
-                  {a.hospital_name} — <span className="text-sm font-normal text-[#486581]">{a.reason}</span>
+                  {a.hospital_name}: <span className="text-sm font-normal text-[#486581]">{a.reason}</span>
                 </p>
                 <p className="text-xs text-[#627d98]">
                   {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}

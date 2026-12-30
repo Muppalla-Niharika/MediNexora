@@ -25,7 +25,7 @@ export default async function HomePage() {
     {
       icon: FolderHeart,
       title: 'Organized by Health Issue',
-      desc: 'Group prescriptions, lab reports, scans, and notes cleanly under health conditions and hospital visits.',
+      desc: 'Group prescriptions, lab reports, scans, and notes under health conditions and hospital visits.',
     },
     {
       icon: Users,
@@ -35,7 +35,7 @@ export default async function HomePage() {
     {
       icon: Pill,
       title: 'Medicine & Visit Reminders',
-      desc: 'Weekly schedules, taken/skipped tracking, and hospital appointments separated cleanly from optional wellness nudges.',
+      desc: 'Weekly schedules, taken/skipped tracking, and hospital appointments, kept separate from optional wellness reminders.',
     },
     {
       icon: Share2,
@@ -97,10 +97,10 @@ export default async function HomePage() {
         <section className="mnx-hero-grid border-b border-[#e4dfd5]">
           <div className="mx-auto grid max-w-[1400px] items-center gap-8 px-5 pt-8 pb-10 sm:px-8 sm:pt-10 sm:pb-12 lg:grid-cols-12 lg:gap-10 lg:px-12 lg:pt-11 lg:pb-14 xl:gap-14">
             <div className="lg:col-span-6">
-              <span className="inline-flex items-center gap-2 rounded-full border border-teal-200/90 bg-[#eefaf7] px-3 py-1 text-xs font-semibold text-teal-900">
-                <ShieldCheck className="h-3.5 w-3.5 text-teal-700" aria-hidden="true" />
+              <p className="flex items-center gap-2 text-sm font-semibold text-teal-900">
+                <ShieldCheck className="h-4 w-4 text-teal-700" aria-hidden="true" />
                 {t('landing.badge')}
-              </span>
+              </p>
               <h1 className="mt-4 text-[2.25rem] font-bold leading-[1.12] tracking-tight text-[#102a43] sm:text-5xl xl:text-[3.25rem]">
                 {t('landing.heroTitleLine1')}
                 <br />
@@ -149,66 +149,7 @@ export default async function HomePage() {
               </ul>
             </div>
 
-            {/* Realistic editorial doctor-patient consultation photograph */}
-            <div className="lg:col-span-6">
-              <div className="overflow-hidden rounded-2xl border border-[#dcd6ca] bg-[#e9e4db] shadow-[0_14px_38px_rgba(16,42,67,0.10)] ring-1 ring-white/60">
-                {/* eslint-disable-next-line @next/next/no-img-element -- static local hero photograph avoids image optimizer quota */}
-                <img
-                  src="/images/hero-consultation.jpg"
-                  alt="An adult physician in a white coat and navy shirt consulting calmly with an adult patient across a wooden desk in a sunlit modern consultation room."
-                  width={1536}
-                  height={1024}
-                  className="aspect-[3/2] w-full object-cover object-[center_20%]"
-                />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Workspace Layout Preview (moved below hero) */}
-        <section
-          aria-labelledby="workspace-preview-heading"
-          className="border-b border-[#e4dfd5] bg-white/70"
-        >
-          <div className="mx-auto grid max-w-[1400px] items-center gap-10 px-5 py-14 sm:px-8 sm:py-16 lg:grid-cols-12 lg:gap-14 lg:px-12 lg:py-18">
-            <div className="lg:col-span-6">
-              <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
-                {t('landing.previewEyebrow')}
-              </p>
-              <h2
-                id="workspace-preview-heading"
-                className="mt-2.5 text-3xl font-bold tracking-tight text-[#102a43] sm:text-4xl"
-              >
-                {t('landing.previewTitle')}
-              </h2>
-              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#486581]">
-                {t('landing.previewDescription')}
-              </p>
-              <ul className="mt-6 space-y-3 text-sm text-[#334e68]">
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
-                  <span>
-                    <strong className="text-[#102a43]">Two clear folder levels:</strong> group every
-                    prescription, scan, and note under Health Issue → Hospital Visit → Files.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
-                  <span>
-                    <strong className="text-[#102a43]">Timezone-aware reminders:</strong> track
-                    doses accurately with snooze, refill alerts, and honest delivery statuses.
-                  </span>
-                </li>
-                <li className="flex items-start gap-2.5">
-                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
-                  <span>
-                    <strong className="text-[#102a43]">Ready when you need it:</strong> jump to
-                    verified emergency helpline numbers directly from your workspace.
-                  </span>
-                </li>
-              </ul>
-            </div>
-
+            {/* Product layout preview with clearly labelled example data */}
             <div className="lg:col-span-6">
               <div className="mx-auto max-w-xl overflow-hidden rounded-3xl border border-[#d9d2c5] bg-white shadow-[0_18px_45px_rgba(16,42,67,0.09)] lg:mr-0">
                 <div className="flex items-center justify-between bg-[#102a43] px-5 py-3.5 text-white">
@@ -276,6 +217,53 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* How records are organised */}
+        <section
+          aria-labelledby="workspace-preview-heading"
+          className="border-b border-[#e4dfd5] bg-white/70"
+        >
+          <div className="mx-auto max-w-[1400px] px-5 py-14 sm:px-8 sm:py-16 lg:px-12">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-teal-800">
+                {t('landing.previewEyebrow')}
+              </p>
+              <h2
+                id="workspace-preview-heading"
+                className="mt-2.5 text-3xl font-bold tracking-tight text-[#102a43] sm:text-4xl"
+              >
+                {t('landing.previewTitle')}
+              </h2>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-[#486581]">
+                {t('landing.previewDescription')}
+              </p>
+              <ul className="mt-8 grid gap-6 text-sm leading-relaxed text-[#334e68] md:grid-cols-3">
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>
+                    <strong className="text-[#102a43]">Two clear folder levels:</strong> group every
+                    prescription, scan, and note under Health Issue → Hospital Visit → Files.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>
+                    <strong className="text-[#102a43]">Timezone-aware reminders:</strong> track
+                    doses accurately with snooze, refill alerts, and a clear status when a reminder could not be delivered.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2.5">
+                  <CheckCircle2 className="mt-0.5 h-4.5 w-4.5 shrink-0 text-teal-700" aria-hidden="true" />
+                  <span>
+                    <strong className="text-[#102a43]">Emergency numbers:</strong> open
+                    official helpline numbers from any page of your workspace.
+                  </span>
+                </li>
+              </ul>
+            </div>
+
+          </div>
+        </section>
+
         {/* Core Capabilities */}
         <section className="mx-auto max-w-[1400px] px-5 py-16 sm:px-8 sm:py-20 lg:px-12">
           <div className="max-w-2xl">
@@ -311,7 +299,7 @@ export default async function HomePage() {
           <div className="mx-auto grid max-w-[1400px] gap-5 px-5 sm:px-8 md:grid-cols-3 lg:px-12">
             <div className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
               <Lock className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-semibold text-[#102a43]">Private by Architecture</h3>
+              <h3 className="mt-3 text-base font-semibold text-[#102a43]">Private Storage</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#486581]">
                 Documents stay in private storage with no public URLs, protected by database-level
                 Row Level Security and encryption in transit and at rest.
@@ -327,10 +315,10 @@ export default async function HomePage() {
             </div>
             <div className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
               <Bell className="h-5 w-5 text-[#102a43]" aria-hidden="true" />
-              <h3 className="mt-3 text-base font-semibold text-[#102a43]">Honest Reminder Delivery</h3>
+              <h3 className="mt-3 text-base font-semibold text-[#102a43]">What Reminders Can Do</h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#486581]">
                 Medicine and appointment alerts stay separate from optional lifestyle check-ins.
-                Browser push supplements — and never replaces — your primary phone alarm.
+                Browser reminders are a backup. Keep using your phone alarm for important medicines.
               </p>
             </div>
           </div>

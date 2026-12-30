@@ -27,7 +27,7 @@ export default async function PrivacyPage() {
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-semibold text-slate-900">1. What Information We Collect</h2>
           <p className="text-sm leading-relaxed">
-            When you create a Medinexora account, we collect only the information you choose to enter:
+            When you create a MediNexora account, we collect only the information you choose to enter:
             account email address, hashed authentication credentials, patient profile details (name,
             date of birth, gender, blood group, optional phone number), emergency contacts, allergies,
             optional guardian-managed dependent profiles for minors aged 0–17, uploaded medical
@@ -41,7 +41,7 @@ export default async function PrivacyPage() {
           <p className="text-sm leading-relaxed">
             Your data is processed solely to provide your personal and family medical-record locker,
             send account security emails, display reminders you configure, and generate temporary
-            sharing links you explicitly create. Medinexora does <strong>not</strong> run advertising,
+            sharing links you explicitly create. MediNexora does <strong>not</strong> run advertising,
             third-party behavioral tracking, profiling, or data resale.
           </p>
         </section>
@@ -52,7 +52,7 @@ export default async function PrivacyPage() {
             Primary database, authentication, and private document storage are hosted in the{' '}
             <strong>Mumbai, India (ap-south-1)</strong> cloud region. Files are stored in private
             buckets with no public URLs. Data is encrypted in transit (HTTPS/TLS) and at rest
-            (provider-managed AES-256 encryption). This is server-managed encryption — not
+            (provider-managed AES-256 encryption). This is server-managed encryption, not
             zero-knowledge client-side end-to-end encryption.
           </p>
         </section>
@@ -60,7 +60,7 @@ export default async function PrivacyPage() {
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-semibold text-slate-900">4. Guardian-Managed Profiles (Ages 0–17)</h2>
           <p className="text-sm leading-relaxed">
-            Only adults aged 18 or older may register a Medinexora login account. Under India&apos;s
+            Only adults aged 18 or older may register a MediNexora login account. Under India&apos;s
             Digital Personal Data Protection framework, minors under 18 require lawful parent or
             guardian consent. Parents or lawful guardians may maintain separate dependent profiles
             for children aged 0–17 within their adult account without creating separate child login
@@ -88,6 +88,29 @@ export default async function PrivacyPage() {
             disconnect active devices, withdraw notification consent, or permanently delete your
             account directly from Settings at any time.
           </p>
+        </section>
+
+        <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
+          <h2 className="text-xl font-semibold text-slate-900">7. Companies That Process Data for Us</h2>
+          <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed">
+            <li>
+              <strong>Supabase</strong> stores your account, records, and files in Mumbai, India, and
+              handles sign-in and account emails.
+            </li>
+            <li>
+              <strong>Vercel</strong> runs the website. Your requests pass through its servers, which
+              are currently in the United States, before reaching the database in India.
+            </li>
+            <li>
+              <strong>Cloudflare Turnstile</strong> checks that signup, login, and password reset
+              requests come from a person and not a bot. It receives technical details such as your IP
+              address.
+            </li>
+            <li>
+              <strong>Browser notification services</strong> from Google, Apple, Mozilla, or Microsoft
+              deliver reminders if you turn them on.
+            </li>
+          </ul>
         </section>
       </main>
     </div>

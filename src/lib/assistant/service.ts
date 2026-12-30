@@ -132,7 +132,7 @@ export async function answerAssistantQuery(params: {
         ? `${lt('emergency.badge', 'Immediate Emergency Guidance')} (${locMeta.nativeName})`
         : 'Immediate Emergency Guidance',
       message: directory
-        ? `These symptoms may be a medical emergency. Call emergency services immediately. Verified numbers shown below are for ${directory.name}${guessedFromTimezone ? ' (matched from your time zone — switch country on the Emergency Directory if you are elsewhere)' : ''}. Do not wait for chat responses.`
+        ? `These symptoms may be a medical emergency. Call emergency services immediately. Verified numbers shown below are for ${directory.name}${guessedFromTimezone ? ' (matched from your time zone; switch country on the Emergency Directory if you are elsewhere)' : ''}. Do not wait for chat responses.`
         : 'These symptoms may be a medical emergency. Call your local national emergency number immediately (for example, 112 in India/EU, 911 in the US/Canada, 999 in the UK, or 000 in Australia). Open the Emergency Directory to select your country.',
       items: [],
       steps: [
@@ -370,7 +370,7 @@ export async function answerAssistantQuery(params: {
           : `You have ${dueTogether.length} medicine reminders scheduled together at ${whenText}.`,
       items: dueTogether.map(({ med, nextIso }) => ({
         kind: 'reminder' as const,
-        title: `${med.name} — ${med.dosage}`,
+        title: `${med.name}: ${med.dosage}`,
         subtitle: med.instructions || 'Follow your prescribed instructions',
         meta: formatInTimeZoneWithLabel(nextIso, tz),
         href: '/medicines',
@@ -410,7 +410,7 @@ export async function answerAssistantQuery(params: {
           sortMs: new Date(utcIso).getTime(),
           item: {
             kind: 'reminder',
-            title: `${m.name} — ${m.dosage}`,
+            title: `${m.name}: ${m.dosage}`,
             subtitle: m.instructions || 'Active prescribed schedule',
             meta: `${hhmm} · ${targetDateStr} (${tz})`,
             href: '/medicines',
@@ -467,7 +467,7 @@ export async function answerAssistantQuery(params: {
       message: `Here are the active medicine schedules recorded for ${params.profileName}:`,
       items: meds.map((m) => ({
         kind: 'medicine',
-        title: `${m.name} — ${m.dosage}`,
+        title: `${m.name}: ${m.dosage}`,
         subtitle: `Times: ${m.times_of_day.join(', ')} · Days: ${m.days_of_week.length === 7 ? 'Every day' : m.days_of_week.map((d) => DAY_LABELS[d]).join(', ')}`,
         meta: `${m.start_date} → ${m.end_date || 'Ongoing'}`,
         href: '/medicines',
@@ -593,7 +593,7 @@ export async function answerAssistantQuery(params: {
     tone: 'default',
     title: 'I can help with your MediNexora records & guide',
     message:
-      'I am strictly a personal MediNexora data assistant, website guide, and safe health-information boundary — not a general-purpose AI chatbot. I did not match that question to your saved records or a MediNexora guide. Try asking one of the examples below:',
+      'I am strictly a personal MediNexora data assistant, website guide, and safe health-information boundary, not a general-purpose AI chatbot. I did not match that question to your saved records or a MediNexora guide. Try asking one of the examples below:',
     items: [],
     steps: [
       '"When is my next appointment?"',

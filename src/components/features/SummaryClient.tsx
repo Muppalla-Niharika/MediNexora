@@ -236,7 +236,7 @@ export function SummaryClient({
                   />
                   <div className="min-w-0">
                     <p className="font-semibold text-[#102a43]">
-                      {a.hospital_name} — {a.reason}
+                      {a.hospital_name}: {a.reason}
                     </p>
                     <p className="text-[#486581]">
                       {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })} ({a.status})
@@ -292,7 +292,7 @@ export function SummaryClient({
         <header className="flex flex-wrap items-start justify-between gap-4 border-b border-[#e4dfd5] pb-5">
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-teal-800">
-              Medinexora Doctor Visit Summary
+              MediNexora Doctor Visit Summary
             </p>
             <h2 className="mt-1 text-2xl font-bold text-[#102a43]">{profile.full_name}</h2>
             <p className="mt-1 font-mono text-sm text-[#486581]">Patient ID: {profile.patient_id}</p>
@@ -339,7 +339,7 @@ export function SummaryClient({
               <ul className="space-y-2">
                 {allergies.map((a) => (
                   <li key={a.id} className="rounded-xl border border-[#e4dfd5] p-3 text-sm">
-                    <strong>{a.name}</strong> ({a.allergy_type}) — Severity:{' '}
+                    <strong>{a.name}</strong> ({a.allergy_type}), severity:{' '}
                     <span className="font-semibold uppercase">{a.severity}</span>
                     <br />
                     <span className="text-[#486581]">Reaction: {a.reaction}</span>
@@ -380,7 +380,7 @@ export function SummaryClient({
               <ul className="space-y-1.5 text-sm text-[#334e68]">
                 {medicines.map((m) => (
                   <li key={m.id}>
-                    • <strong>{m.name}</strong> — {m.dosage} (Times: {m.times_of_day.join(', ')})
+                    • <strong>{m.name}</strong>: {m.dosage} (Times: {m.times_of_day.join(', ')})
                   </li>
                 ))}
               </ul>
@@ -395,7 +395,7 @@ export function SummaryClient({
               {selectedAppointments.map((a) => (
                 <li key={a.id} className="rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3">
                   <p className="font-semibold text-[#102a43]">
-                    {a.hospital_name} {a.doctor_name ? `— Dr. ${a.doctor_name}` : ''}
+                    {a.hospital_name} {a.doctor_name ? `(Dr. ${a.doctor_name})` : ''}
                   </p>
                   <p className="text-xs text-[#486581]">
                     {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })} · {a.reason} ({a.status})
@@ -440,7 +440,7 @@ export function SummaryClient({
               <ul className="space-y-1 text-sm text-[#334e68]">
                 {contacts.map((c) => (
                   <li key={c.id}>
-                    <strong>{c.full_name}</strong> ({c.relationship}) — {c.phone}
+                    <strong>{c.full_name}</strong> ({c.relationship}): {c.phone}
                   </li>
                 ))}
               </ul>
@@ -450,7 +450,7 @@ export function SummaryClient({
 
         <footer className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs leading-relaxed text-amber-950">
           <strong>Important notice:</strong> This summary contains patient-entered (or guardian-entered)
-          information organized in Medinexora. It has not been independently verified by a clinic or
+          information organized in MediNexora. It has not been independently verified by a clinic or
           hospital and may require confirmation by a qualified healthcare professional before making
           clinical decisions.
         </footer>

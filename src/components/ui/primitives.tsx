@@ -23,7 +23,7 @@ export function BrandLogo({
     return (
       <Link
         href={href}
-        aria-label="Medinexora Health Vault — Home"
+        aria-label="MediNexora Health Vault, home"
         className={`inline-flex shrink-0 items-center transition hover:opacity-90 ${
           inverted ? 'rounded-xl bg-white px-2.5 py-1.5 shadow-xs' : ''
         }`}
@@ -31,7 +31,7 @@ export function BrandLogo({
         {/* eslint-disable-next-line @next/next/no-img-element -- static local PNG avoids image optimizer quota */}
         <img
           src="/images/medinexora-logo.png"
-          alt="Medinexora Health Vault"
+          alt="MediNexora Health Vault"
           width={977}
           height={662}
           className={size === 'lg' ? 'h-16 w-auto object-contain' : 'h-12 w-auto object-contain'}
@@ -45,7 +45,7 @@ export function BrandLogo({
   return (
     <Link
       href={href}
-      aria-label="Medinexora — Home"
+      aria-label="MediNexora home"
       className={`inline-flex shrink-0 items-center transition hover:opacity-90 ${
         isLarge ? 'gap-2 sm:gap-3' : 'gap-2.5'
       } ${inverted ? 'text-white' : 'text-[#102a43]'}`}

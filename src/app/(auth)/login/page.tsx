@@ -31,7 +31,7 @@ function LoginForm() {
 
   const notice =
     params.get('verified') === '1'
-      ? 'Email verified! You can now log in to Medinexora.'
+      ? 'Email verified! You can now log in to MediNexora.'
       : params.get('swapped') === '1'
         ? 'Previous device disconnected. Please enter your password once more to complete login.'
         : params.get('reason') === 'device_revoked'

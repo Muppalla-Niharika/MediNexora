@@ -26,7 +26,7 @@ export default async function TermsPage() {
         <section className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-amber-950">
           <h2 className="text-xl font-semibold">Medical Disclaimer</h2>
           <p className="text-sm leading-relaxed">
-            Medinexora is a personal record-keeping tool only. It does <strong>not</strong> provide
+            MediNexora is a personal record-keeping tool only. It does <strong>not</strong> provide
             medical advice, diagnoses, prescriptions, or dosage recommendations. All health details,
             allergies, conditions, and medicine entries are patient-entered and may require
             verification by a qualified healthcare professional. In a medical emergency, contact

@@ -83,7 +83,7 @@ export const enIN = {
   'landing.heroTitleLine1': 'Never lose a report,',
   'landing.heroTitleLine2': 'never miss a dose.',
   'landing.heroDescription':
-    'MediNexora brings your prescriptions, medical reports, allergies, appointments, and reminders into one calm, private place — designed for individuals and families, and simple enough for older adults to use with confidence.',
+    'MediNexora brings your prescriptions, medical reports, allergies, appointments, and reminders into one calm, private place, designed for individuals and families, and simple enough for older adults to use with confidence.',
   'landing.ctaPrimary': 'Create your locker',
   'landing.ctaSecondary': 'Sign in',
   'landing.trustRls': 'Private storage with Row Level Security',
@@ -211,7 +211,7 @@ export const enIN = {
   'emergency.callNow': 'Call now',
   'emergency.verifiedNumbers': 'Verified Numbers',
   'emergency.offlineNotice':
-    'You appear to be offline. Cached national emergency numbers remain available below — dial directly using your phone app. Private records are never cached offline for security.',
+    'You appear to be offline. Cached national emergency numbers remain available below. Dial directly using your phone app. Private records are never cached offline for security.',
 
   'notifications.title': 'Notifications & Daily Check-Ins',
   'notifications.eyebrow': 'Alerts & Delivery',

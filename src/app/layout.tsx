@@ -24,17 +24,17 @@ const lora = Lora({
 
 export const metadata: Metadata = {
   title: {
-    default: 'Medinexora — Personal Medical Record Locker',
-    template: '%s | Medinexora',
+    default: 'MediNexora: Personal Medical Record Locker',
+    template: '%s | MediNexora',
   },
   description:
-    'A private, calm digital medical-record locker for organizing prescriptions, reports, allergies, appointments, and family health profiles.',
+    'A private place to organize prescriptions, reports, allergies, appointments, and family health profiles.',
   manifest: '/manifest.json',
-  applicationName: 'Medinexora',
+  applicationName: 'MediNexora',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Medinexora',
+    title: 'MediNexora',
   },
   robots: {
     index: true,

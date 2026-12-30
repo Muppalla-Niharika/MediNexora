@@ -334,7 +334,7 @@ export function ProfileClient({
       <form onSubmit={saveProfile} className="space-y-4 rounded-2xl border border-[#e4dfd5] bg-white p-6 shadow-[0_1px_2px_rgba(16,42,67,0.04)]">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-[#102a43]">
-            Patient Details — {activeProfile.full_name}
+            Patient Details: {activeProfile.full_name}
           </h2>
           <span className="rounded-lg bg-[#f1ede6] px-3 py-1 font-mono text-xs font-semibold text-[#102a43]">
             ID: {activeProfile.patient_id} · Age {exactAge}

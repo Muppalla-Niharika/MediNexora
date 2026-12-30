@@ -58,7 +58,7 @@ export const WEBSITE_GUIDE_ENTRIES: GuideEntry[] = [
     keywords: ['where', 'find', 'search', 'locate', 'reports', 'prescriptions', 'documents', 'files', 'blood'],
     phrases: ['where can i find my medical reports', 'find my reports', 'search files', 'search folders'],
     summary:
-      'You can browse folders directly or use the search box on Medical Folders — or ask me directly (for example, "Where are my blood test reports?").',
+      'You can browse folders directly or use the search box on Medical Folders, or ask me directly (for example, "Where are my blood test reports?").',
     steps: [
       'Open Medical Folders from the menu.',
       'Use the search bar at the top to search health folder names, hospital subfolders, file names, or notes.',

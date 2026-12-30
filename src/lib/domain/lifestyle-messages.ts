@@ -19,7 +19,7 @@ export const LIFESTYLE_CATEGORIES: LifestyleCategorySample[] = [
     ],
     funnyExamples: [
       'Good morning! Have you woken up? Go freshen up and get yourself a glass of milk!',
-      'Hey sleepyhead! Rise and shine — breakfast is waiting.',
+      'Hey sleepyhead! Rise and shine, breakfast is waiting.',
     ],
   },
   {
@@ -62,7 +62,7 @@ export const LIFESTYLE_CATEGORIES: LifestyleCategorySample[] = [
     key: 'night',
     label: 'Night wind-down',
     simpleExamples: [
-      'Getting late — time to complete your bedtime routine.',
+      'Getting late. Time to complete your bedtime routine.',
       'Time to slow down and get some rest.',
     ],
     funnyExamples: [

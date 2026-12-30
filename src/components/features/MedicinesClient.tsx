@@ -349,7 +349,7 @@ export function MedicinesClient({
                 className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-white px-3.5 py-2.5"
               >
                 <div>
-                  <strong>{medicine.name}</strong> —{' '}
+                  <strong>{medicine.name}</strong>:{' '}
                   <span className={estimate.severity === 'critical' ? 'font-semibold text-[#b42318]' : 'text-amber-900'}>
                     {estimate.reason}
                   </span>
@@ -408,7 +408,7 @@ export function MedicinesClient({
                 <p className="text-[11px] font-bold uppercase text-[#102a43]">{d.dayLabel}</p>
                 <p className="text-[10px] text-[#627d98]">{d.dateStr.slice(5)}</p>
                 <p className="mt-1.5 text-sm font-bold text-[#102a43]">
-                  {pct !== null ? `${pct}%` : '—'}
+                  {pct !== null ? `${pct}%` : 'No data'}
                 </p>
                 <p className="mt-0.5 text-[10px] text-[#486581]">
                   {d.taken}✓ {d.missed}✕ {d.unconfirmed}?
@@ -899,7 +899,7 @@ export function MedicinesClient({
                   <span className="font-semibold text-[#102a43]">
                     {caregiverNameMap.get(ev.caregiver_grant_id) ?? 'Caregiver'}
                   </span>{' '}
-                  · <span className="uppercase">{ev.event_type.replace('_', ' ')}</span> — {ev.reason}
+                  · <span className="uppercase">{ev.event_type.replace('_', ' ')}</span>: {ev.reason}
                   {ev.delivery_note && (
                     <p className="text-[11px] text-[#627d98]">{ev.delivery_note}</p>
                   )}

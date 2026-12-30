@@ -429,7 +429,7 @@ export function FolderDetailClient({
               required
               value={subName}
               onChange={(e) => setSubName(e.target.value)}
-              placeholder="e.g., Apollo Hospital — Dec 2026"
+              placeholder="e.g., City Hospital, Dec 2026"
               className="mnx-input text-sm"
             />
             <input
