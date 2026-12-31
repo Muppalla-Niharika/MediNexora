@@ -1,5 +1,6 @@
 import 'server-only';
 import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { cache } from 'react';
 import { cookies } from 'next/headers';
 import { createAdminClient } from './admin';
 
@@ -65,7 +66,7 @@ export interface ActiveAuthContext {
  * session is still active (not revoked, not idle-expired > 30 days).
  * Returns null if unauthenticated or immediately revoked.
  */
-export async function getActiveAuthContext(): Promise<ActiveAuthContext | null> {
+export const getActiveAuthContext = cache(async (): Promise<ActiveAuthContext | null> => {
   const supabase = await createServerSupabase();
   const {
     data: { user },
@@ -128,4 +129,4 @@ export async function getActiveAuthContext(): Promise<ActiveAuthContext | null> 
     activeProfileId: account?.active_profile_id ?? null,
     timezone: account?.timezone ?? 'Asia/Kolkata',
   };
-}
+});

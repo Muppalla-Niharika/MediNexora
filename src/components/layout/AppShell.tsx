@@ -22,6 +22,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
+import { AlertPopup } from '@/components/layout/AlertPopup';
 import { BrandLogo, ServiceWorkerRegistrar } from '@/components/ui/primitives';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
@@ -163,6 +164,7 @@ export function AppShell({
   return (
     <div className="min-h-screen bg-[#f8f6f2]">
       <ServiceWorkerRegistrar />
+      <AlertPopup />
 
       {/* Desktop Deep Navy Sidebar (flips automatically in RTL) */}
       <aside className="mnx-sidebar no-print fixed inset-y-0 left-0 z-30 hidden w-68 flex-col bg-[#0b1f33] text-white lg:flex">

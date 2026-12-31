@@ -209,3 +209,162 @@ html[dir="rtl"] input[type="time"] {
     break-inside: avoid;
   }
 }
+
+/* Press feedback: every button and link moves down and darkens slightly while pressed. */
+button:not(:disabled),
+[role="button"],
+select,
+label:has(> input[type="checkbox"]) {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: not-allowed;
+}
+button,
+a[href],
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: rgba(15, 118, 110, 0.18);
+}
+button:not(:disabled):active,
+a[href]:active,
+[role="button"]:active {
+  scale: 0.96;
+  filter: brightness(0.9);
+  transition: scale 60ms ease, filter 60ms ease;
+}
+
+/* The pressed button shows a spinner until its work is finished. */
+[data-busy] {
+  pointer-events: none;
+}
+[data-busy]:not(.absolute, .fixed, .sticky) {
+  position: relative;
+}
+[data-busy] > * {
+  opacity: 0.45;
+}
+[data-busy]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 9999px;
+  border: 2.5px solid currentColor;
+  border-inline-end-color: transparent;
+  animation: mnx-spin 700ms linear infinite;
+}
+button[data-busy] {
+  opacity: 0.85;
+}
+
+.mnx-spinner {
+  display: inline-block;
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  border-radius: 9999px;
+  border: 2.5px solid #0f766e;
+  border-inline-end-color: transparent;
+  animation: mnx-spin 700ms linear infinite;
+}
+.mnx-spinner-lg {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-width: 4px;
+}
+.mnx-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 70;
+  height: 3px;
+  overflow: hidden;
+  background-color: #ccebe5;
+}
+.mnx-progress::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 40%;
+  background-color: #0f766e;
+  animation: mnx-slide 1s ease-in-out infinite;
+}
+.mnx-loading-pill {
+  position: fixed;
+  top: 0.75rem;
+  left: 50%;
+  z-index: 70;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  translate: -50% 0;
+  border: 1px solid #ccebe5;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  padding: 0.45rem 0.95rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #102a43;
+  box-shadow: 0 6px 18px rgba(16, 42, 67, 0.16);
+  pointer-events: none;
+}
+@keyframes mnx-spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes mnx-slide {
+  from {
+    left: -40%;
+  }
+  to {
+    left: 100%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button:not(:disabled):active,
+  a[href]:active,
+  [role="button"]:active {
+    scale: 1;
+  }
+  .mnx-progress::after {
+    width: 100%;
+    animation: none;
+  }
+}
+
+/* Moving pictures beside the login and signup forms. */
+.mnx-art [class^="mnx-art-"] {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mnx-art-float { animation: mnx-float 4.5s ease-in-out infinite; }
+.mnx-art-late { animation-delay: -2.2s; }
+.mnx-art-breathe { animation: mnx-breathe 4s ease-in-out infinite; }
+.mnx-art .mnx-art-give { transform-origin: 0% 100%; animation: mnx-give 3.6s ease-in-out infinite; }
+.mnx-art .mnx-art-wave { transform-origin: 10% 95%; animation: mnx-wave 2.6s ease-in-out infinite; }
+.mnx-art .mnx-art-ring { transform-origin: 50% 0%; animation: mnx-ring 3s ease-in-out infinite; }
+.mnx-art-dot { animation: mnx-beat 1.5s ease-in-out infinite; }
+.mnx-art-heart { animation: mnx-beat 1.5s ease-in-out infinite; }
+.mnx-art-pop { animation: mnx-beat 3s ease-in-out infinite; }
+.mnx-art-paper { animation: mnx-paper 5s ease-in-out infinite; }
+.mnx-art-blink { animation: mnx-blink 4.2s linear infinite; }
+.mnx-art-draw { stroke-dasharray: 1; animation: mnx-draw 5s ease-in-out infinite; }
+.mnx-art-pulse { stroke-dasharray: 1; animation: mnx-draw 2.8s linear infinite; }
+.mnx-alert-pop { animation: mnx-pop-in 220ms ease-out; }
+@keyframes mnx-float { 50% { transform: translateY(-10px); } }
+@keyframes mnx-breathe { 50% { transform: translateY(-3px); } }
+@keyframes mnx-give { 50% { transform: rotate(5deg) translateY(-5px); } }
+@keyframes mnx-wave { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(9deg); } }
+@keyframes mnx-ring { 0%, 45%, 100% { transform: rotate(0); } 8%, 24% { transform: rotate(16deg); } 16%, 32% { transform: rotate(-16deg); } }
+@keyframes mnx-beat { 50% { transform: scale(1.14); } }
+@keyframes mnx-paper { 0%, 100% { transform: translateY(0); } 45%, 60% { transform: translateY(44px); } }
+@keyframes mnx-blink { 0%, 94%, 100% { transform: scaleY(1); } 97% { transform: scaleY(0.1); } }
+@keyframes mnx-draw { 0% { stroke-dashoffset: 1; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes mnx-pop-in { from { transform: translateY(16px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .mnx-art *,
+  .mnx-alert-pop { animation: none !important; }
+}

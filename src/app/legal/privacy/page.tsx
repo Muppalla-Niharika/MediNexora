@@ -107,8 +107,8 @@ export default async function PrivacyPage() {
               handles sign-in and account emails.
             </li>
             <li>
-              <strong>Vercel</strong> runs the website. Your requests pass through its servers, which
-              are currently in the United States, before reaching the database in India.
+              <strong>Vercel</strong> runs the website from servers in Mumbai, India. Its worldwide
+              network carries your request there, so parts of that journey can pass through other countries.
             </li>
             <li>
               <strong>Cloudflare Turnstile</strong> checks that signup, login, and password reset

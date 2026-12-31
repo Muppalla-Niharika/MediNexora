@@ -98,15 +98,23 @@ self.addEventListener('push', (event) => {
     }
   }
 
+  // Also tell open MediNexora pages, so the alert is seen inside the website too.
+  const tellOpenPages = self.clients
+    .matchAll({ type: 'window', includeUncontrolled: true })
+    .then((pages) =>
+      pages.forEach((page) => page.postMessage({ type: 'mnx-alert', title: payload.title, body: payload.body, tag: payload.tag })),
+    )
+    .catch(() => {});
+
   event.waitUntil(
-    self.registration.showNotification(payload.title, {
+    Promise.all([tellOpenPages, self.registration.showNotification(payload.title, {
       body: payload.body,
       tag: payload.tag,
-      icon: '/icons/icon-192.svg',
-      badge: '/icons/icon-192.svg',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
       renotify: true,
       data: { url: payload.url },
-    }),
+    })]),
   );
 });
 

@@ -98,10 +98,18 @@ export function NotificationsClient({
       return;
     }
     const reg = await navigator.serviceWorker.ready;
-    const sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(vapidKey),
-    });
+    // Always start with a fresh registration: an old one can be dead without any error.
+    let sub: PushSubscription;
+    try {
+      await (await reg.pushManager.getSubscription())?.unsubscribe();
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey),
+      });
+    } catch {
+      setErr('This browser could not connect to its notification service. Check your internet connection and try again.');
+      return;
+    }
     const res = await fetch('/api/push/subscribe', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -126,10 +134,34 @@ export function NotificationsClient({
   async function sendTestPush() {
     setErr('');
     setMsg('');
-    const res = await fetch('/api/push/test', { method: 'POST' });
-    const data = await res.json();
-    if (!res.ok) setErr(data.error || 'Could not send test notification.');
-    else setMsg('Test alert sent (accepted by push service). Check your device notification shade.');
+    let arrived = () => {};
+    const received = new Promise<boolean>((resolve) => {
+      arrived = () => resolve(true);
+      setTimeout(() => resolve(false), 20000);
+    });
+    const onMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'mnx-alert' && event.data?.tag === 'medinexora-test') arrived();
+    };
+    navigator.serviceWorker?.addEventListener('message', onMessage);
+    try {
+      const res = await fetch('/api/push/test', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErr(data.error || 'Could not send test notification.');
+        return;
+      }
+      setMsg('Test alert sent. Waiting for it to arrive on this device…');
+      if (await received) {
+        setMsg('The test alert arrived on this device. If no pop-up appeared in the corner of your screen, allow notifications for this browser in your device settings.');
+      } else {
+        setMsg('');
+        setErr('The alert was sent but has not arrived on this device. Turn notifications off and on again on this page, then send another test.');
+      }
+    } catch {
+      setErr('Could not send test notification. Check your internet connection and try again.');
+    } finally {
+      navigator.serviceWorker?.removeEventListener('message', onMessage);
+    }
   }
 
   async function savePrefs(e: React.FormEvent) {

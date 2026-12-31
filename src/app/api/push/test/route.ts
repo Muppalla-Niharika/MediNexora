@@ -51,6 +51,7 @@ export async function POST(request: NextRequest) {
     }
 
     let delivered = 0;
+    let expired = false;
     for (const sub of subs) {
       if (!isAllowedPushEndpoint(sub.endpoint)) {
         await admin.from('push_subscriptions').update({ is_active: false, last_error: 'Blocked endpoint' }).eq('id', sub.id);
@@ -69,7 +70,10 @@ export async function POST(request: NextRequest) {
         delivered += 1;
       } catch (err: unknown) {
         const status = (err as { statusCode?: number })?.statusCode;
+        // Status code only: never log the endpoint or keys.
+        console.error('[MediNexora] Test alert rejected by the push service:', status ?? 'no-response');
         if (status === 404 || status === 410) {
+          expired = true;
           await admin.from('push_subscriptions').update({ is_active: false }).eq('id', sub.id);
         }
       }
@@ -77,8 +81,10 @@ export async function POST(request: NextRequest) {
 
     if (delivered === 0) {
       return NextResponse.json(
-        { error: 'The browser push subscription expired. Please disable and re-enable notifications.' },
-        { status: 410 },
+        expired
+          ? { error: 'Alerts for this browser have expired. Turn notifications off and on again, then retry.' }
+          : { error: 'The notification service did not accept the alert. Please try again in a few minutes.' },
+        { status: expired ? 410 : 502 },
       );
     }
 

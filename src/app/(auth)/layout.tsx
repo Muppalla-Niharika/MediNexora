@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PhoneCall } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/primitives';
 import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
+import { AuthArt, AuthArtSmall } from '@/components/layout/AuthArt';
 import { getServerI18n } from '@/lib/i18n/server';
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
@@ -29,8 +30,15 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           </div>
         </div>
       </header>
-      <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-10">
-        {children}
+      <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-6 lg:py-10">
+        <div className="mx-auto w-full max-w-7xl lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-8">
+          <AuthArt side="left" />
+          <div className="flex flex-col items-center lg:min-w-[28rem]">
+            <AuthArtSmall />
+            {children}
+          </div>
+          <AuthArt side="right" />
+        </div>
       </main>
     </div>
   );

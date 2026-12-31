@@ -3,6 +3,7 @@ import { headers } from 'next/headers';
 import { Inter, Lora } from 'next/font/google';
 import { getServerI18n } from '@/lib/i18n/server';
 import { I18nProvider } from '@/components/i18n/I18nProvider';
+import { ActivityIndicator } from '@/components/layout/ActivityIndicator';
 import './globals.css';
 
 // N1 / F13 fix: Next.js 15 only injects per-request CSP nonces into its generated
@@ -73,7 +74,10 @@ export default async function RootLayout({
         >
           Skip to main content
         </a>
-        <I18nProvider initialLocale={locale}>{children}</I18nProvider>
+        <I18nProvider initialLocale={locale}>
+          <ActivityIndicator />
+          {children}
+        </I18nProvider>
       </body>
     </html>
   );
