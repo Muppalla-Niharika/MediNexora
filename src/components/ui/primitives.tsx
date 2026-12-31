@@ -236,34 +236,6 @@ export function EmptyState({
   );
 }
 
-const NOTICE_STYLES: Record<string, string> = {
-  info: 'border-[#c6d6e6] bg-[#f2f6fa] text-[#102a43]',
-  success: 'border-teal-200 bg-[#eefaf7] text-teal-950',
-  warning: 'border-amber-200 bg-amber-50 text-amber-950',
-  danger: 'border-red-200 bg-[#fef3f2] text-[#b42318]',
-};
-
-export function NoticeBanner({
-  tone = 'info',
-  title,
-  children,
-}: {
-  tone?: 'info' | 'success' | 'warning' | 'danger';
-  title?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`rounded-xl border px-4 py-3 text-sm leading-relaxed ${
-        NOTICE_STYLES[tone] ?? NOTICE_STYLES.info
-      }`}
-    >
-      {title && <p className="font-semibold">{title}</p>}
-      <div className={title ? 'mt-0.5 text-xs sm:text-sm' : ''}>{children}</div>
-    </div>
-  );
-}
-
 export function StorageMeter({
   usedBytes,
   quotaBytes,

@@ -147,7 +147,7 @@ flowchart LR
 
 - **Frontend:** Next.js 15 (App Router), React 19, TypeScript 5.8, Tailwind CSS v4, Lucide Icons, PWA Service Worker (`public/sw.js`)
 - **Backend & Data:** Supabase PostgreSQL, Supabase Auth, Supabase Storage, Supabase Edge Functions (Deno), `pg_cron`, `pg_net`
-- **Documents & Media:** `pdf-lib`, `pdfjs-dist`, `qrcode`, `jszip`
+- **Documents & Media:** `pdf-lib`, `qrcode`, `jszip`
 - **Validation, Time & Messaging:** `zod`, `date-fns`, `date-fns-tz`, `web-push`, Resend (Custom SMTP), Cloudflare Turnstile
 - **Storage:** Supabase Storage exclusively (**Cloudflare R2 is permanently excluded**)
 - **Testing & Local DB:** Node test runners (`scripts/test-*.mjs`), `embedded-postgres` (PostgreSQL 17 local harness), behavioural mutation testing, production browser CSP tests
