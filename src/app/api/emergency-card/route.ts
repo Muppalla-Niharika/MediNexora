@@ -1,11 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import QRCode from 'qrcode';
+import { randomUUID } from 'node:crypto';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { checkRateLimit } from '@/lib/security/rate-limit';
 import { emergencyCardSchema } from '@/lib/domain/validation';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
+import { deriveEmergencyCardToken, renderEmergencyQr } from '@/lib/security/emergency-qr';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export const dynamic = 'force-dynamic';
@@ -61,15 +62,22 @@ export async function POST(request: NextRequest) {
 
   const { data: existing } = await admin
     .from('emergency_cards')
-    .select('id, revoked_at')
+    .select('id, revoked_at, expires_at')
     .eq('owner_user_id', auth.userId)
     .eq('patient_profile_id', profileId)
     .maybeSingle();
 
   const shouldIssueNewToken = !existing || Boolean(existing.revoked_at) || rotateToken;
-  const rawToken = shouldIssueNewToken ? generateOpaqueToken(24) : null;
-  const expiresAt =
-    parsed.data.expiresInDays && parsed.data.expiresInDays > 0
+  const newCardId = existing?.id ?? randomUUID();
+  // created_at records when the current QR was issued; the QR is worked out from it.
+  const issuedAt = new Date().toISOString();
+  const rawToken = shouldIssueNewToken
+    ? (deriveEmergencyCardToken(newCardId, issuedAt) ?? generateOpaqueToken(24))
+    : null;
+  const keepExpiry = Boolean(body?.keepExpiry) && Boolean(existing);
+  const expiresAt = keepExpiry
+    ? (existing?.expires_at ?? null)
+    : parsed.data.expiresInDays && parsed.data.expiresInDays > 0
       ? new Date(Date.now() + parsed.data.expiresInDays * 86_400_000).toISOString()
       : null;
 
@@ -79,6 +87,8 @@ export async function POST(request: NextRequest) {
     const { data: inserted, error } = await admin
       .from('emergency_cards')
       .insert({
+        id: newCardId,
+        created_at: issuedAt,
         owner_user_id: auth.userId,
         patient_profile_id: profileId,
         token_hash: hashToken(rawToken!),
@@ -111,6 +121,7 @@ export async function POST(request: NextRequest) {
     };
     if (shouldIssueNewToken && rawToken) {
       updatePayload.token_hash = hashToken(rawToken);
+      updatePayload.created_at = issuedAt;
       updatePayload.revoked_at = null;
       updatePayload.view_count = 0;
     }
@@ -131,24 +142,14 @@ export async function POST(request: NextRequest) {
     entityId: cardId ?? undefined,
   });
 
-  let cardUrl: string | null = null;
-  let qrDataUrl: string | null = null;
-  if (rawToken) {
-    const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000').replace(/\/$/, '');
-    cardUrl = `${appUrl}/card/${rawToken}`;
-    qrDataUrl = await QRCode.toDataURL(cardUrl, {
-      margin: 1,
-      width: 260,
-      color: { dark: '#102a43', light: '#ffffff' },
-    });
-  }
+  const qr = rawToken ? await renderEmergencyQr(rawToken) : null;
 
   return NextResponse.json({
     ok: true,
     cardId,
     qrRotated: shouldIssueNewToken,
-    cardUrl,
-    qrDataUrl,
+    cardUrl: qr?.cardUrl ?? null,
+    qrDataUrl: qr?.qrDataUrl ?? null,
     expiresAt,
   });
 }

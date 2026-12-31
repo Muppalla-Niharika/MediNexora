@@ -39,6 +39,7 @@ export function EmergencyCardClient({
   contacts,
   timeZone,
   existingCard,
+  currentQr,
 }: {
   profileName: string;
   patientId: string;
@@ -48,6 +49,7 @@ export function EmergencyCardClient({
   contacts: Array<{ id: string; full_name: string; relationship: string; phone: string }>;
   timeZone: string;
   existingCard: ExistingCard | null;
+  currentQr: { cardUrl: string; qrDataUrl: string } | null;
 }) {
   const router = useRouter();
   const { t } = useI18n();
@@ -60,9 +62,11 @@ export function EmergencyCardClient({
     existingCard?.include_emergency_contact ?? true,
   );
   const [emergencyNote, setEmergencyNote] = useState(existingCard?.emergency_note ?? '');
-  const [expiresInDays, setExpiresInDays] = useState<string>('90');
-  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
-  const [cardUrl, setCardUrl] = useState<string | null>(null);
+  const [expiresInDays, setExpiresInDays] = useState<string>(
+    existingCard && !existingCard.revoked_at ? 'keep' : '90',
+  );
+  // A QR made just now is shown at once; otherwise the one the server worked out.
+  const [newQr, setNewQr] = useState<{ cardUrl: string; qrDataUrl: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmRevoke, setConfirmRevoke] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -70,6 +74,9 @@ export function EmergencyCardClient({
   const [err, setErr] = useState('');
 
   const isActive = Boolean(existingCard && !existingCard.revoked_at);
+  const shownQr = newQr ?? currentQr;
+  const qrDataUrl = shownQr?.qrDataUrl ?? null;
+  const cardUrl = shownQr?.cardUrl ?? null;
 
   async function saveCard(rotateToken: boolean) {
     setBusy(true);
@@ -87,7 +94,8 @@ export function EmergencyCardClient({
           includeSurgeries,
           includeEmergencyContact,
           emergencyNote,
-          expiresInDays: expiresInDays === 'never' ? null : Number(expiresInDays),
+          expiresInDays: expiresInDays === 'never' ? null : expiresInDays === 'keep' ? 90 : Number(expiresInDays),
+          keepExpiry: expiresInDays === 'keep',
           rotateToken,
         }),
       });
@@ -96,11 +104,11 @@ export function EmergencyCardClient({
         setErr(data?.error || 'Could not save emergency health card.');
         return;
       }
-      if (data?.qrDataUrl) setQrDataUrl(data.qrDataUrl);
-      if (data?.cardUrl) setCardUrl(data.cardUrl);
+      if (data?.qrDataUrl && data?.cardUrl) setNewQr({ qrDataUrl: data.qrDataUrl, cardUrl: data.cardUrl });
+      setExpiresInDays('keep');
       setMsg(
         data?.qrRotated
-          ? 'New Emergency QR generated. Save or print it now. Older QR codes no longer work.'
+          ? 'New Emergency QR ready. Older QR codes no longer work.'
           : 'Emergency Health Card settings updated. Your existing QR stays active.',
       );
       router.refresh();
@@ -122,8 +130,8 @@ export function EmergencyCardClient({
         setErr(data?.error || 'Could not revoke QR code.');
         return;
       }
-      setQrDataUrl(null);
-      setCardUrl(null);
+      setNewQr(null);
+      setExpiresInDays('90');
       setMsg('Emergency QR revoked immediately. Anyone scanning the old QR will see an unavailable notice.');
       router.refresh();
     } finally {
@@ -225,6 +233,13 @@ export function EmergencyCardClient({
               onChange={(e) => setExpiresInDays(e.target.value)}
               className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2 text-sm sm:w-auto"
             >
+              {isActive && (
+                <option value="keep">
+                  {existingCard?.expires_at
+                    ? `Keep current date (${new Date(existingCard.expires_at).toLocaleDateString('en-IN', { timeZone, dateStyle: 'medium' })})`
+                    : 'Keep: no automatic expiry'}
+                </option>
+              )}
               <option value="30">Expires in 30 days</option>
               <option value="90">Expires in 90 days</option>
               <option value="180">Expires in 6 months</option>
@@ -310,7 +325,7 @@ export function EmergencyCardClient({
                 className="mx-auto h-52 w-52 rounded-2xl border border-[#e4dfd5] p-2"
               />
               <p className="text-[11px] text-[#486581]">
-                This QR link is shown once for security. Download or print it before leaving this page.
+                This is your current QR. You can open this page anytime to see, download or print it.
               </p>
               <div className="no-print flex flex-wrap justify-center gap-2">
                 <a
@@ -342,12 +357,12 @@ export function EmergencyCardClient({
               <QrCode className="mx-auto h-10 w-10 text-[#829ab1]" aria-hidden="true" />
               <p className="mt-2 font-medium text-[#102a43]">
                 {isActive
-                  ? 'Active QR already stored securely as a hash.'
+                  ? 'This QR was made before QR codes could be shown again.'
                   : 'No active QR code yet.'}
               </p>
               <p className="mt-1">
                 {isActive
-                  ? 'Click "Regenerate QR" to display and download a fresh printable code (this disables the previous code).'
+                  ? 'Press "Regenerate QR" once. The new QR will always show here, and the old one stops working.'
                   : 'Click "Generate Emergency QR" to create your printable code.'}
               </p>
             </div>
