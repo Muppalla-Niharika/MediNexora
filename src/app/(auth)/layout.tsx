@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { PhoneCall } from 'lucide-react';
 import { BrandLogo } from '@/components/ui/primitives';
 import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
+import { BackButton } from '@/components/layout/BackButton';
 import { AuthArt, AuthArtSmall } from '@/components/layout/AuthArt';
 import { getServerI18n } from '@/lib/i18n/server';
 
@@ -30,6 +31,9 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           </div>
         </div>
       </header>
+      <div className="px-4 pt-4 sm:px-8 lg:px-10">
+        <BackButton />
+      </div>
       <main id="main-content" className="flex flex-1 items-center justify-center px-4 py-6 lg:py-10">
         <div className="mx-auto w-full max-w-7xl lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-8">
           <AuthArt side="left" />

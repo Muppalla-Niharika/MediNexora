@@ -23,6 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { AlertPopup } from '@/components/layout/AlertPopup';
+import { BackButton } from '@/components/layout/BackButton';
 import { BrandLogo, ServiceWorkerRegistrar } from '@/components/ui/primitives';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
@@ -303,6 +304,7 @@ export function AppShell({
           id="main-content"
           className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 pb-24 lg:px-8 lg:pb-10"
         >
+          <BackButton />
           {children}
         </main>
       </div>
