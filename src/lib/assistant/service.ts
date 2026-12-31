@@ -17,7 +17,7 @@ export interface AssistantFolderRow {
   id: string;
   name: string;
   depth: number;
-  parent_id: string | null;
+  parent_folder_id: string | null;
   hospital_name: string | null;
   visit_date: string | null;
   notes: string | null;

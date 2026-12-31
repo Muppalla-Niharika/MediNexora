@@ -162,12 +162,12 @@ try {
       },
     ],
     folders: [
-      { id: 'fld-a-mig', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Migraine', depth: 1, parent_id: null, hospital_name: null, visit_date: null, notes: 'Headache records', trashed_at: null },
-      { id: 'fld-a-mig2', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Migraine — Apollo Visit', depth: 2, parent_id: 'fld-a-mig', hospital_name: 'Apollo Hospital', visit_date: '2026-12-10', notes: null, trashed_at: null },
-      { id: 'fld-a-lab', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Annual Checkup', depth: 1, parent_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: null },
-      { id: 'fld-a-trash', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Migraine Old Deleted', depth: 1, parent_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: '2026-12-20T00:00:00Z' },
-      { id: 'fld-a-child', owner_user_id: 'user-a', patient_profile_id: 'prof-a-child', name: 'Migraine Child Folder', depth: 1, parent_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: null },
-      { id: 'fld-b-secret', owner_user_id: 'user-b', patient_profile_id: 'prof-b-self', name: 'Migraine UserB', depth: 1, parent_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: null },
+      { id: 'fld-a-mig', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Migraine', depth: 1, parent_folder_id: null, hospital_name: null, visit_date: null, notes: 'Headache records', trashed_at: null },
+      { id: 'fld-a-mig2', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Migraine — Apollo Visit', depth: 2, parent_folder_id: 'fld-a-mig', hospital_name: 'Apollo Hospital', visit_date: '2026-12-10', notes: null, trashed_at: null },
+      { id: 'fld-a-lab', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Annual Checkup', depth: 1, parent_folder_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: null },
+      { id: 'fld-a-trash', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', name: 'Migraine Old Deleted', depth: 1, parent_folder_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: '2026-12-20T00:00:00Z' },
+      { id: 'fld-a-child', owner_user_id: 'user-a', patient_profile_id: 'prof-a-child', name: 'Migraine Child Folder', depth: 1, parent_folder_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: null },
+      { id: 'fld-b-secret', owner_user_id: 'user-b', patient_profile_id: 'prof-b-self', name: 'Migraine UserB', depth: 1, parent_folder_id: null, hospital_name: null, visit_date: null, notes: null, trashed_at: null },
     ],
     files: [
       { id: 'file-a-blood', owner_user_id: 'user-a', patient_profile_id: 'prof-a-self', folder_id: 'fld-a-lab', display_name: 'Blood Test Report Dec 2026.pdf', mime_type: 'application/pdf', notes: 'CBC panel', upload_state: 'active' },

@@ -136,7 +136,7 @@ export async function POST(request: NextRequest) {
     async listFolders({ userId, profileId: pid }) {
       const { data, error } = await supabase
         .from('folders')
-        .select('id, name, depth, parent_id, hospital_name, visit_date, notes, trashed_at')
+        .select('id, name, depth, parent_folder_id, hospital_name, visit_date, notes, trashed_at')
         .eq('owner_user_id', userId)
         .eq('patient_profile_id', pid)
         .is('trashed_at', null)

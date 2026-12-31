@@ -270,11 +270,6 @@ button[data-busy] {
   border-inline-end-color: transparent;
   animation: mnx-spin 700ms linear infinite;
 }
-.mnx-spinner-lg {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-width: 4px;
-}
 .mnx-progress {
   position: fixed;
   inset: 0 0 auto 0;
