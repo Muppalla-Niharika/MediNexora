@@ -209,7 +209,7 @@ export function SummaryClient({
             placeholder={'Write one question per line, e.g.:\nShould I continue this prescription after next month?\nAre there any side effects to watch for?'}
             className="w-full rounded-xl border border-[#d9d2c5] bg-[#faf8f4] px-3.5 py-2.5 text-sm"
           />
-          <p className="text-[11px] text-[#627d98]">
+          <p className="text-[11px] text-[#486581]">
             {doctorQuestions.length} / 1500 characters · Printed in its own section of the PDF.
           </p>
         </section>
@@ -220,7 +220,7 @@ export function SummaryClient({
             3. Include Appointments ({selectedApptIds.length} selected)
           </h2>
           {appointments.length === 0 ? (
-            <p className="text-xs text-[#627d98]">No appointments recorded for this profile yet.</p>
+            <p className="text-xs text-[#486581]">No appointments recorded for this profile yet.</p>
           ) : (
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
               {appointments.map((a) => (
@@ -242,7 +242,7 @@ export function SummaryClient({
                       {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })} ({a.status})
                     </p>
                     {a.experience_notes && (
-                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#627d98]">
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] text-[#486581]">
                         <Lock className="h-3 w-3" aria-hidden="true" />
                         Experience note: {a.experience_notes_shareable ? 'Shareable if enabled above' : 'Private (always excluded)'}
                       </p>
@@ -260,7 +260,7 @@ export function SummaryClient({
             4. Reference Medical Reports ({selectedFileIds.length} selected)
           </h2>
           {reports.length === 0 ? (
-            <p className="text-xs text-[#627d98]">No uploaded active medical files found for this profile yet.</p>
+            <p className="text-xs text-[#486581]">No uploaded active medical files found for this profile yet.</p>
           ) : (
             <div className="max-h-56 space-y-2 overflow-y-auto pr-1">
               {reports.map((r) => (
@@ -312,19 +312,19 @@ export function SummaryClient({
         {includeDemographics && (
           <div className="grid gap-4 text-sm sm:grid-cols-3">
             <div>
-              <p className="text-xs font-semibold uppercase text-[#627d98]">Date of Birth / Age</p>
+              <p className="text-xs font-semibold uppercase text-[#486581]">Date of Birth / Age</p>
               <p className="mt-0.5 font-medium text-[#102a43]">
                 {profile.date_of_birth} (Age {age})
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase text-[#627d98]">Gender</p>
+              <p className="text-xs font-semibold uppercase text-[#486581]">Gender</p>
               <p className="mt-0.5 font-medium capitalize text-[#102a43]">
                 {profile.gender.replace(/_/g, ' ')}
               </p>
             </div>
             <div>
-              <p className="text-xs font-semibold uppercase text-[#627d98]">Phone</p>
+              <p className="text-xs font-semibold uppercase text-[#486581]">Phone</p>
               <p className="mt-0.5 font-medium text-[#102a43]">{profile.phone || 'Not provided'}</p>
             </div>
           </div>

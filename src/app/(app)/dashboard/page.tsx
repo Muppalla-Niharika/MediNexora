@@ -123,7 +123,7 @@ export default async function DashboardPage() {
       label: 'Medical Folders',
       value: `${folderCount ?? 0} folders · ${fileCount ?? 0} files`,
       hint: 'Health issue → hospital visits',
-      icon: FolderHeart,
+      icon: <FolderHeart className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-[#eefaf7] text-teal-800',
     },
     {
@@ -131,7 +131,7 @@ export default async function DashboardPage() {
       label: 'Appointments',
       value: `${upcomingApptCount ?? 0} upcoming`,
       hint: `Shown in ${userTimeZone}`,
-      icon: CalendarClock,
+      icon: <CalendarClock className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-[#e6eef5] text-[#102a43]',
     },
     {
@@ -139,7 +139,7 @@ export default async function DashboardPage() {
       label: 'Medicine Reminders',
       value: `${activeMedCount ?? 0} active`,
       hint: 'Schedule & dose tracking',
-      icon: Pill,
+      icon: <Pill className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-indigo-50 text-indigo-800',
     },
     {
@@ -147,7 +147,7 @@ export default async function DashboardPage() {
       label: 'Medical Summary',
       value: 'View & print PDF',
       hint: 'Ready for doctor visits',
-      icon: FileText,
+      icon: <FileText className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-emerald-50 text-emerald-800',
     },
     {
@@ -158,7 +158,7 @@ export default async function DashboardPage() {
           ? `Age ${age} · ${profile?.blood_group === 'unknown' ? 'Blood unset' : profile?.blood_group}`
           : 'Manage profiles',
       hint: 'Allergies & emergency contact',
-      icon: UserCircle2,
+      icon: <UserCircle2 className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-amber-50 text-amber-800',
     },
     {
@@ -166,7 +166,7 @@ export default async function DashboardPage() {
       label: 'Recycle Bin',
       value: `${binCount ?? 0} trashed files`,
       hint: '30-day recovery window',
-      icon: Trash2,
+      icon: <Trash2 className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-[#fef3f2] text-[#b42318]',
     },
     {
@@ -174,7 +174,7 @@ export default async function DashboardPage() {
       label: 'Devices',
       value: `${deviceCount ?? 0} / 2 active`,
       hint: 'Instant disconnect anytime',
-      icon: Smartphone,
+      icon: <Smartphone className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-[#f1ede6] text-[#102a43]',
     },
     {
@@ -182,7 +182,7 @@ export default async function DashboardPage() {
       label: 'Notifications',
       value: 'Push & preferences',
       hint: 'Privacy-safe lock screen',
-      icon: Bell,
+      icon: <Bell className="h-5 w-5" aria-hidden="true" />,
       toneClass: 'bg-[#eefaf7] text-teal-800',
     },
   ];
@@ -265,7 +265,7 @@ export default async function DashboardPage() {
         >
           {!activeMeds || activeMeds.length === 0 ? (
             <EmptyState
-              icon={Pill}
+              icon={<Pill className="h-6 w-6" aria-hidden="true" />}
               title={t('dashboard.noReminders')}
               description={t('medicines.empty')}
               action={
@@ -308,7 +308,7 @@ export default async function DashboardPage() {
         >
           {!recentAppts || recentAppts.length === 0 ? (
             <EmptyState
-              icon={CalendarClock}
+              icon={<CalendarClock className="h-6 w-6" aria-hidden="true" />}
               title={t('dashboard.noAppointments')}
               description={t('appointments.empty')}
               action={
@@ -331,7 +331,7 @@ export default async function DashboardPage() {
                   <p className="mt-1 text-xs text-[#486581]">{a.reason}</p>
                   <p className="mt-2 text-xs font-semibold text-teal-800">
                     {formatLocaleDateTime(a.appointment_at, locale, userTimeZone)}{' '}
-                    <span className="font-normal text-[#627d98]">({userTimeZone})</span>
+                    <span className="font-normal text-[#486581]">({userTimeZone})</span>
                   </p>
                 </li>
               ))}
@@ -353,7 +353,7 @@ export default async function DashboardPage() {
         >
           {!recentNotifications || recentNotifications.length === 0 ? (
             <EmptyState
-              icon={Bell}
+              icon={<Bell className="h-6 w-6" aria-hidden="true" />}
               title={t('dashboard.allCaughtUp')}
               description={t('notifications.title')}
               action={

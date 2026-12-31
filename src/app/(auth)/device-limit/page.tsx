@@ -80,7 +80,7 @@ export default function DeviceLimitPage() {
       )}
 
       {loading ? (
-        <p className="mt-6 text-sm text-[#627d98]">Loading connected devices...</p>
+        <p className="mt-6 text-sm text-[#486581]">Loading connected devices...</p>
       ) : (
         <div className="mt-6 space-y-3">
           {devices.map((d) => {
@@ -116,7 +116,7 @@ export default function DeviceLimitPage() {
         </div>
       )}
 
-      <p className="mt-5 text-xs text-[#627d98]">
+      <p className="mt-5 text-xs text-[#486581]">
         Disconnecting a device revokes its session and notification subscription immediately on our
         servers. That device will need to log in again to access your account.
       </p>

@@ -22,7 +22,7 @@ export default async function PrivacyPage() {
       </header>
       <main id="main-content" className="mx-auto max-w-4xl space-y-6 px-4 py-10 text-[#334e68]">
         <h1 className="text-3xl font-bold text-[#102a43]">{t('legal.privacyTitle')}</h1>
-        <p className="text-sm text-slate-500">Notice version: 1.0 · Applies to medinexora.xyz</p>
+        <p className="text-sm text-slate-600">Notice version: 1.0 · Applies to medinexora.xyz</p>
 
         <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-6">
           <h2 className="text-xl font-semibold text-slate-900">1. What Information We Collect</h2>

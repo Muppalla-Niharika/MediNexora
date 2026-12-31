@@ -20,7 +20,7 @@ const initSchema = z.object({
   folderId: z.string().uuid(),
   fileName: z.string().min(1).max(200),
   mimeType: z.enum(['application/pdf', 'image/jpeg', 'image/png', 'image/webp']),
-  sizeBytes: z.number().int().positive().max(10_485_760),
+  sizeBytes: z.number().int().positive().max(10_485_760, 'This file is larger than the 10 MB limit.'),
   notes: z.string().max(2000).optional(),
 });
 

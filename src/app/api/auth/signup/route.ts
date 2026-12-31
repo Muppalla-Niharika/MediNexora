@@ -8,6 +8,9 @@ import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limi
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
+const SIGNUP_MESSAGE =
+  'Almost done. If this is a new account, we sent a confirmation link to your email. Check your inbox and spam folder, then open the link in this same browser. Already have an account? Log in or reset your password.';
+
 export async function POST(request: NextRequest) {
   try {
     const originErr = rejectCrossOriginIfInvalid(request);
@@ -69,8 +72,7 @@ export async function POST(request: NextRequest) {
       if (/already registered|already exists/i.test(error.message)) {
         return NextResponse.json({
           ok: true,
-          message:
-            'If this email is eligible, a verification link has been sent. Please check your inbox and spam folder.',
+          message: SIGNUP_MESSAGE,
         });
       }
       if (error.status === 429 || /rate limit|over_email_send_rate_limit/i.test(error.message)) {
@@ -97,7 +99,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (data.user) {
+    // Supabase returns a placeholder user with no identities when the email already has an
+    // account. Give the same answer as a new signup so nobody can check who is registered.
+    const alreadyRegistered = data.user?.identities?.length === 0;
+    if (data.user && !alreadyRegistered) {
       const admin = createAdminClient();
       const nowIso = new Date().toISOString();
       const chosenTz =
@@ -149,8 +154,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       ok: true,
-      message:
-        'Account created. Please check your email inbox (and spam folder) to verify your email before logging in.',
+      message: SIGNUP_MESSAGE,
     });
   } catch {
     return NextResponse.json(

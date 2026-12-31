@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { type LucideIcon } from 'lucide-react';
+
 
 export function BrandLogo({
   href = '/',
@@ -179,14 +179,15 @@ export function StatCard({
   label,
   value,
   hint,
-  icon: Icon,
+  icon,
   toneClass = 'bg-[#eefaf7] text-teal-800',
 }: {
   href: string;
   label: string;
   value: string;
   hint?: string;
-  icon: LucideIcon;
+  /** Pass a rendered icon: server pages cannot hand component functions to client components. */
+  icon: React.ReactNode;
   toneClass?: string;
 }) {
   return (
@@ -196,7 +197,7 @@ export function StatCard({
     >
       <div className="flex items-start justify-between gap-3">
         <span className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${toneClass}`}>
-          <Icon className="h-5 w-5" aria-hidden="true" />
+          {icon}
         </span>
         <span className="text-xs font-semibold text-[#486581] opacity-0 transition group-hover:text-teal-800 group-hover:opacity-100">
           Open →
@@ -207,19 +208,20 @@ export function StatCard({
         <p className="mt-1 text-lg font-bold tracking-tight text-[#102a43] group-hover:text-teal-900">
           {value}
         </p>
-        {hint && <p className="mt-1 text-xs text-[#627d98]">{hint}</p>}
+        {hint && <p className="mt-1 text-xs text-[#486581]">{hint}</p>}
       </div>
     </Link>
   );
 }
 
 export function EmptyState({
-  icon: Icon,
+  icon,
   title,
   description,
   action,
 }: {
-  icon: LucideIcon;
+  /** Pass a rendered icon: server pages cannot hand component functions to client components. */
+  icon: React.ReactNode;
   title: string;
   description?: string;
   action?: React.ReactNode;
@@ -227,7 +229,7 @@ export function EmptyState({
   return (
     <div className="rounded-2xl border border-dashed border-[#d9d2c5] bg-[#faf8f4] px-6 py-8 text-center">
       <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f1ede6] text-[#486581]">
-        <Icon className="h-6 w-6" aria-hidden="true" />
+        {icon}
       </span>
       <p className="mt-3 text-sm font-semibold text-[#102a43]">{title}</p>
       {description && <p className="mx-auto mt-1 max-w-sm text-xs text-[#486581]">{description}</p>}
@@ -271,6 +273,7 @@ export function StorageMeter({
       <div
         className="h-2.5 w-full overflow-hidden rounded-full bg-[#e4dfd5]"
         role="progressbar"
+        aria-label="Storage used"
         aria-valuenow={pct}
         aria-valuemin={0}
         aria-valuemax={100}

@@ -118,7 +118,7 @@ export default function SignupPage() {
               onChange={(e) => setPassword(e.target.value)}
               className="mnx-input mt-1.5"
             />
-            <p className="mt-1 text-xs text-[#627d98]">
+            <p className="mt-1 text-xs text-[#486581]">
               {t('auth.passwordRule')}
             </p>
           </div>

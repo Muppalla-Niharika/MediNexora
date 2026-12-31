@@ -16,6 +16,8 @@ MediNexora reuses its existing AES-256-GCM backup scripts (`scripts/backup-db.mj
    - `BACKUP_ENCRYPTION_KEY` (32+ random chars; keep an offline copy in a password manager — without it backups cannot be decrypted)
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `BACKUP_DB_CA_CERT` (text of the CA certificate from Supabase → Database → SSL Configuration)
+4. Add the repository **Variable** `MEDINEXORA_COMMIT`: the full commit SHA whose backup scripts you reviewed. Update it on purpose when the scripts or the database tables change; the workflow refuses a branch name.
 
 ## Option 2 — Local Windows Task Scheduler + Encrypted Off-Machine Sync Folder (₹0)
 Use [run-scheduled-backup.ps1](../../scripts/run-scheduled-backup.ps1):

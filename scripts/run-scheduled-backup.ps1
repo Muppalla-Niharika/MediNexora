@@ -152,6 +152,16 @@ try {
     exit $LASTEXITCODE
   }
 
+  # Copy the verified database backup off this machine first, so one missing
+  # document in the file backup below can never block it.
+  if ($env:BACKUP_OFFSITE_DIR) {
+    if (-not (Test-Path $env:BACKUP_OFFSITE_DIR)) {
+      New-Item -ItemType Directory -Path $env:BACKUP_OFFSITE_DIR -Force | Out-Null
+    }
+    Copy-Item -Path $latestDb.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestDb.Name) -Force
+    Write-Status 'Off-machine encrypted database copy completed.'
+  }
+
   $latestManifest = $null
   $latestFilesDir = $null
   if (-not $SkipFiles) {
@@ -186,10 +196,6 @@ try {
 
   # Optional off-machine encrypted copy (only .enc files — never logs or plaintext)
   if ($env:BACKUP_OFFSITE_DIR) {
-    if (-not (Test-Path $env:BACKUP_OFFSITE_DIR)) {
-      New-Item -ItemType Directory -Path $env:BACKUP_OFFSITE_DIR -Force | Out-Null
-    }
-    Copy-Item -Path $latestDb.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestDb.Name) -Force
     if ($latestManifest -and $latestFilesDir -and (Test-Path $latestFilesDir)) {
       Copy-Item -Path $latestManifest.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestManifest.Name) -Force
       $offsiteFilesDir = Join-Path $env:BACKUP_OFFSITE_DIR (Split-Path $latestFilesDir -Leaf)

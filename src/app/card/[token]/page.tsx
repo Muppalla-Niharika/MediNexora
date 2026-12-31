@@ -158,7 +158,7 @@ export default async function PublicEmergencyCardPage({
                   Emergency Contacts
                 </h2>
                 {payload.emergencyContacts.length === 0 ? (
-                  <p className="mt-1 text-sm text-[#627d98]">No emergency contact entered.</p>
+                  <p className="mt-1 text-sm text-[#486581]">No emergency contact entered.</p>
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {payload.emergencyContacts.map((c, i) => (
@@ -190,7 +190,7 @@ export default async function PublicEmergencyCardPage({
                   Allergies
                 </h2>
                 {payload.allergies.length === 0 ? (
-                  <p className="mt-1 text-sm text-[#627d98]">No allergies entered.</p>
+                  <p className="mt-1 text-sm text-[#486581]">No allergies entered.</p>
                 ) : (
                   <ul className="mt-2 space-y-2">
                     {payload.allergies.map((a, i) => (
@@ -211,7 +211,7 @@ export default async function PublicEmergencyCardPage({
                   Active Medicines
                 </h2>
                 {payload.medicines.length === 0 ? (
-                  <p className="mt-1 text-sm text-[#627d98]">No active medicines entered.</p>
+                  <p className="mt-1 text-sm text-[#486581]">No active medicines entered.</p>
                 ) : (
                   <ul className="mt-2 space-y-1 text-sm text-[#102a43]">
                     {payload.medicines.map((m, i) => (
@@ -249,7 +249,7 @@ export default async function PublicEmergencyCardPage({
               </section>
             )}
 
-            <p className="border-t border-[#e4dfd5] pt-4 text-xs leading-relaxed text-[#627d98]">
+            <p className="border-t border-[#e4dfd5] pt-4 text-xs leading-relaxed text-[#486581]">
               This read-only Emergency Health Card shows only the fields approved by the patient (or
               guardian). It provides zero access to the patient&apos;s private account, folders, or
               uploaded documents. Always confirm critical details clinically.

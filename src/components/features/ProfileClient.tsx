@@ -252,7 +252,7 @@ export function ProfileClient({
                 <p className="text-xs text-[#486581]">
                   Age {age} · {p.blood_group === 'unknown' ? 'Blood unset' : p.blood_group}
                 </p>
-                <p className="mt-1 font-mono text-[11px] text-[#627d98]">{p.patient_id}</p>
+                <p className="mt-1 font-mono text-[11px] text-[#486581]">{p.patient_id}</p>
               </button>
             );
           })}

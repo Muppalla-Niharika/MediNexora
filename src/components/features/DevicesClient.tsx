@@ -126,7 +126,7 @@ export function DevicesClient({
                   <p className="text-xs text-[#486581]">
                     {t('common.active')} · {formatDateTime(d.last_active_at, timeZone)} ({timeZone})
                   </p>
-                  <p className="text-[11px] text-[#627d98]">
+                  <p className="text-[11px] text-[#486581]">
                     Auto-expires after 30 days of inactivity ({new Date(d.expires_at).toLocaleDateString('en-IN', { timeZone })} {timeZone})
                   </p>
                 </div>

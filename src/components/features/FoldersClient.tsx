@@ -177,7 +177,7 @@ export function FoldersClient({
 
       {/* Search across folders and files */}
       <div className="relative">
-        <Search className="pointer-events-none absolute top-3.5 left-3.5 h-5 w-5 text-[#627d98]" />
+        <Search className="pointer-events-none absolute top-3.5 left-3.5 h-5 w-5 text-[#486581]" />
         <input
           type="search"
           value={query}
@@ -196,7 +196,7 @@ export function FoldersClient({
                 <div className="flex items-center gap-2.5">
                   <FileText className="h-4 w-4 text-teal-700" />
                   <span className="font-medium text-[#102a43]">{hit.display_name}</span>
-                  <span className="text-xs text-[#627d98]">in {hit.folder_name}</span>
+                  <span className="text-xs text-[#486581]">in {hit.folder_name}</span>
                 </div>
                 <Link href={`/folders/${hit.folder_id}`} className="text-xs font-semibold text-teal-800 hover:underline">
                   Open folder

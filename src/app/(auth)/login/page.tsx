@@ -43,7 +43,7 @@ function LoginForm() {
 
   const linkError =
     params.get('error') === 'link_expired_or_invalid'
-      ? 'This email link is invalid or has expired. If you already confirmed your email in another browser or device, you can log in normally below. Otherwise, please request a new link.'
+      ? 'This email link is invalid or has expired. If you already confirmed your email in another browser or device, you can log in normally below. Otherwise, sign up again with the same email to get a new link.'
       : '';
 
   async function onSubmit(e: React.FormEvent) {

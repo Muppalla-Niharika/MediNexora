@@ -15,7 +15,7 @@ export default async function RecycleBinPage() {
     admin.from('accounts').select('storage_used_bytes, storage_quota_bytes').eq('user_id', auth.userId).single(),
     admin
       .from('folders')
-      .select('id, name, purge_after, trashed_at')
+      .select('id, name, purge_after, trashed_at, trashed_root_id')
       .eq('owner_user_id', auth.userId)
       .eq('patient_profile_id', profileId)
       .not('trashed_at', 'is', null)
@@ -29,9 +29,15 @@ export default async function RecycleBinPage() {
       .order('trashed_at', { ascending: false }),
   ]);
 
+  // Subfolders deleted along with their folder are restored with it, so list only the folder.
+  const trashedIds = new Set((folders ?? []).map((f) => f.id));
+  const topLevelFolders = (folders ?? []).filter(
+    (f) => !f.trashed_root_id || f.trashed_root_id === f.id || !trashedIds.has(f.trashed_root_id),
+  );
+
   return (
     <RecycleBinClient
-      folders={folders ?? []}
+      folders={topLevelFolders}
       files={files ?? []}
       usedBytes={account?.storage_used_bytes ?? 0}
       quotaBytes={account?.storage_quota_bytes ?? 52_428_800}

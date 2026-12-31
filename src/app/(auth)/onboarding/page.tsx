@@ -174,7 +174,7 @@ export default function OnboardingPage() {
 
         <fieldset className="space-y-4 border-t border-[#e4dfd5] pt-5">
           <legend className="pr-3 text-base font-semibold text-[#102a43]">3. First Allergy Entry (Optional)</legend>
-          <p className="text-xs text-[#627d98]">
+          <p className="text-xs text-[#486581]">
             You can add, edit, or delete multiple allergies anytime from your profile. MediNexora
             does not diagnose allergies or determine severity automatically.
           </p>

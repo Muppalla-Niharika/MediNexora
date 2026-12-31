@@ -432,7 +432,7 @@ export function AssistantClient({
               <span className="hidden sm:inline">{t('common.send')}</span>
             </button>
           </div>
-          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#627d98]">
+          <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#486581]">
             <Lock className="h-3 w-3" aria-hidden="true" />
             {t('assistant.privacyNote')}
           </p>

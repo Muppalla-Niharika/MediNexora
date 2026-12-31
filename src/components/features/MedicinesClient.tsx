@@ -354,7 +354,7 @@ export function MedicinesClient({
                     {estimate.reason}
                   </span>
                   {estimate.estimatedRunOutDate && (
-                    <span className="ml-2 text-xs text-[#627d98]">
+                    <span className="ml-2 text-xs text-[#486581]">
                       (Est. run-out: {estimate.estimatedRunOutDate})
                     </span>
                   )}
@@ -406,7 +406,7 @@ export function MedicinesClient({
                 }`}
               >
                 <p className="text-[11px] font-bold uppercase text-[#102a43]">{d.dayLabel}</p>
-                <p className="text-[10px] text-[#627d98]">{d.dateStr.slice(5)}</p>
+                <p className="text-[10px] text-[#486581]">{d.dateStr.slice(5)}</p>
                 <p className="mt-1.5 text-sm font-bold text-[#102a43]">
                   {pct !== null ? `${pct}%` : 'No data'}
                 </p>
@@ -435,24 +435,24 @@ export function MedicinesClient({
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-[#334e68]">Medicine name *</label>
-              <input required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
+              <label htmlFor="med-name" className="block text-sm font-medium text-[#334e68]">Medicine name *</label>
+              <input id="med-name" required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#334e68]">Prescribed dosage *</label>
-              <input required value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="As prescribed (e.g., 1 tablet)" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
+              <label htmlFor="med-dosage" className="block text-sm font-medium text-[#334e68]">Prescribed dosage *</label>
+              <input id="med-dosage" required value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="As prescribed (e.g., 1 tablet)" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#334e68]">Start date *</label>
-              <input type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
+              <label htmlFor="med-start" className="block text-sm font-medium text-[#334e68]">Start date *</label>
+              <input id="med-start" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#334e68]">End date (optional)</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
+              <label htmlFor="med-end" className="block text-sm font-medium text-[#334e68]">End date (optional)</label>
+              <input id="med-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#334e68]">Related folder (optional)</label>
-              <select value={folderId} onChange={(e) => setFolderId(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2.5">
+              <label htmlFor="med-folder" className="block text-sm font-medium text-[#334e68]">Related folder (optional)</label>
+              <select id="med-folder" value={folderId} onChange={(e) => setFolderId(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2.5">
                 <option value="">None</option>
                 {folders.map((f) => (
                   <option key={f.id} value={f.id}>{f.name}</option>
@@ -460,8 +460,8 @@ export function MedicinesClient({
               </select>
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#334e68]">Notes / instructions</label>
-              <input value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g., After breakfast" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
+              <label htmlFor="med-notes" className="block text-sm font-medium text-[#334e68]">Notes / instructions</label>
+              <input id="med-notes" value={instructions} onChange={(e) => setInstructions(e.target.value)} placeholder="e.g., After breakfast" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
           </div>
 
@@ -472,8 +472,9 @@ export function MedicinesClient({
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <label className="block text-xs font-medium text-[#486581]">Remaining qty</label>
+                <label htmlFor="med-qty" className="block text-xs font-medium text-[#486581]">Remaining qty</label>
                 <input
+                  id="med-qty"
                   type="number"
                   min={0}
                   step="any"
@@ -484,8 +485,9 @@ export function MedicinesClient({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#486581]">Unit</label>
+                <label htmlFor="med-unit" className="block text-xs font-medium text-[#486581]">Unit</label>
                 <select
+                  id="med-unit"
                   value={quantityUnit}
                   onChange={(e) => setQuantityUnit(e.target.value as typeof quantityUnit)}
                   className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
@@ -498,8 +500,9 @@ export function MedicinesClient({
                 </select>
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#486581]">Qty per dose</label>
+                <label htmlFor="med-dose-qty" className="block text-xs font-medium text-[#486581]">Qty per dose</label>
                 <input
+                  id="med-dose-qty"
                   type="number"
                   min={0.1}
                   step="any"
@@ -509,8 +512,9 @@ export function MedicinesClient({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#486581]">Alert at qty ≤</label>
+                <label htmlFor="med-alert-qty" className="block text-xs font-medium text-[#486581]">Alert at qty ≤</label>
                 <input
+                  id="med-alert-qty"
                   type="number"
                   min={0}
                   step="any"
@@ -521,8 +525,9 @@ export function MedicinesClient({
                 />
               </div>
               <div>
-                <label className="block text-xs font-medium text-[#486581]">Alert days left ≤</label>
+                <label htmlFor="med-alert-days" className="block text-xs font-medium text-[#486581]">Alert days left ≤</label>
                 <input
+                  id="med-alert-days"
                   type="number"
                   min={1}
                   max={60}
@@ -560,9 +565,9 @@ export function MedicinesClient({
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#334e68]">Reminder times *</label>
+            <label htmlFor="med-time" className="block text-sm font-medium text-[#334e68]">Reminder times *</label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
-              <input type="time" value={timeInput} onChange={(e) => setTimeInput(e.target.value)} className="rounded-xl border border-[#d9d2c5] px-3 py-2 text-sm" />
+              <input id="med-time" type="time" value={timeInput} onChange={(e) => setTimeInput(e.target.value)} className="rounded-xl border border-[#d9d2c5] px-3 py-2 text-sm" />
               <button type="button" onClick={addTime} className="rounded-xl border border-teal-300 bg-[#eefaf7] px-3 py-2 text-sm font-semibold text-teal-900">
                 Add time
               </button>
@@ -666,7 +671,7 @@ export function MedicinesClient({
                         ? 'Every day'
                         : m.days_of_week.map((d) => DAY_LABELS[d]).join(', ')}
                     </p>
-                    <p className="mt-0.5 text-xs text-[#627d98]">
+                    <p className="mt-0.5 text-xs text-[#486581]">
                       {m.start_date} → {m.end_date || 'Ongoing'}
                       {m.next_run_at && m.status === 'active'
                         ? ` · Next reminder: ${new Date(m.next_run_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })} (${timeZone})`
@@ -687,6 +692,7 @@ export function MedicinesClient({
                             type="number"
                             min={1}
                             placeholder="+Add"
+                            aria-label={`Add stock for ${m.name}`}
                             value={refillInputMap[m.id] ?? ''}
                             onChange={(e) =>
                               setRefillInputMap((prev) => ({ ...prev, [m.id]: e.target.value }))
@@ -749,7 +755,7 @@ export function MedicinesClient({
                 {/* Per-slot scheduled doses today with REAL Snooze */}
                 {todaySlots.length > 0 && (
                   <div className="space-y-2 border-t border-[#f1ede6] pt-3">
-                    <p className="text-xs font-semibold uppercase text-[#627d98]">
+                    <p className="text-xs font-semibold uppercase text-[#486581]">
                       Today’s scheduled doses ({timeZone})
                     </p>
                     <div className="grid gap-2 sm:grid-cols-2">
@@ -888,7 +894,7 @@ export function MedicinesClient({
         </div>
 
         {escalationEvents.length === 0 ? (
-          <p className="text-xs text-[#627d98]">
+          <p className="text-xs text-[#486581]">
             No caregiver escalation events recorded yet. Manage consented caregivers on your Profile page.
           </p>
         ) : (
@@ -901,7 +907,7 @@ export function MedicinesClient({
                   </span>{' '}
                   · <span className="uppercase">{ev.event_type.replace('_', ' ')}</span>: {ev.reason}
                   {ev.delivery_note && (
-                    <p className="text-[11px] text-[#627d98]">{ev.delivery_note}</p>
+                    <p className="text-[11px] text-[#486581]">{ev.delivery_note}</p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -939,7 +945,7 @@ export function MedicinesClient({
       <section className="rounded-2xl border border-[#e4dfd5] bg-white p-6">
         <h2 className="text-base font-semibold text-[#102a43]">Recent Dose &amp; Delivery History</h2>
         {doseLogs.length === 0 ? (
-          <p className="mt-2 text-sm text-[#627d98]">No logged doses yet.</p>
+          <p className="mt-2 text-sm text-[#486581]">No logged doses yet.</p>
         ) : (
           <ul className="mt-3 divide-y divide-[#f1ede6] text-sm">
             {doseLogs.slice(0, 40).map((log) => (
@@ -948,7 +954,7 @@ export function MedicinesClient({
                   <span className="font-medium text-[#102a43]">
                     {medNameMap.get(log.medicine_id) ?? 'Medicine'}
                   </span>
-                  <span className="ml-2 text-xs text-[#627d98]">
+                  <span className="ml-2 text-xs text-[#486581]">
                     Scheduled: {new Date(log.scheduled_for).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}
                   </span>
                 </div>

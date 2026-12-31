@@ -56,6 +56,7 @@ const PUBLIC_TABLES = [
   'public.recovery_operations',
   'public.audit_logs',
   'public.rate_limits',
+  'public.login_lockouts',
   'public.deletion_tombstones',
   'public.scheduled_job_runs',
   'public.migration_repair_runs',

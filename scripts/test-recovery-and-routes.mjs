@@ -182,7 +182,10 @@ Module._load = function (request, parent, isMain) {
       extractJwtSessionId: () => 'sess-123',
       createServerSupabase: async () => ({
         auth: {
-          signUp: async ({ email }) => ({ data: { user: { id: mockState.user.id, email } }, error: null }),
+          signUp: async ({ email }) => ({
+            data: { user: { id: mockState.user.id, email, identities: mockState.emailAlreadyRegistered ? [] : [{ id: 'i1' }] } },
+            error: null,
+          }),
           signInWithPassword: async ({ password }) =>
             password === 'CorrectPass1'
               ? { data: { user: mockState.user, session: { access_token: 'a.b.c' } }, error: null }
@@ -439,6 +442,27 @@ async function run() {
     );
     assert.equal(res.status, 200);
     assert.equal(mockState.signupUpsertedAccount?.timezone, 'America/New_York');
+  });
+
+  // Supabase answers a repeat signup with a placeholder user that has no identities
+  await test('Signup with a registered email gives the same answer as a new one and writes nothing', async () => {
+    const body = { email: 'a@example.invalid', password: 'ValidPassword1', confirmPassword: 'ValidPassword1', adultConfirmed: true, dpdpConsent: true };
+    const fresh = await signupRoute.POST(makeReq('http://localhost:3000/api/auth/signup', body));
+    mockState.signupUpsertedAccount = null;
+    mockState.emailAlreadyRegistered = true;
+    const repeat = await signupRoute.POST(makeReq('http://localhost:3000/api/auth/signup', body));
+    mockState.emailAlreadyRegistered = false;
+    assert.equal(repeat.status, fresh.status);
+    assert.deepEqual(await repeat.json(), await fresh.json());
+    assert.equal(mockState.signupUpsertedAccount, null);
+  });
+
+  await test('Expired email links are never reported as verified', async () => {
+    const base = 'http://localhost:3000/api/auth/callback';
+    const signup = await callbackRoute.GET(makeReq(`${base}?next=/login?verified=1&error=access_denied&error_code=otp_expired`));
+    assert.ok(signup.redirectUrl.endsWith('/login?error=link_expired_or_invalid'), signup.redirectUrl);
+    const reset = await callbackRoute.GET(makeReq(`${base}?next=/reset-password&error=access_denied`));
+    assert.ok(reset.redirectUrl.endsWith('/forgot-password?error=link_expired_or_invalid'), reset.redirectUrl);
   });
 
   // 3. F4 login + fail-closed MFA lookup

@@ -72,7 +72,7 @@ export default async function EmergencyPage() {
             </Link>
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-xs font-semibold text-[#102a43] hover:bg-[#f1ede6]"
+              className="hidden items-center gap-1.5 rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-xs font-semibold text-[#102a43] hover:bg-[#f1ede6] sm:inline-flex"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               {t('common.home')}

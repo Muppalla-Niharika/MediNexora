@@ -163,7 +163,7 @@ export function EmergencyCardClient({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Left: Controls */}
         <section className="no-print space-y-5 rounded-2xl border border-[#e4dfd5] bg-white p-6 lg:col-span-7">
           <div>
@@ -223,7 +223,7 @@ export function EmergencyCardClient({
               id="ec-expiry"
               value={expiresInDays}
               onChange={(e) => setExpiresInDays(e.target.value)}
-              className="mt-1 rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2 text-sm"
+              className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3.5 py-2 text-sm sm:w-auto"
             >
               <option value="30">Expires in 30 days</option>
               <option value="90">Expires in 90 days</option>

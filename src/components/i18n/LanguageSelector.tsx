@@ -75,7 +75,7 @@ export function LanguageSelectorCard() {
       )}
 
       <div className="relative">
-        <Search className="pointer-events-none absolute top-3.5 left-3.5 h-4.5 w-4.5 text-[#627d98]" />
+        <Search className="pointer-events-none absolute top-3.5 left-3.5 h-4.5 w-4.5 text-[#486581]" />
         <input
           type="search"
           value={query}
@@ -139,7 +139,7 @@ export function LanguageSelectorCard() {
                     <p className="text-sm font-semibold text-[#102a43]" lang={item.code} dir={item.dir}>
                       {item.nativeName}
                     </p>
-                    <p className="text-[11px] text-[#627d98]">
+                    <p className="text-[11px] text-[#486581]">
                       {item.englishName}
                       {item.dir === 'rtl' ? ' · RTL' : ''}
                     </p>

@@ -10,6 +10,10 @@
 #   - BACKUP_ENCRYPTION_KEY (GitHub Secret, 32+ random chars — keep offline copy)
 #   - NEXT_PUBLIC_SUPABASE_URL (GitHub Variable or Secret)
 #   - SUPABASE_SERVICE_ROLE_KEY (GitHub Secret)
+#   - BACKUP_DB_CA_CERT (GitHub Secret: text of the CA certificate downloaded from
+#     Supabase > Database > SSL Configuration, so the server's identity is verified)
+#   - MEDINEXORA_COMMIT (GitHub Variable: the full 40-character commit SHA whose
+#     backup scripts you reviewed. A branch name would let new code see the secrets.)
 # =============================================================================
 name: MediNexora Encrypted Off-Machine Backup
 
@@ -27,14 +31,24 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
+      - name: Require a reviewed commit and a database certificate
+        env:
+          PINNED: ${{ vars.MEDINEXORA_COMMIT }}
+          CA_CERT: ${{ secrets.BACKUP_DB_CA_CERT }}
+        run: |
+          echo "$PINNED" | grep -Eq '^[0-9a-f]{40}$' || { echo "REFUSED: set MEDINEXORA_COMMIT to a full commit SHA."; exit 1; }
+          [ -n "$CA_CERT" ] || { echo "REFUSED: set BACKUP_DB_CA_CERT."; exit 1; }
+
       - name: Checkout application scripts (read-only)
         uses: actions/checkout@v4
         with:
           repository: Muppalla-Niharika/MediNexora
-          ref: feat/frontend-foundation
+          ref: ${{ vars.MEDINEXORA_COMMIT }}
+          persist-credentials: false
           sparse-checkout: |
             package.json
             package-lock.json
+            scripts/pg-connection.mjs
             scripts/backup-db.mjs
             scripts/backup-files.mjs
             scripts/restore-backup.mjs
@@ -62,7 +76,24 @@ jobs:
         env:
           BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
-        run: npm run backup:db
+          CA_CERT: ${{ secrets.BACKUP_DB_CA_CERT }}
+        run: |
+          printf '%s\n' "$CA_CERT" > "$RUNNER_TEMP/db-ca.crt"
+          BACKUP_DB_CA_FILE="$RUNNER_TEMP/db-ca.crt" npm run backup:db
+
+      - name: Verify encrypted DB backup (dry-run checksum check)
+        env:
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: node scripts/restore-backup.mjs --file "$(ls -t backups/medinexora-db-*.json.enc | head -n1)"
+
+      # Uploaded before the file backup, so one missing document can never block the database copy.
+      - name: Upload encrypted DB backup (14-day retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: medinexora-db-backup-${{ github.run_id }}
+          path: backups/medinexora-db-*.json.enc
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Run encrypted Storage file backup
         env:
@@ -71,20 +102,19 @@ jobs:
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
         run: npm run backup:files
 
-      - name: Verify encrypted backups (dry-run checksum check)
+      - name: Verify encrypted file backup (dry-run checksum check)
         env:
           BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
         run: |
-          DB_FILE=$(ls -t backups/medinexora-db-*.json.enc | head -n1)
           MANIFEST=$(ls -t backups/files-*.manifest.json.enc | head -n1)
-          FILES_DIR="${MANIFEST%.manifest.json.enc}"
-          node scripts/restore-backup.mjs --file "$DB_FILE"
-          node scripts/restore-backup.mjs --manifest "$MANIFEST" --files-dir "$FILES_DIR"
+          node scripts/restore-backup.mjs --manifest "$MANIFEST" --files-dir "${MANIFEST%.manifest.json.enc}"
 
-      - name: Upload encrypted backup artifact (14-day retention)
+      # Kept even when a document was missing: the job still fails, so you are told.
+      - name: Upload encrypted file backup (14-day retention)
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: medinexora-encrypted-backup-${{ github.run_id }}
-          path: backups/
+          name: medinexora-files-backup-${{ github.run_id }}
+          path: backups/files-*
           retention-days: 14
-          if-no-files-found: error
+          if-no-files-found: warn

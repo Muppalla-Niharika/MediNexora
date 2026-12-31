@@ -275,7 +275,7 @@ export function AppointmentsClient({
                   </p>
                   <p className="mt-1 text-sm font-semibold text-teal-800">
                     {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'full', timeStyle: 'short' })}{' '}
-                    <span className="text-xs font-normal text-[#627d98]">({timeZone})</span>
+                    <span className="text-xs font-normal text-[#486581]">({timeZone})</span>
                   </p>
                   {a.needs_time_review && (
                     <div className="mt-1 flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950">
@@ -345,7 +345,7 @@ export function AppointmentsClient({
       <section className="space-y-3">
         <h2 className="text-base font-semibold text-[#102a43]">{t('appointments.historyHeading')}</h2>
         {past.length === 0 ? (
-          <p className="text-sm text-[#627d98]">No past appointments yet.</p>
+          <p className="text-sm text-[#486581]">No past appointments yet.</p>
         ) : (
           past.map((a) => (
             <div key={a.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#e4dfd5] bg-[#faf8f4] p-4">
@@ -353,7 +353,7 @@ export function AppointmentsClient({
                 <p className="font-medium text-[#102a43]">
                   {a.hospital_name}: <span className="text-sm font-normal text-[#486581]">{a.reason}</span>
                 </p>
-                <p className="text-xs text-[#627d98]">
+                <p className="text-xs text-[#486581]">
                   {new Date(a.appointment_at).toLocaleString('en-IN', { timeZone, dateStyle: 'medium', timeStyle: 'short' })}
                 </p>
                 {a.experience_notes && (

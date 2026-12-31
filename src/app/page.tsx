@@ -184,7 +184,7 @@ export default async function HomePage() {
                         </span>
                         <div>
                           <p className="text-sm font-semibold text-[#102a43]">{item.name}</p>
-                          <p className="text-xs text-[#627d98]">{item.meta}</p>
+                          <p className="text-xs text-[#486581]">{item.meta}</p>
                         </div>
                       </div>
                       <span className="rounded-full bg-[#f1ede6] px-2.5 py-0.5 text-[11px] font-medium text-[#334e68]">
@@ -209,7 +209,7 @@ export default async function HomePage() {
                     </div>
                   </div>
                 </div>
-                <p className="border-t border-[#e4dfd5] bg-[#faf8f4] px-5 py-2.5 text-[11px] text-[#627d98]">
+                <p className="border-t border-[#e4dfd5] bg-[#faf8f4] px-5 py-2.5 text-[11px] text-[#486581]">
                   Illustrative folder examples only. Your account stores only what you enter.
                 </p>
               </div>

@@ -329,7 +329,7 @@ export function CaregiverGrantsSection({
                   <p className="mt-1 text-xs text-[#486581]">
                     {[g.caregiver_email, g.caregiver_phone].filter(Boolean).join(' · ')}
                   </p>
-                  <p className="mt-0.5 text-[11px] text-[#627d98]">
+                  <p className="mt-0.5 text-[11px] text-[#486581]">
                     Consent recorded:{' '}
                     {new Date(g.consent_confirmed_at).toLocaleDateString('en-IN', { timeZone })} ({timeZone})
                     {g.revoked_at
@@ -403,7 +403,7 @@ export function CaregiverGrantsSection({
         </div>
       )}
 
-      <p className="text-[11px] text-[#627d98]">
+      <p className="text-[11px] text-[#486581]">
         Honest status note: Caregiver escalation alerts are queued and tracked inside MediNexora.
         External email/SMS delivery activates only when a live notification sender is configured.
       </p>

@@ -99,6 +99,7 @@ async function main() {
         insert into public.pending_device_swaps (user_id, token_hash, new_auth_session_id, new_device_label) values ('11111111-1111-1111-1111-111111111111', 'swap-hash', 's-new', 'Phone 2');
         insert into public.audit_logs (user_id, event_type, metadata) values ('11111111-1111-1111-1111-111111111111', 'test', '{"nested":{"ok":true,"arr":[1,2,3]}}'::jsonb);
         insert into public.rate_limits (bucket_key, hit_count) values ('k1', 2);
+        insert into public.login_lockouts (email_key, fail_count, lock_count) values (repeat('a', 64), 3, 1);
         insert into public.deletion_tombstones (account_hash) values ('tomb-1');
         insert into public.scheduled_job_runs (job_name, status, summary) values ('dispatch_notifications', 'succeeded', '{"ok":true}'::jsonb);
         insert into public.medicine_schedule_repairs (medicine_id, old_next_run_at, new_next_run_at, reason, timezone_used) values ('66666666-6666-6666-6666-666666666666', '2026-12-25T00:00:00Z', '2026-12-26T01:00:00Z', 'test', 'America/New_York');

@@ -95,7 +95,7 @@ export default function ResetPasswordPage() {
           <div>
             <label htmlFor="currentPassword" className="mnx-label">
               Current password{' '}
-              <span className="text-xs font-normal text-[#627d98]">
+              <span className="text-xs font-normal text-[#486581]">
                 (leave blank if opened from email reset link)
               </span>
             </label>

@@ -118,7 +118,7 @@ export default function PublicSharePage({ params }: { params: Promise<{ token: s
                 {Intl.DateTimeFormat().resolvedOptions().timeZone}) · Remaining views:{' '}
                 {unlocked.remainingViews}
               </p>
-              <p className="mt-2 text-xs text-[#627d98]">
+              <p className="mt-2 text-xs text-[#486581]">
                 Temporary download links expire after 3 minutes for security. Patient-entered records
                 should be verified clinically.
               </p>
@@ -134,7 +134,7 @@ export default function PublicSharePage({ params }: { params: Promise<{ token: s
                     <FileText className="h-6 w-6 text-teal-700" aria-hidden="true" />
                     <div>
                       <p className="font-medium text-[#102a43]">{file.displayName}</p>
-                      <p className="text-xs text-[#627d98]">
+                      <p className="text-xs text-[#486581]">
                         {file.mimeType} · {formatBytes(file.sizeBytes)}
                       </p>
                     </div>

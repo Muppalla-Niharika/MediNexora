@@ -151,13 +151,23 @@ export async function restoreFolderAction(folderId: string) {
       .eq('id', folder.parent_folder_id)
       .eq('owner_user_id', auth.userId);
     if (parentErr) return { error: 'Could not restore parent folder.' };
+
+    // The parent comes back too, so bring back the files that were deleted with it.
+    const { error: parentFilesErr } = await admin
+      .from('medical_files')
+      .update({ upload_state: 'active', trashed_at: null, purge_after: null, trashed_by_folder_id: null })
+      .in('folder_id', [folder.parent_folder_id, folderId])
+      .eq('owner_user_id', auth.userId)
+      .eq('trashed_by_folder_id', folder.parent_folder_id);
+    if (parentFilesErr) return { error: 'Folder restored, but some files could not be restored. Please retry.' };
   }
 
   const { data: children, error: childErr } = await admin
     .from('folders')
     .select('id')
     .eq('parent_folder_id', folderId)
-    .eq('owner_user_id', auth.userId);
+    .eq('owner_user_id', auth.userId)
+    .eq('trashed_root_id', folderId);
   if (childErr) return { error: 'Could not read subfolders to restore.' };
 
   const allFolderIds = [folderId, ...(children ?? []).map((c) => c.id)];
