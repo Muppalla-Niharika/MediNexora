@@ -65,10 +65,13 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// Browsers drop tabs and newlines and read "\" as "/", which could turn a path into another website.
+const UNSAFE_URL_CHARS = /[\u0000-\u001f\\]/;
+
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Medinexora Reminder',
-    body: 'Open Medinexora to check your scheduled reminder.',
+    title: 'MediNexora Reminder',
+    body: 'Open MediNexora to check your scheduled reminder.',
     tag: 'medinexora-reminder',
     url: '/dashboard',
   };
@@ -83,7 +86,9 @@ self.addEventListener('push', (event) => {
         url:
           typeof parsed.url === 'string' &&
           parsed.url.startsWith('/') &&
-          !parsed.url.startsWith('//')
+          !parsed.url.startsWith('//') &&
+          !parsed.url.startsWith('/\\') &&
+          !UNSAFE_URL_CHARS.test(parsed.url)
             ? parsed.url
             : '/dashboard',
       };
@@ -109,7 +114,11 @@ self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const rawUrl = event.notification.data && event.notification.data.url;
   const targetUrl =
-    typeof rawUrl === 'string' && rawUrl.startsWith('/') && !rawUrl.startsWith('//')
+    typeof rawUrl === 'string' &&
+    rawUrl.startsWith('/') &&
+    !rawUrl.startsWith('//') &&
+    !rawUrl.startsWith('/\\') &&
+    !UNSAFE_URL_CHARS.test(rawUrl)
       ? rawUrl
       : '/dashboard';
 

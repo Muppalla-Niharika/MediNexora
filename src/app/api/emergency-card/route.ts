@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 import { emergencyCardSchema } from '@/lib/domain/validation';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
 import { logAuditEvent } from '@/lib/security/audit';
@@ -34,6 +35,15 @@ export async function POST(request: NextRequest) {
 
   const auth = await getActiveAuthContext();
   if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+
+  const limitStatus = await checkRateLimit(`emergency-card:user:${hashToken(auth.userId).slice(0, 16)}`, 20, 3600);
+  if (limitStatus === 'unavailable') {
+    return NextResponse.json({ error: 'Emergency card service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+  }
+  if (limitStatus === 'limited') {
+    return NextResponse.json({ error: 'Too many emergency card updates. Please wait before trying again.' }, { status: 429 });
+  }
+
   const profileId = auth.activeProfileId;
   if (!profileId) return NextResponse.json({ error: 'Select a patient profile first.' }, { status: 400 });
 

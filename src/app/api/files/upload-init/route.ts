@@ -6,6 +6,8 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { buildStorageObjectKey, getStorageProvider } from '@/lib/storage';
 import { assertValidStorageKeyForOwner } from '@/lib/security/storage-path';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { hashToken } from '@/lib/security/crypto';
 import {
   ALLOWED_MIME_TO_EXT,
   sanitizeDisplayFileName,
@@ -29,6 +31,14 @@ export async function POST(request: NextRequest) {
     const auth = await getActiveAuthContext();
     if (!auth) {
       return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+    }
+
+    const limitStatus = await checkRateLimit(`upload-init:user:${hashToken(auth.userId).slice(0, 16)}`, 60, 3600);
+    if (limitStatus === 'unavailable') {
+      return NextResponse.json({ error: 'Upload service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+    }
+    if (limitStatus === 'limited') {
+      return NextResponse.json({ error: 'Too many uploads started. Please wait before uploading more files.' }, { status: 429 });
     }
 
     const body = await request.json().catch(() => null);

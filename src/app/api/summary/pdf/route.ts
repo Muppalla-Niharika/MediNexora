@@ -2,6 +2,8 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
+import { checkRateLimit } from '@/lib/security/rate-limit';
+import { hashToken } from '@/lib/security/crypto';
 import { doctorSummaryRequestSchema } from '@/lib/domain/validation';
 import { calculateExactAge } from '@/lib/domain/age';
 import { formatInTimeZoneWithLabel } from '@/lib/domain/schedule';
@@ -17,6 +19,14 @@ export async function POST(request: NextRequest) {
   const auth = await getActiveAuthContext();
   if (!auth) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+  }
+
+  const limitStatus = await checkRateLimit(`summary-pdf:user:${hashToken(auth.userId).slice(0, 16)}`, 20, 3600);
+  if (limitStatus === 'unavailable') {
+    return NextResponse.json({ error: 'Summary PDF service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+  }
+  if (limitStatus === 'limited') {
+    return NextResponse.json({ error: 'Too many PDF summaries generated. Please wait before trying again.' }, { status: 429 });
   }
 
   const body = await request.json().catch(() => null);

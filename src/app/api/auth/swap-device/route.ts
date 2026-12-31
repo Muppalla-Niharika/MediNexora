@@ -6,21 +6,41 @@ import { createServerSupabase } from '@/lib/supabase/server';
 import { PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
+import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+
+// Families, hostels and clinics share one IP. The secret swap token has its own stricter limit.
+const SWAP_IP_LIMIT = 60;
 
 const swapBodySchema = z.object({
   revokeDeviceId: z.string().uuid('Select a valid device to disconnect.'),
 });
 
 /** GET: returns the currently active devices for a pending swap cookie */
-export async function GET() {
+export async function GET(request: NextRequest) {
   const cookieStore = await cookies();
   const rawToken = cookieStore.get(PENDING_SWAP_COOKIE)?.value;
   if (!rawToken) {
     return NextResponse.json({ error: 'Swap session expired. Please log in again.' }, { status: 401 });
   }
 
-  const admin = createAdminClient();
   const tokenHash = hashToken(rawToken);
+  const ip = getClientIpFromHeaders(request.headers);
+  const ipLimit = await checkRateLimit(`swap-device:ip:${ip}`, SWAP_IP_LIMIT, 900);
+  if (ipLimit === 'unavailable') {
+    return NextResponse.json({ error: 'Device switch service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+  }
+  if (ipLimit === 'limited') {
+    return NextResponse.json({ error: 'Too many device-switch attempts. Please wait a few minutes.' }, { status: 429 });
+  }
+  const tokLimit = await checkRateLimit(`swap-device:tok:${tokenHash.slice(0, 16)}`, 10, 900);
+  if (tokLimit === 'unavailable') {
+    return NextResponse.json({ error: 'Device switch service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+  }
+  if (tokLimit === 'limited') {
+    return NextResponse.json({ error: 'Too many device-switch attempts. Please wait a few minutes.' }, { status: 429 });
+  }
+
+  const admin = createAdminClient();
   const nowIso = new Date().toISOString();
 
   const { data: swap } = await admin
@@ -63,6 +83,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const tokenHash = hashToken(rawToken);
+    const ip = getClientIpFromHeaders(request.headers);
+    const ipLimit = await checkRateLimit(`swap-device:ip:${ip}`, SWAP_IP_LIMIT, 900);
+    if (ipLimit === 'unavailable') {
+      return NextResponse.json({ error: 'Device switch service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+    }
+    if (ipLimit === 'limited') {
+      return NextResponse.json({ error: 'Too many device-switch attempts. Please wait a few minutes.' }, { status: 429 });
+    }
+    const tokLimit = await checkRateLimit(`swap-device:tok:${tokenHash.slice(0, 16)}`, 10, 900);
+    if (tokLimit === 'unavailable') {
+      return NextResponse.json({ error: 'Device switch service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+    }
+    if (tokLimit === 'limited') {
+      return NextResponse.json({ error: 'Too many device-switch attempts. Please wait a few minutes.' }, { status: 429 });
+    }
+
     const body = await request.json().catch(() => null);
     const parsed = swapBodySchema.safeParse(body);
     if (!parsed.success) {
@@ -73,7 +110,6 @@ export async function POST(request: NextRequest) {
     }
 
     const admin = createAdminClient();
-    const tokenHash = hashToken(rawToken);
 
     const { data: result, error } = await admin.rpc('swap_device_session', {
       p_token_hash: tokenHash,

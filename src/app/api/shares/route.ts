@@ -4,6 +4,7 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { shareLinkSchema } from '@/lib/domain/validation';
 import { generateOpaqueToken, hashSecret, hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
+import { checkRateLimit } from '@/lib/security/rate-limit';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function GET(request: NextRequest) {
@@ -42,6 +43,14 @@ export async function POST(request: NextRequest) {
     if (originErr) return originErr;
     const auth = await getActiveAuthContext();
     if (!auth) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 });
+
+    const limitStatus = await checkRateLimit(`share-create:user:${hashToken(auth.userId).slice(0, 16)}`, 20, 3600);
+    if (limitStatus === 'unavailable') {
+      return NextResponse.json({ error: 'Sharing service is temporarily unavailable. Please try again shortly.' }, { status: 503 });
+    }
+    if (limitStatus === 'limited') {
+      return NextResponse.json({ error: 'Too many sharing links created. Please wait before creating another.' }, { status: 429 });
+    }
 
     const body = await request.json().catch(() => null);
     const parsed = shareLinkSchema.safeParse(body);
