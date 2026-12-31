@@ -4,7 +4,7 @@ import { revalidatePath } from 'next/cache';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { caregiverGrantSchema } from '@/lib/domain/validation';
-import { findEligibleMissedDoseEscalations } from '@/lib/domain/adherence';
+import { findEligibleMissedDoseEscalations, visibleDoseStatus } from '@/lib/domain/adherence';
 import { logAuditEvent } from '@/lib/security/audit';
 
 export async function createCaregiverGrantAction(
@@ -223,7 +223,7 @@ export async function checkCaregiverEscalationsAction(profileId: string) {
       .eq('status', 'active'),
     admin
       .from('dose_logs')
-      .select('id, medicine_id, scheduled_for, status')
+      .select('id, medicine_id, scheduled_for, status, delivery_status, snoozed_until')
       .eq('owner_user_id', auth.userId)
       .eq('patient_profile_id', profileId)
       .in('status', ['missed', 'unconfirmed', 'reminded'])
@@ -243,7 +243,7 @@ export async function checkCaregiverEscalationsAction(profileId: string) {
 
   const candidates = findEligibleMissedDoseEscalations({
     grants: grants ?? [],
-    doseLogs: logs ?? [],
+    doseLogs: (logs ?? []).map((l) => ({ ...l, status: visibleDoseStatus(l) })),
     existingKeys,
   });
 
@@ -261,7 +261,7 @@ export async function checkCaregiverEscalationsAction(profileId: string) {
     status: 'queued',
     reason: c.reason,
     scheduled_for: c.scheduledFor,
-    delivery_note: 'Queued in MediNexora. External email/SMS delivery requires live notification setup.',
+    delivery_note: 'Saved inside MediNexora only. No email or SMS is sent to caregivers yet.',
   }));
 
   const { error } = await admin.from('caregiver_escalation_events').insert(rows);
@@ -271,8 +271,8 @@ export async function checkCaregiverEscalationsAction(profileId: string) {
   await admin.from('in_app_notifications').insert({
     user_id: auth.userId,
     category: 'medicine',
-    title: 'Caregiver Escalation Queued',
-    body: `${candidates.length} missed/unconfirmed dose escalation${candidates.length === 1 ? '' : 's'} queued for your consented caregiver(s).`,
+    title: 'Caregiver alert entry saved',
+    body: `${candidates.length} missed or unconfirmed dose${candidates.length === 1 ? '' : 's'} saved for your caregivers. They were not emailed or texted.`,
   });
 
   revalidatePath('/medicines');

@@ -32,6 +32,7 @@ import {
   ALLOWED_SNOOZE_MINUTES,
   buildWeeklyAdherence,
   calculateRefillEstimate,
+  describeSupply,
   MAX_SNOOZES_PER_DOSE,
 } from '@/lib/domain/adherence';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
@@ -92,6 +93,25 @@ interface EscalationEventRow {
   delivery_note: string | null;
 }
 
+function supplyText(m: MedicineRow, estimatedDaysRemaining: number | null): string {
+  return describeSupply({
+    quantity: Number(m.quantity_remaining ?? 0),
+    unit: m.quantity_unit ?? 'tablets',
+    doseQuantity: Number(m.dose_quantity ?? 1),
+    dosesPerDay: m.times_of_day.length,
+    estimatedDaysRemaining,
+  });
+}
+
+function supplyBadge(m: MedicineRow, severity: string): string {
+  if (Number(m.quantity_remaining ?? 0) <= 0) return 'Finished';
+  return severity === 'critical' ? 'Almost finished' : 'Running low';
+}
+
+function plainDate(date: string): string {
+  return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-IN', { timeZone: 'UTC', dateStyle: 'medium' });
+}
+
 export function MedicinesClient({
   profileId,
   profileName,
@@ -122,7 +142,7 @@ export function MedicinesClient({
   const [timeInput, setTimeInput] = useState('08:00');
   const [timesOfDay, setTimesOfDay] = useState<string[]>(['08:00']);
   const [daysOfWeek, setDaysOfWeek] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
-  const [startDate, setStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [startDate, setStartDate] = useState(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()));
   const [endDate, setEndDate] = useState('');
   const [quantityRemaining, setQuantityRemaining] = useState('');
   const [quantityUnit, setQuantityUnit] = useState<'tablets' | 'capsules' | 'ml' | 'drops' | 'doses'>('tablets');
@@ -151,6 +171,29 @@ export function MedicinesClient({
     [medicines, doseLogs, timeZone],
   );
 
+  // Explains the supply numbers while the form is being filled in.
+  const formQuantity = Number(quantityRemaining);
+  const formSupplyText =
+    quantityRemaining.trim() === '' || Number.isNaN(formQuantity)
+      ? ''
+      : describeSupply({
+          quantity: formQuantity,
+          unit: quantityUnit,
+          doseQuantity: Number(doseQuantity || 1),
+          dosesPerDay: timesOfDay.length,
+          estimatedDaysRemaining: calculateRefillEstimate({
+            quantityRemaining: formQuantity,
+            quantityUnit,
+            doseQuantity: Number(doseQuantity || 1),
+            timesOfDay,
+            daysOfWeek,
+            refillThreshold: null,
+            refillThresholdDays: Number(refillThresholdDays || 5),
+            timeZone,
+            status: 'active',
+          }).estimatedDaysRemaining,
+        });
+
   const refillAlerts = useMemo(
     () =>
       medicines
@@ -172,6 +215,7 @@ export function MedicinesClient({
             refillThresholdDays: Number(m.refill_threshold_days ?? 5),
             timeZone,
             status: m.status,
+            startDate: m.start_date,
             endDate: m.end_date,
           }),
         }))
@@ -187,7 +231,7 @@ export function MedicinesClient({
     setFolderId('');
     setTimesOfDay(['08:00']);
     setDaysOfWeek([0, 1, 2, 3, 4, 5, 6]);
-    setStartDate(new Date().toISOString().slice(0, 10));
+    setStartDate(new Intl.DateTimeFormat('en-CA', { timeZone }).format(new Date()));
     setEndDate('');
     setQuantityRemaining('');
     setQuantityUnit('tablets');
@@ -351,22 +395,22 @@ export function MedicinesClient({
                 <div>
                   <strong>{medicine.name}</strong>:{' '}
                   <span className={estimate.severity === 'critical' ? 'font-semibold text-[#b42318]' : 'text-amber-900'}>
-                    {estimate.reason}
+                    {supplyText(medicine, estimate.estimatedDaysRemaining)}
                   </span>
                   {estimate.estimatedRunOutDate && (
                     <span className="ml-2 text-xs text-[#486581]">
-                      (Est. run-out: {estimate.estimatedRunOutDate})
+                      (Runs out around {plainDate(estimate.estimatedRunOutDate)})
                     </span>
                   )}
                 </div>
                 <span
-                  className={`rounded-full px-2 py-0.5 text-[11px] font-bold uppercase ${
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                     estimate.severity === 'critical'
                       ? 'bg-red-100 text-red-800'
                       : 'bg-amber-100 text-amber-900'
                   }`}
                 >
-                  {estimate.severity}
+                  {supplyBadge(medicine, estimate.severity)}
                 </span>
               </li>
             ))}
@@ -472,7 +516,7 @@ export function MedicinesClient({
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <label htmlFor="med-qty" className="block text-xs font-medium text-[#486581]">Remaining qty</label>
+                <label htmlFor="med-qty" className="block text-xs font-medium text-[#486581]">How many do you have now?</label>
                 <input
                   id="med-qty"
                   type="number"
@@ -500,7 +544,7 @@ export function MedicinesClient({
                 </select>
               </div>
               <div>
-                <label htmlFor="med-dose-qty" className="block text-xs font-medium text-[#486581]">Qty per dose</label>
+                <label htmlFor="med-dose-qty" className="block text-xs font-medium text-[#486581]">How many each time?</label>
                 <input
                   id="med-dose-qty"
                   type="number"
@@ -512,7 +556,7 @@ export function MedicinesClient({
                 />
               </div>
               <div>
-                <label htmlFor="med-alert-qty" className="block text-xs font-medium text-[#486581]">Alert at qty ≤</label>
+                <label htmlFor="med-alert-qty" className="block text-xs font-medium text-[#486581]">Warn when this many left</label>
                 <input
                   id="med-alert-qty"
                   type="number"
@@ -525,7 +569,7 @@ export function MedicinesClient({
                 />
               </div>
               <div>
-                <label htmlFor="med-alert-days" className="block text-xs font-medium text-[#486581]">Alert days left ≤</label>
+                <label htmlFor="med-alert-days" className="block text-xs font-medium text-[#486581]">Warn when days left</label>
                 <input
                   id="med-alert-days"
                   type="number"
@@ -537,6 +581,11 @@ export function MedicinesClient({
                 />
               </div>
             </div>
+            {quantityRemaining.trim() !== '' && (
+              <p className="text-sm font-medium text-[#102a43]" aria-live="polite">
+                {formSupplyText}
+              </p>
+            )}
           </div>
 
           <div>
@@ -630,6 +679,7 @@ export function MedicinesClient({
               refillThresholdDays: Number(m.refill_threshold_days ?? 5),
               timeZone,
               status: m.status,
+              startDate: m.start_date,
               endDate: m.end_date,
             });
 
@@ -658,7 +708,7 @@ export function MedicinesClient({
                               : 'bg-amber-100 text-amber-900'
                           }`}
                         >
-                          Refill {refill.severity}
+                          {supplyBadge(m, refill.severity)}
                         </span>
                       )}
                     </div>
@@ -681,11 +731,8 @@ export function MedicinesClient({
                     {refill.trackingEnabled && (
                       <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-[#e4dfd5] bg-[#faf8f4] px-3 py-2 text-xs text-[#334e68]">
                         <span>
-                          Supply: <strong>{m.quantity_remaining} {m.quantity_unit ?? 'tablets'}</strong>
-                          {refill.estimatedDaysRemaining !== null
-                            ? ` (~${refill.estimatedDaysRemaining} day${refill.estimatedDaysRemaining === 1 ? '' : 's'} left)`
-                            : ''}
-                          {refill.estimatedRunOutDate ? ` · Est. run-out: ${refill.estimatedRunOutDate}` : ''}
+                          {supplyText(m, refill.estimatedDaysRemaining)}
+                          {refill.estimatedRunOutDate ? ` Runs out around ${plainDate(refill.estimatedRunOutDate)}.` : ''}
                         </span>
                         <div className="flex items-center gap-1.5">
                           <input
@@ -863,10 +910,10 @@ export function MedicinesClient({
           <div>
             <h2 className="flex items-center gap-2 text-base font-semibold text-[#102a43]">
               <BellRing className="h-4.5 w-4.5 text-teal-800" aria-hidden="true" />
-              Caregiver Escalations ({activeCaregivers.length} active caregiver{activeCaregivers.length === 1 ? '' : 's'})
+              Caregiver Alert Entries ({activeCaregivers.length} saved caregiver{activeCaregivers.length === 1 ? '' : 's'})
             </h2>
             <p className="text-xs text-[#486581]">
-              Queues honest missed-dose or refill alerts only for active consented caregivers.
+              Saves missed-dose or refill entries for your caregivers inside this account. No email or SMS is sent yet.
             </p>
           </div>
           {activeCaregivers.length > 0 && (
@@ -880,7 +927,7 @@ export function MedicinesClient({
                 else {
                   setMsg(
                     res.queuedCount && res.queuedCount > 0
-                      ? `Queued ${res.queuedCount} caregiver escalation alert(s).`
+                      ? `Saved ${res.queuedCount} caregiver alert entries in your account. They were not emailed or texted.`
                       : 'No overdue unconfirmed or missed doses need escalation right now.',
                   );
                   router.refresh();
@@ -895,7 +942,7 @@ export function MedicinesClient({
 
         {escalationEvents.length === 0 ? (
           <p className="text-xs text-[#486581]">
-            No caregiver escalation events recorded yet. Manage consented caregivers on your Profile page.
+            No caregiver alert entries yet. Manage caregiver contacts on your Profile page.
           </p>
         ) : (
           <ul className="divide-y divide-[#f1ede6] text-xs">

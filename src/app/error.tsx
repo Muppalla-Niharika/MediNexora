@@ -13,7 +13,6 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
             Try again
           </button>
           {/* A full page load clears whatever state caused the error. */}
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
           <a href="/emergency" className="mnx-btn-secondary">
             Emergency numbers
           </a>

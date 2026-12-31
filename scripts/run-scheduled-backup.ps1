@@ -38,6 +38,9 @@ function Ensure-BackupEnv {
     Write-Status 'ABORTED: BACKUP_DATABASE_URL and BACKUP_ENCRYPTION_KEY (16+ chars) must be set in environment.'
     exit 1
   }
+  if (-not $env:BACKUP_DB_CA_FILE) {
+    Write-Status 'WARNING: BACKUP_DB_CA_FILE is not set. The database connection will be encrypted, but the server certificate will not be verified.'
+  }
 }
 
 function Prune-MediNexoraBackups {
@@ -155,10 +158,10 @@ try {
   # Copy the verified database backup off this machine first, so one missing
   # document in the file backup below can never block it.
   if ($env:BACKUP_OFFSITE_DIR) {
-    if (-not (Test-Path $env:BACKUP_OFFSITE_DIR)) {
+    if (-not (Test-Path -LiteralPath $env:BACKUP_OFFSITE_DIR)) {
       New-Item -ItemType Directory -Path $env:BACKUP_OFFSITE_DIR -Force | Out-Null
     }
-    Copy-Item -Path $latestDb.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestDb.Name) -Force
+    Copy-Item -LiteralPath $latestDb.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestDb.Name) -Force
     Write-Status 'Off-machine encrypted database copy completed.'
   }
 
@@ -196,15 +199,27 @@ try {
 
   # Optional off-machine encrypted copy (only .enc files — never logs or plaintext)
   if ($env:BACKUP_OFFSITE_DIR) {
-    if ($latestManifest -and $latestFilesDir -and (Test-Path $latestFilesDir)) {
-      Copy-Item -Path $latestManifest.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestManifest.Name) -Force
+    $copiedFiles = 0
+    if ($latestManifest -and $latestFilesDir -and (Test-Path -LiteralPath $latestFilesDir)) {
+      Copy-Item -LiteralPath $latestManifest.FullName -Destination (Join-Path $env:BACKUP_OFFSITE_DIR $latestManifest.Name) -Force
       $offsiteFilesDir = Join-Path $env:BACKUP_OFFSITE_DIR (Split-Path $latestFilesDir -Leaf)
-      if (-not (Test-Path $offsiteFilesDir)) {
+      if (-not (Test-Path -LiteralPath $offsiteFilesDir)) {
         New-Item -ItemType Directory -Path $offsiteFilesDir -Force | Out-Null
       }
-      Copy-Item -Path (Join-Path $latestFilesDir '*.enc') -Destination $offsiteFilesDir -Force
+      $encFiles = @(Get-ChildItem -LiteralPath $latestFilesDir -File -ErrorAction Stop |
+        Where-Object { $_.Extension -eq '.enc' })
+      foreach ($encFile in $encFiles) {
+        Copy-Item -LiteralPath $encFile.FullName -Destination (Join-Path $offsiteFilesDir $encFile.Name) -Force
+        $copiedFiles += 1
+      }
     }
-    Write-Status 'Off-machine encrypted copy completed.'
+    if ($copiedFiles -gt 0) {
+      Write-Status "Off-machine encrypted copy completed ($copiedFiles document file(s))."
+    } elseif ($SkipFiles) {
+      Write-Status 'Off-machine document file copy skipped (-SkipFiles); no document files were copied.'
+    } else {
+      Write-Status 'Off-machine document file copy: no encrypted document files were copied.'
+    }
   }
 
   # Safe exact-pattern retention pruning (never touches unrelated files; preserves newest valid backup)

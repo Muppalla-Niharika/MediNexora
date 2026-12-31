@@ -83,7 +83,7 @@ export function CaregiverGrantsSection({
     setConsentConfirmed(false);
     setConsentNote('');
     setShowForm(false);
-    setMsg('Caregiver access recorded with explicit consent.');
+    setMsg('Caregiver contact saved. MediNexora does not email caregivers or give them account access yet.');
     router.refresh();
   }
 
@@ -119,7 +119,7 @@ export function CaregiverGrantsSection({
     setBusyId(null);
     if (res.error) setErr(res.error);
     else {
-      setMsg('Caregiver access revoked immediately. Any queued escalation alerts were cancelled.');
+      setMsg('Caregiver marked inactive. Any waiting alert entries were cancelled.');
       router.refresh();
     }
   }
@@ -130,11 +130,11 @@ export function CaregiverGrantsSection({
         <div>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-[#102a43]">
             <ShieldCheck className="h-5 w-5 text-teal-800" aria-hidden="true" />
-            Caregiver Access, Consent &amp; Escalation ({profileName})
+            Caregiver Contacts &amp; Alert Choices ({profileName})
           </h2>
           <p className="mt-0.5 text-xs leading-relaxed text-[#486581]">
-            Designate a trusted family caregiver (for example, for an older adult) with explicit
-            consent, granular alert permissions, configurable delay, and instant revocation.
+            Save a trusted family caregiver’s contact details and alert choices. Alerts are saved inside your
+            account only. No email or SMS is sent to caregivers yet.
           </p>
         </div>
         <button
@@ -222,14 +222,14 @@ export function CaregiverGrantsSection({
                 onChange={(e) => setSummaryAccess(e.target.checked)}
                 className="h-4 w-4 accent-teal-700"
               />
-              Emergency summary eligibility
+              Emergency summary (planned, not active yet)
             </label>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <label className="block text-xs font-medium text-[#334e68]">
-                Escalation delay after scheduled dose
+                Alert delay after scheduled dose
               </label>
               <select
                 value={delayMinutes}
@@ -245,7 +245,7 @@ export function CaregiverGrantsSection({
             </div>
             <div>
               <label className="block text-xs font-medium text-[#334e68]">
-                Consent note (optional)
+                Permission note (optional)
               </label>
               <input
                 value={consentNote}
@@ -264,8 +264,8 @@ export function CaregiverGrantsSection({
               className="mt-0.5 h-4 w-4 accent-amber-700"
             />
             <span>
-              I confirm that explicit consent has been granted to share the selected alert types
-              with this caregiver. I can modify permissions or revoke access at any time.
+              I confirm this person agreed that I may save their contact details here for future alerts.
+              I can change or remove this entry at any time.
             </span>
           </label>
 
@@ -275,7 +275,7 @@ export function CaregiverGrantsSection({
               disabled={busyId === 'new'}
               className="rounded-xl bg-[#102a43] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
             >
-              Save caregiver with consent
+              Save caregiver contact
             </button>
             <button
               type="button"
@@ -290,8 +290,8 @@ export function CaregiverGrantsSection({
 
       {grants.length === 0 ? (
         <p className="rounded-xl border border-dashed border-[#d9d2c5] bg-[#faf8f4] p-5 text-center text-xs text-[#486581]">
-          No caregivers added for {profileName}. External escalation alerts are sent only when an
-          active consented caregiver is configured.
+          No caregivers added for {profileName}. Alert entries are saved inside MediNexora only. No email
+          or SMS is sent yet.
         </p>
       ) : (
         <div className="space-y-3">
@@ -330,11 +330,11 @@ export function CaregiverGrantsSection({
                     {[g.caregiver_email, g.caregiver_phone].filter(Boolean).join(' · ')}
                   </p>
                   <p className="mt-0.5 text-[11px] text-[#486581]">
-                    Consent recorded:{' '}
+                    Permission noted by you:{' '}
                     {new Date(g.consent_confirmed_at).toLocaleDateString('en-IN', { timeZone })} ({timeZone})
                     {g.revoked_at
                       ? ` · Revoked: ${new Date(g.revoked_at).toLocaleString('en-IN', { timeZone })}`
-                      : ` · Escalation delay: ${g.escalation_delay_minutes} min`}
+                      : ` · Alert delay: ${g.escalation_delay_minutes} min`}
                   </p>
                 </div>
 
@@ -394,7 +394,7 @@ export function CaregiverGrantsSection({
                       }
                       className="h-3.5 w-3.5 accent-teal-700"
                     />
-                    Emergency summary eligible
+                    Emergency summary (planned)
                   </label>
                 </div>
               )}
@@ -404,14 +404,14 @@ export function CaregiverGrantsSection({
       )}
 
       <p className="text-[11px] text-[#486581]">
-        Honest status note: Caregiver escalation alerts are queued and tracked inside MediNexora.
-        External email/SMS delivery activates only when a live notification sender is configured.
+        Please note: caregiver alerts are saved inside your MediNexora account only. No email or SMS is
+        sent to caregivers yet.
       </p>
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Remove caregiver entry?"
-        message={`Remove ${deleteTarget?.caregiver_name} from ${profileName}'s caregiver list? Any active access and queued alerts will be stopped.`}
+        message={`Remove ${deleteTarget?.caregiver_name} from ${profileName}'s caregiver list? Any waiting alert entries will be cancelled.`}
         confirmLabel="Remove caregiver"
         danger
         busy={Boolean(busyId)}

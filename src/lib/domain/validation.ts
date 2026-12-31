@@ -145,7 +145,7 @@ export const caregiverGrantSchema = z
     canViewEmergencySummary: z.boolean().default(false),
     escalationDelayMinutes: z.number().int().min(15).max(720).default(60),
     consentConfirmed: z.literal(true, {
-      message: 'Please explicitly confirm consent before adding a caregiver.',
+      message: 'Please confirm you have this person’s permission before saving a caregiver.',
     }),
     consentNote: z.string().trim().max(500).optional(),
   })

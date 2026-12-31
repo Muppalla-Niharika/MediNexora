@@ -421,6 +421,12 @@ async function main() {
     );
     assert.equal(snoozeRes.ok, true);
     assert.ok(snoozeRes.snoozedUntil);
+    // A snoozed dose must stay in a state the reminder job picks up, or it never reminds again.
+    const snoozedRow = mock.doseLogs[0];
+    assert.equal(snoozedRow.status, 'reminded');
+    assert.equal(snoozedRow.delivery_status, 'retry_scheduled');
+    assert.equal(snoozedRow.next_retry_at, snoozeRes.snoozedUntil);
+    assert.equal(snoozedRow.responded_at, null);
 
     const fakeSlotIso = fromZonedTime('2026-12-27T11:17:00', 'Asia/Kolkata').toISOString();
     const fakeRes = await medicinesActions.logDoseAction(

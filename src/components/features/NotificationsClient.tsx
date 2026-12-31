@@ -75,6 +75,8 @@ export function NotificationsClient({
   const router = useRouter();
   const { t } = useI18n();
   const [p, setP] = useState<Prefs>(initialPrefs);
+  const [savedPrefs, setSavedPrefs] = useState<Prefs>(initialPrefs);
+  const unsaved = (Object.keys(p) as (keyof Prefs)[]).some((key) => p[key] !== savedPrefs[key]);
   const [pushSubscribed, setPushSubscribed] = useState(hasActivePushSub);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
@@ -189,10 +191,11 @@ export function NotificationsClient({
       wakeTime: p.wake_time,
       bedtime: p.bedtime,
       maxLifestylePerDay: p.max_lifestyle_per_day,
-    });
+    }).catch(() => ({ error: 'Not saved. Check your internet connection and try again.' }) as { error: string });
     setBusy(false);
     if (res.error) setErr(res.error);
     else {
+      setSavedPrefs(p);
       setMsg('Notification preferences saved.');
       router.refresh();
     }
@@ -291,7 +294,7 @@ export function NotificationsClient({
             <input type="checkbox" checked={p.refill_alerts_enabled} onChange={(e) => setP({ ...p, refill_alerts_enabled: e.target.checked })} className="h-5 w-5 accent-teal-700" />
           </label>
           <label className="flex items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-sm">
-            <span><strong>Caregiver escalation alerts</strong> (queued only for active consented caregivers)</span>
+            <span><strong>Caregiver alerts</strong> (saved in your account only, no email or SMS yet)</span>
             <input type="checkbox" checked={p.caregiver_alerts_enabled} onChange={(e) => setP({ ...p, caregiver_alerts_enabled: e.target.checked })} className="h-5 w-5 accent-teal-700" />
           </label>
           <p className="text-xs text-[#486581]">
@@ -409,13 +412,21 @@ export function NotificationsClient({
           )}
         </section>
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="mnx-btn-primary px-6"
-        >
-          {busy ? t('common.working') : t('notifications.savePrefs')}
-        </button>
+        {/* "Saved" until something is edited; then the save button comes back. */}
+        <div className="flex flex-wrap items-center gap-3" aria-live="polite">
+          {unsaved || busy ? (
+            <>
+              <button type="submit" disabled={busy} className="mnx-btn-primary px-6">
+                {busy ? t('common.working') : t('notifications.savePrefs')}
+              </button>
+              {!busy && <span className="text-sm font-medium text-amber-900">You have changes that are not saved yet.</span>}
+            </>
+          ) : (
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-300 bg-[#eefaf7] px-6 text-sm font-semibold text-teal-900">
+              <Check className="h-4 w-4" aria-hidden="true" /> Saved
+            </span>
+          )}
+        </div>
       </form>
 
       {/* In-App Notification Inbox */}

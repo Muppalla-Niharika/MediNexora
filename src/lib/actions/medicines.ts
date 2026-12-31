@@ -335,21 +335,29 @@ export async function logDoseAction(
       const { data: updSnooze, error } = await admin
         .from('dose_logs')
         .update({
-          status: 'snoozed',
+          // Stored as 'reminded' so the reminder job picks it up again at snoozed_until;
+          // screens show it as snoozed until then (see visibleDoseStatus).
+          status: 'reminded',
           delivery_status: 'retry_scheduled',
+          delivery_attempts: 0,
+          last_delivery_error: null,
+          followup_sent_at: null,
+          followup_attempts: 0,
+          followup_next_retry_at: null,
           next_retry_at: snoozedUntilIso,
           snoozed_until: snoozedUntilIso,
           snooze_count: currentSnoozes + 1,
           claimed_at: null,
           claim_token: null,
           acted_at: nowIso,
-          responded_at: nowIso,
+          responded_at: null,
           notes: notes?.trim() || null,
         })
         .eq('id', existing.id)
         .eq('owner_user_id', auth.userId)
         .eq('patient_profile_id', profileId)
         .eq('status', existing.status)
+        .eq('snooze_count', currentSnoozes)
         .select('id')
         .maybeSingle();
       if (error) return { error: 'Could not snooze medicine dose.' };
@@ -360,13 +368,13 @@ export async function logDoseAction(
         patient_profile_id: profileId,
         medicine_id: medicineId,
         scheduled_for: normalizedIso,
-        status: 'snoozed',
+        status: 'reminded',
         delivery_status: 'retry_scheduled',
         next_retry_at: snoozedUntilIso,
         snoozed_until: snoozedUntilIso,
         snooze_count: 1,
         acted_at: nowIso,
-        responded_at: nowIso,
+        responded_at: null,
         notes: notes?.trim() || null,
       });
       if (error) {
@@ -502,6 +510,7 @@ export async function logDoseAction(
           refillThresholdDays: Number(med.refill_threshold_days ?? 5),
           timeZone: auth.timezone,
           status: med.status,
+          startDate: med.start_date,
           endDate: med.end_date,
           now,
         });
@@ -556,7 +565,7 @@ export async function logDoseAction(
                     event_type: 'refill_alert',
                     status: 'queued',
                     reason: `${med.name}: ${refill.reason ?? 'Low supply'}`,
-                    delivery_note: 'Queued in MediNexora — external email/SMS delivery requires live notification setup.',
+                    delivery_note: 'Saved inside MediNexora only. No email or SMS is sent to caregivers yet.',
                   })),
                 );
               }

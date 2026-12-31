@@ -25,6 +25,7 @@ export interface RefillInput {
   refillThresholdDays: number;
   timeZone: string;
   status: string;
+  startDate?: string | null;
   endDate?: string | null;
   now?: Date;
 }
@@ -83,8 +84,10 @@ export function calculateRefillEstimate(input: RefillInput): RefillEstimate {
   const estimatedDaysRemaining =
     dailyConsumption > 0 ? Math.floor(safeRemaining / dailyConsumption) : null;
   const todayLocal = getLocalClockParts(now, input.timeZone).dateStr;
+  // A medicine that has not started yet uses no supply until its first day.
+  const firstUseDay = input.startDate && input.startDate > todayLocal ? input.startDate : todayLocal;
   const estimatedRunOutDate =
-    estimatedDaysRemaining !== null ? addCalendarDays(todayLocal, estimatedDaysRemaining) : null;
+    estimatedDaysRemaining !== null ? addCalendarDays(firstUseDay, estimatedDaysRemaining) : null;
 
   // If course ends before supply runs out, no refill alert is needed
   const courseEndsBeforeRunOut = Boolean(
@@ -351,4 +354,32 @@ export function findEligibleMissedDoseEscalations(params: {
     }
   }
   return results;
+}
+
+/** A snoozed dose is stored as waiting for its next reminder; screens show it as snoozed until then. */
+export function visibleDoseStatus(
+  log: { status: string; delivery_status?: string | null; snoozed_until?: string | null },
+  nowMs: number = Date.now(),
+): string {
+  const waiting = log.status === 'reminded' && log.delivery_status === 'retry_scheduled' && log.snoozed_until;
+  return waiting && new Date(log.snoozed_until as string).getTime() > nowMs ? 'snoozed' : log.status;
+}
+
+/** Plain sentence about the supply a person entered, e.g. "You have 1 tablet. Enough for 1 dose, and you take 2 doses a day." */
+export function describeSupply(input: {
+  quantity: number;
+  unit: string;
+  doseQuantity: number;
+  dosesPerDay: number;
+  estimatedDaysRemaining: number | null;
+}): string {
+  const { quantity, unit, doseQuantity, dosesPerDay, estimatedDaysRemaining: days } = input;
+  const one = unit.replace(/s$/, '');
+  const amount = `${quantity} ${quantity === 1 ? one : unit}`;
+  if (quantity <= 0) return `You have no ${unit} left.`;
+  if (days === null) return `You have ${amount}.`;
+  if (days >= 1) return `You have ${amount}. Enough for about ${days} day${days === 1 ? '' : 's'}.`;
+  const doses = Math.floor(quantity / Math.max(0.01, doseQuantity));
+  if (doses < 1) return `You have ${amount}. That is less than one dose.`;
+  return `You have ${amount}. Enough for ${doses} dose${doses === 1 ? '' : 's'}, and you take ${dosesPerDay} doses a day.`;
 }

@@ -126,6 +126,21 @@ try {
     assert.equal(lowDays.severity, 'low');
     assert.equal(lowDays.estimatedRunOutDate, '2026-12-31');
 
+    const notStarted = calculateRefillEstimate({
+      quantityRemaining: 1,
+      quantityUnit: 'tablets',
+      doseQuantity: 1,
+      timesOfDay: ['08:00', '22:00'],
+      daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+      refillThreshold: null,
+      refillThresholdDays: 5,
+      timeZone: 'Asia/Kolkata',
+      status: 'active',
+      startDate: '2027-01-01',
+      now: new Date('2026-12-31T12:00:00Z'),
+    });
+    assert.equal(notStarted.estimatedRunOutDate, '2027-01-01', 'never before the first dose');
+
     const zeroSupply = calculateRefillEstimate({
       quantityRemaining: 0,
       quantityUnit: 'tablets',

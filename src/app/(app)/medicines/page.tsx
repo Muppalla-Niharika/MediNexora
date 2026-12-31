@@ -1,3 +1,4 @@
+import { visibleDoseStatus } from '@/lib/domain/adherence';
 import { getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { MedicinesClient } from '@/components/features/MedicinesClient';
@@ -67,7 +68,7 @@ export default async function MedicinesPage() {
       profileName={profile?.full_name ?? 'Patient'}
       timeZone={auth.timezone}
       medicines={medicines ?? []}
-      doseLogs={doseLogs ?? []}
+      doseLogs={(doseLogs ?? []).map((log) => ({ ...log, status: visibleDoseStatus(log) as typeof log.status }))}
       folders={folders ?? []}
       activeCaregivers={caregiverGrants ?? []}
       escalationEvents={escalationEvents ?? []}
