@@ -5,10 +5,24 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { loginSchema } from '@/lib/domain/validation';
 import { prepareTurnstileForAuth } from '@/lib/security/turnstile';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
+import { beginLoginAttempt, cancelLoginAttempt, clearLoginLockout } from '@/lib/security/login-lockout';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
+
+function lockedResponse(lockedUntil: string | null, blocked: boolean) {
+  return NextResponse.json(
+    {
+      status: blocked ? 'blocked' : 'locked',
+      lockedUntil: blocked ? null : lockedUntil,
+      error: blocked
+        ? 'Password login is turned off for this email after too many wrong passwords. Reset your password by email to open it again.'
+        : 'Too many wrong passwords. Password login is locked for 24 hours. You can reset your password by email now.',
+    },
+    { status: 423 },
+  );
+}
 
 export async function POST(request: NextRequest) {
   try {
@@ -66,6 +80,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Reserve one of the 5 daily tries before the password is checked
+    const attempt = await beginLoginAttempt(parsed.data.email);
+    if (attempt.status === 'unavailable') {
+      return NextResponse.json(
+        { error: 'Authentication service is temporarily unavailable. Please try again in a moment.' },
+        { status: 503 },
+      );
+    }
+    if (attempt.status === 'blocked') return lockedResponse(null, true);
+    if (attempt.status === 'locked') return lockedResponse(attempt.lockedUntil, false);
+
     const supabase = await createServerSupabase();
     const { data, error } = await supabase.auth.signInWithPassword({
       email: parsed.data.email,
@@ -77,6 +102,10 @@ export async function POST(request: NextRequest) {
 
     if (error || !data.user || !data.session) {
       const msg = error?.message ?? '';
+      const wrongPassword =
+        error?.code === 'invalid_credentials' || /invalid login credentials/i.test(msg);
+      // Only a wrong password uses up a try; give it back for anything else.
+      if (!wrongPassword) await cancelLoginAttempt(parsed.data.email);
       if (/captcha/i.test(msg)) {
         return NextResponse.json(
           { error: 'Security verification failed. Please complete the check and try again.' },
@@ -95,8 +124,24 @@ export async function POST(request: NextRequest) {
           { status: 429 },
         );
       }
-      return NextResponse.json({ error: 'Invalid email or password.' }, { status: 401 });
+      if (!wrongPassword) {
+        return NextResponse.json(
+          { error: 'Could not log in right now. Please try again in a moment.' },
+          { status: 503 },
+        );
+      }
+      if (attempt.triesLeft <= 0) return lockedResponse(attempt.lockedUntil, attempt.blocks);
+      return NextResponse.json(
+        {
+          error: `Invalid email or password. ${attempt.triesLeft} ${attempt.triesLeft === 1 ? 'try' : 'tries'} left before password login is locked for 24 hours.`,
+          triesLeft: attempt.triesLeft,
+        },
+        { status: 401 },
+      );
     }
+
+    // Correct password: forget all earlier wrong tries and locks
+    await clearLoginLockout(parsed.data.email);
 
     const admin = createAdminClient();
     const nowIso = new Date().toISOString();

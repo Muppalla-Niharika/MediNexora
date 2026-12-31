@@ -12,6 +12,7 @@ import {
   executeResumableRecoveryOperation,
   RECOVERY_OP_COOKIE,
 } from '@/lib/security/recovery-ops';
+import { clearLoginLockout } from '@/lib/security/login-lockout';
 
 const RECOVERY_TOKEN_COOKIE = 'mnx_recovery_token';
 
@@ -328,6 +329,8 @@ export async function POST(request: NextRequest) {
     if (error) {
       return NextResponse.json({ error: 'Could not update your password.' }, { status: 400 });
     }
+    // A completed reset opens password login again
+    if (user.email) await clearLoginLockout(user.email);
 
     cookieStore.set(RECOVERY_TOKEN_COOKIE, '', { maxAge: 0, path: '/' });
 

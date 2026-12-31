@@ -16,6 +16,7 @@ function LoginForm() {
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [lock, setLock] = useState<{ blocked: boolean; lockedUntil: string | null } | null>(null);
 
   // F4 / F7: Second-step TOTP or recovery code challenge
   const [mfaStep, setMfaStep] = useState(false);
@@ -58,6 +59,12 @@ function LoginForm() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data.status === 'locked' || data.status === 'blocked') {
+          setPassword('');
+          setTurnstileToken('');
+          setLock({ blocked: data.status === 'blocked', lockedUntil: data.lockedUntil ?? null });
+          return;
+        }
         setError(data.error || 'Could not log in right now. Please try again.');
         setTurnstileReset((n) => n + 1);
         return;
@@ -125,6 +132,61 @@ function LoginForm() {
     } finally {
       setLoading(false);
     }
+  }
+
+  if (lock) {
+    const opensAt = lock.lockedUntil
+      ? new Date(lock.lockedUntil).toLocaleString('en-IN', {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+      : '';
+    return (
+      <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
+        <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">
+          {lock.blocked ? 'Password login is turned off' : 'Password login is locked'}
+        </h1>
+        <div role="alert" className="mt-4 space-y-2 text-base leading-relaxed text-[#334e68]">
+          <p>There were too many wrong passwords for this email.</p>
+          {lock.blocked ? (
+            <p>Reset your password by email to open password login again.</p>
+          ) : (
+            <p>
+              Reset your password by email to log in now
+              {opensAt ? (
+                <>
+                  , or try again after <strong>{opensAt}</strong>
+                </>
+              ) : null}
+              .
+            </p>
+          )}
+          <p>Devices that are already signed in still work.</p>
+        </div>
+        <Link href="/forgot-password" className="mnx-btn-primary mt-6 w-full text-base">
+          Reset password by email
+        </Link>
+        <button
+          type="button"
+          onClick={() => {
+            setLock(null);
+            setError('');
+          }}
+          className="mt-4 w-full text-center text-sm font-semibold text-teal-800 hover:underline"
+        >
+          Use a different email
+        </button>
+        <p className="mt-6 text-center text-sm text-[#486581]">
+          Medical emergency?{' '}
+          <Link href="/emergency" className="font-semibold text-red-700 hover:underline">
+            Open emergency numbers
+          </Link>
+        </p>
+      </div>
+    );
   }
 
   if (lowCodesWarning) {

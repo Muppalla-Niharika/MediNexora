@@ -37,7 +37,8 @@ export default async function PrivacyPage() {
           </p>
           <p className="text-sm leading-relaxed">
             We also keep technical details needed for security: your IP address, held for about one
-            day to limit repeated attempts; a log of account activity such as logins and shares; and
+            day to limit repeated attempts; a scrambled (hashed) form of the email used in failed logins,
+            to lock password login after too many wrong passwords; a log of account activity such as logins and shares; and
             basic device details when someone opens a link you shared.
           </p>
         </section>

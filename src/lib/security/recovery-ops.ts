@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logAuditEvent } from './audit';
+import { clearLoginLockout } from './login-lockout';
 
 export const RECOVERY_OP_COOKIE = 'mnx_recovery_op';
 
@@ -104,7 +105,7 @@ export async function executeResumableRecoveryOperation(
         error: 'Please enter your new password to resume recovery.',
       };
     }
-    const { error: pwErr } = await admin.auth.admin.updateUserById(op.user_id, {
+    const { data: updated, error: pwErr } = await admin.auth.admin.updateUserById(op.user_id, {
       password: options.newPassword,
     });
     if (pwErr) {
@@ -120,6 +121,8 @@ export async function executeResumableRecoveryOperation(
         error: 'Could not update your password right now. You can retry without using another code.',
       };
     }
+    // A completed reset opens password login again
+    if (updated?.user?.email) await clearLoginLockout(updated.user.email);
     const { error: markErr } = await admin
       .from('recovery_operations')
       .update({ password_changed_at: nowIso, last_error: null })

@@ -233,7 +233,7 @@ function makeFakeAdmin() {
             mockState.failNextPwUpdate = false;
             return { error: { message: 'transient pw error' } };
           }
-          return { error: null };
+          return { data: { user: mockState.user }, error: null };
         },
         mfa: {
           listFactors: async () => ({ data: { factors: mockState.factors }, error: null }),
@@ -250,6 +250,13 @@ function makeFakeAdmin() {
       },
     },
     rpc: async (name, args) => {
+      if (name === 'begin_login_attempt') {
+        return { data: { status: 'allowed', tries_left: 4, locked_until: null, blocks: false }, error: null };
+      }
+      if (name === 'cancel_login_attempt' || name === 'clear_login_lockout') {
+        mockState.lockoutCalls = [...(mockState.lockoutCalls ?? []), [name, args.p_email_key]];
+        return { data: null, error: null };
+      }
       if (name === 'start_recovery_operation') {
         const opId = 'op-' + (mockState.recoveryOps.size + 1);
         const code = [...mockState.recoveryCodes.values()].find((c) => c.id === args.p_recovery_code_id && !c.used_at);
@@ -559,6 +566,14 @@ async function run() {
   });
 
   // 6. F8 unsigned cookie rejected & F9 share PIN reset
+  await test('A completed recovery reset opens a locked password login', async () => {
+    const clears = (mockState.lockoutCalls ?? []).filter(([fn]) => fn === 'clear_login_lockout');
+    const key = cryptoMod.hashToken(`login:${mockState.user.email.toLowerCase()}`);
+    // One clear per correct login in the F4 test (2), then at least one from the recovery reset
+    assert.ok(clears.length >= 3, `expected a clear after the reset, saw ${clears.length}`);
+    assert.ok(clears.every(([, k]) => k === key));
+  });
+
   await test('F8 & F9: unsigned legacy cookie rejected and share PIN resets on valid PIN', async () => {
     mockState.cookies.clear();
     mockState.cookies.set('mnx_recovery_ok', '1');
