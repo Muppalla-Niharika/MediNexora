@@ -37,6 +37,7 @@ import {
 } from '@/lib/domain/adherence';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { formLabel, type FormLabelKey } from '@/lib/i18n/form-labels';
 
 interface MedicineRow {
   id: string;
@@ -132,7 +133,8 @@ export function MedicinesClient({
   escalationEvents?: EscalationEventRow[];
 }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const label = (key: FormLabelKey) => formLabel(locale, key);
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -479,19 +481,19 @@ export function MedicinesClient({
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="med-name" className="block text-sm font-medium text-[#334e68]">Medicine name *</label>
+              <label htmlFor="med-name" className="block text-sm font-medium text-[#334e68]">{label('medicineName')} *</label>
               <input id="med-name" required value={name} onChange={(e) => setName(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label htmlFor="med-dosage" className="block text-sm font-medium text-[#334e68]">Prescribed dosage *</label>
+              <label htmlFor="med-dosage" className="block text-sm font-medium text-[#334e68]">{label('dosage')} *</label>
               <input id="med-dosage" required value={dosage} onChange={(e) => setDosage(e.target.value)} placeholder="As prescribed (e.g., 1 tablet)" className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label htmlFor="med-start" className="block text-sm font-medium text-[#334e68]">Start date *</label>
+              <label htmlFor="med-start" className="block text-sm font-medium text-[#334e68]">{label('startDate')} *</label>
               <input id="med-start" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
-              <label htmlFor="med-end" className="block text-sm font-medium text-[#334e68]">End date (optional)</label>
+              <label htmlFor="med-end" className="block text-sm font-medium text-[#334e68]">{label('endDate')} ({t('common.optional')})</label>
               <input id="med-end" type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className="mt-1 w-full rounded-xl border border-[#d9d2c5] px-3.5 py-2.5" />
             </div>
             <div>
@@ -516,7 +518,7 @@ export function MedicinesClient({
             </p>
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
               <div>
-                <label htmlFor="med-qty" className="block text-xs font-medium text-[#486581]">How many do you have now?</label>
+                <label htmlFor="med-qty" className="block text-xs font-medium text-[#486581]">{label('haveNow')}</label>
                 <input
                   id="med-qty"
                   type="number"
@@ -544,7 +546,7 @@ export function MedicinesClient({
                 </select>
               </div>
               <div>
-                <label htmlFor="med-dose-qty" className="block text-xs font-medium text-[#486581]">How many each time?</label>
+                <label htmlFor="med-dose-qty" className="block text-xs font-medium text-[#486581]">{label('eachTime')}</label>
                 <input
                   id="med-dose-qty"
                   type="number"
@@ -564,7 +566,7 @@ export function MedicinesClient({
                   step="any"
                   value={refillThreshold}
                   onChange={(e) => setRefillThreshold(e.target.value)}
-                  placeholder="Optional"
+                  placeholder={t('common.optional')}
                   className="mt-1 w-full rounded-xl border border-[#d9d2c5] bg-white px-3 py-2 text-sm"
                 />
               </div>
@@ -590,7 +592,7 @@ export function MedicinesClient({
 
           <div>
             <div className="flex items-center justify-between">
-              <label className="text-sm font-medium text-[#334e68]">Days of the week *</label>
+              <label className="text-sm font-medium text-[#334e68]">{label('daysOfWeek')} *</label>
               <button type="button" onClick={() => setDaysOfWeek([0, 1, 2, 3, 4, 5, 6])} className="text-xs font-semibold text-teal-800 hover:underline">
                 Select all 7 days
               </button>
@@ -614,11 +616,11 @@ export function MedicinesClient({
           </div>
 
           <div>
-            <label htmlFor="med-time" className="block text-sm font-medium text-[#334e68]">Reminder times *</label>
+            <label htmlFor="med-time" className="block text-sm font-medium text-[#334e68]">{label('reminderTimes')} *</label>
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <input id="med-time" type="time" value={timeInput} onChange={(e) => setTimeInput(e.target.value)} className="rounded-xl border border-[#d9d2c5] px-3 py-2 text-sm" />
               <button type="button" onClick={addTime} className="rounded-xl border border-teal-300 bg-[#eefaf7] px-3 py-2 text-sm font-semibold text-teal-900">
-                Add time
+                {label('addTime')}
               </button>
               {timesOfDay.map((t) => (
                 <span key={t} className="inline-flex items-center gap-1 rounded-full bg-[#f1ede6] px-3 py-1 text-sm font-medium text-[#102a43]">
@@ -635,10 +637,10 @@ export function MedicinesClient({
 
           <div className="flex gap-2">
             <button type="submit" className="rounded-xl bg-[#102a43] px-5 py-2.5 text-sm font-semibold text-white">
-              {editId ? 'Update reminder' : 'Save reminder'}
+              {label('saveReminder')}
             </button>
             <button type="button" onClick={resetForm} className="rounded-xl border border-[#d9d2c5] px-4 py-2.5 text-sm">
-              Cancel
+              {t('common.cancel')}
             </button>
           </div>
         </form>
@@ -718,7 +720,7 @@ export function MedicinesClient({
                     <p className="mt-1 text-xs text-[#486581]">
                       Times: <strong>{m.times_of_day.join(', ')}</strong> · Days:{' '}
                       {m.days_of_week.length === 7
-                        ? 'Every day'
+                        ? label('everyDay')
                         : m.days_of_week.map((d) => DAY_LABELS[d]).join(', ')}
                     </p>
                     <p className="mt-0.5 text-xs text-[#486581]">
@@ -779,7 +781,7 @@ export function MedicinesClient({
 
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => startEdit(m)} className="rounded-lg border border-[#d9d2c5] px-2.5 py-1.5 text-xs font-medium">
-                      Edit
+                      {t('common.edit')}
                     </button>
                     {m.status === 'active' ? (
                       <button type="button" onClick={async () => { await setMedicineStatusAction(m.id, 'paused'); router.refresh(); }} className="inline-flex items-center gap-1 rounded-lg border border-[#d9d2c5] px-2.5 py-1.5 text-xs">
@@ -861,14 +863,14 @@ export function MedicinesClient({
                                   onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'skipped')}
                                   className="rounded-lg border border-[#d9d2c5] bg-white px-2 py-1 text-xs font-medium text-[#334e68]"
                                 >
-                                  Skip
+                                  {label('skip')}
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleLogDose(m.id, slot.scheduledForIso, 'missed')}
                                   className="rounded-lg border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-900"
                                 >
-                                  Missed
+                                  {t('common.missed')}
                                 </button>
                               </div>
                             </div>
@@ -978,7 +980,7 @@ export function MedicinesClient({
                       }}
                       className="text-[11px] font-semibold text-[#b42318] hover:underline"
                     >
-                      Cancel
+                      {t('common.cancel')}
                     </button>
                   )}
                 </div>

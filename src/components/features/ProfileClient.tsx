@@ -276,11 +276,11 @@ export function ProfileClient({
                 <input id="dep-name" required value={depName} onChange={(e) => setDepName(e.target.value)} className="mnx-input mt-1 text-sm" />
               </div>
               <div>
-                <label htmlFor="dep-dob" className="mnx-label text-xs">Date of birth *</label>
+                <label htmlFor="dep-dob" className="mnx-label text-xs">{t('profile.dateOfBirth')} *</label>
                 <input id="dep-dob" required type="date" value={depDob} onChange={(e) => setDepDob(e.target.value)} className="mnx-input mt-1 text-sm" />
               </div>
               <div>
-                <label htmlFor="dep-gender" className="mnx-label text-xs">Gender</label>
+                <label htmlFor="dep-gender" className="mnx-label text-xs">{t('profile.gender')}</label>
                 <select id="dep-gender" value={depGender} onChange={(e) => setDepGender(e.target.value)} className="mnx-input mt-1 text-sm">
                   <option value="female">Female</option>
                   <option value="male">Male</option>
@@ -289,7 +289,7 @@ export function ProfileClient({
                 </select>
               </div>
               <div>
-                <label htmlFor="dep-blood" className="mnx-label text-xs">Blood group</label>
+                <label htmlFor="dep-blood" className="mnx-label text-xs">{t('profile.bloodGroup')}</label>
                 <select id="dep-blood" value={depBlood} onChange={(e) => setDepBlood(e.target.value)} className="mnx-input mt-1 text-sm">
                   {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'].map((bg) => (
                     <option key={bg} value={bg}>{bg === 'unknown' ? 'Blood group unknown' : bg}</option>
@@ -297,7 +297,7 @@ export function ProfileClient({
                 </select>
               </div>
               <div>
-                <label htmlFor="dep-rel" className="mnx-label text-xs">Relationship</label>
+                <label htmlFor="dep-rel" className="mnx-label text-xs">{t('profile.relationship')}</label>
                 <input id="dep-rel" value={depRel} onChange={(e) => setDepRel(e.target.value)} placeholder="Son, Daughter, Ward..." className="mnx-input mt-1 text-sm" />
               </div>
               <div>
@@ -324,7 +324,7 @@ export function ProfileClient({
             )}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="mnx-btn-primary">Create child profile</button>
-              <button type="button" onClick={() => setShowDepForm(false)} className="mnx-btn-secondary">Cancel</button>
+              <button type="button" onClick={() => setShowDepForm(false)} className="mnx-btn-secondary">{t('common.cancel')}</button>
             </div>
           </form>
         )}
@@ -342,15 +342,15 @@ export function ProfileClient({
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label htmlFor="pf-name" className="mnx-label">Full name *</label>
+            <label htmlFor="pf-name" className="mnx-label">{t('profile.fullName')} *</label>
             <input id="pf-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div>
-            <label htmlFor="pf-dob" className="mnx-label">Date of birth *</label>
+            <label htmlFor="pf-dob" className="mnx-label">{t('profile.dateOfBirth')} *</label>
             <input id="pf-dob" required type="date" value={dob} onChange={(e) => setDob(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div>
-            <label htmlFor="pf-gender" className="mnx-label">Gender</label>
+            <label htmlFor="pf-gender" className="mnx-label">{t('profile.gender')}</label>
             <select id="pf-gender" value={gender} onChange={(e) => setGender(e.target.value)} className="mnx-input mt-1">
               <option value="female">Female</option>
               <option value="male">Male</option>
@@ -360,7 +360,7 @@ export function ProfileClient({
             </select>
           </div>
           <div>
-            <label htmlFor="pf-blood" className="mnx-label">Blood group</label>
+            <label htmlFor="pf-blood" className="mnx-label">{t('profile.bloodGroup')}</label>
             <select id="pf-blood" value={bloodGroup} onChange={(e) => setBloodGroup(e.target.value)} className="mnx-input mt-1">
               {['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'unknown'].map((bg) => (
                 <option key={bg} value={bg}>{bg === 'unknown' ? 'Unknown' : bg}</option>
@@ -368,7 +368,7 @@ export function ProfileClient({
             </select>
           </div>
           <div>
-            <label htmlFor="pf-phone" className="mnx-label">Phone number</label>
+            <label htmlFor="pf-phone" className="mnx-label">{t('profile.phone')}</label>
             <input id="pf-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div className="sm:col-span-2">
@@ -390,15 +390,15 @@ export function ProfileClient({
         <h2 className="text-lg font-semibold text-[#102a43]">{t('profile.emergencyContact')} ({activeProfile.full_name})</h2>
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label htmlFor="ec-name" className="mnx-label">Full name *</label>
+            <label htmlFor="ec-name" className="mnx-label">{t('profile.fullName')} *</label>
             <input id="ec-name" required value={ecName} onChange={(e) => setEcName(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div>
-            <label htmlFor="ec-phone" className="mnx-label">Phone number *</label>
+            <label htmlFor="ec-phone" className="mnx-label">{t('profile.phone')} *</label>
             <input id="ec-phone" required type="tel" value={ecPhone} onChange={(e) => setEcPhone(e.target.value)} className="mnx-input mt-1" />
           </div>
           <div>
-            <label htmlFor="ec-rel" className="mnx-label">Relationship *</label>
+            <label htmlFor="ec-rel" className="mnx-label">{t('profile.relationship')} *</label>
             <select id="ec-rel" value={ecRel} onChange={(e) => setEcRel(e.target.value)} className="mnx-input mt-1">
               {['Father', 'Mother', 'Brother', 'Sister', 'Spouse', 'Friend', 'Other'].map((r) => (
                 <option key={r} value={r}>{r}</option>
@@ -464,7 +464,7 @@ export function ProfileClient({
                     }}
                     className="rounded-lg px-2 py-1 text-xs font-semibold text-teal-800 hover:bg-[#eefaf7]"
                   >
-                    Edit
+                    {t('common.edit')}
                   </button>
                   <button
                     type="button"

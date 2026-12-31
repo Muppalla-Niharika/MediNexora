@@ -12,6 +12,7 @@ import {
 import { countWords, MAX_EXPERIENCE_NOTE_WORDS } from '@/lib/domain/adherence';
 import { ConfirmDialog, PageHeader } from '@/components/ui/primitives';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { formLabel, type FormLabelKey } from '@/lib/i18n/form-labels';
 
 interface ApptRow {
   id: string;
@@ -46,7 +47,8 @@ export function AppointmentsClient({
   defaultAllergiesText: string;
 }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const label = (key: FormLabelKey) => formLabel(locale, key);
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [hospitalName, setHospitalName] = useState('');
@@ -170,27 +172,27 @@ export function AppointmentsClient({
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label htmlFor="ap-hosp" className="mnx-label text-xs">Hospital name *</label>
+              <label htmlFor="ap-hosp" className="mnx-label text-xs">{label('hospitalName')} *</label>
               <input id="ap-hosp" required placeholder="Hospital or clinic name" value={hospitalName} onChange={(e) => setHospitalName(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label htmlFor="ap-doc" className="mnx-label text-xs">Doctor name (optional)</label>
+              <label htmlFor="ap-doc" className="mnx-label text-xs">{label('doctorName')} ({t('common.optional')})</label>
               <input id="ap-doc" placeholder="e.g., Dr. Sharma" value={doctorName} onChange={(e) => setDoctorName(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label htmlFor="ap-dept" className="mnx-label text-xs">Department (optional)</label>
+              <label htmlFor="ap-dept" className="mnx-label text-xs">{label('department')} ({t('common.optional')})</label>
               <input id="ap-dept" placeholder="e.g., Neurology, Dental" value={department} onChange={(e) => setDepartment(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label htmlFor="ap-reason" className="mnx-label text-xs">Reason for appointment *</label>
+              <label htmlFor="ap-reason" className="mnx-label text-xs">{label('reason')} *</label>
               <input id="ap-reason" required placeholder="Follow-up, consultation..." value={reason} onChange={(e) => setReason(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label htmlFor="ap-date" className="mnx-label text-xs">Date *</label>
+              <label htmlFor="ap-date" className="mnx-label text-xs">{label('date')} *</label>
               <input id="ap-date" type="date" required value={appointmentDate} onChange={(e) => setAppointmentDate(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
-              <label htmlFor="ap-time" className="mnx-label text-xs">Time *</label>
+              <label htmlFor="ap-time" className="mnx-label text-xs">{label('time')} *</label>
               <input id="ap-time" type="time" required value={appointmentTime} onChange={(e) => setAppointmentTime(e.target.value)} className="mnx-input mt-1" />
             </div>
             <div>
@@ -223,7 +225,7 @@ export function AppointmentsClient({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <label htmlFor="experience-notes" className="flex items-center gap-1.5 text-sm font-semibold text-[#102a43]">
                   <Lock className="h-4 w-4 text-teal-800" aria-hidden="true" />
-                  Personal Experience Notes (Private)
+                  {t('appointments.experienceNotes')}
                 </label>
                 <span className={`text-xs font-semibold ${experienceOverLimit ? 'text-[#b42318]' : 'text-[#486581]'}`}>
                   {experienceWordCount} / {MAX_EXPERIENCE_NOTE_WORDS} words
@@ -249,8 +251,8 @@ export function AppointmentsClient({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="submit" className="mnx-btn-primary">Save appointment</button>
-            <button type="button" onClick={resetForm} className="mnx-btn-secondary">Cancel</button>
+            <button type="submit" className="mnx-btn-primary">{label('saveAppointment')}</button>
+            <button type="button" onClick={resetForm} className="mnx-btn-secondary">{t('common.cancel')}</button>
           </div>
         </form>
       )}

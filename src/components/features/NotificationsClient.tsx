@@ -10,6 +10,7 @@ import {
 import { LIFESTYLE_CATEGORIES } from '@/lib/domain/lifestyle-messages';
 import { PageHeader } from '@/components/ui/primitives';
 import { useI18n } from '@/components/i18n/I18nProvider';
+import { formLabel, type FormLabelKey } from '@/lib/i18n/form-labels';
 
 interface Prefs {
   push_enabled: boolean;
@@ -73,7 +74,8 @@ export function NotificationsClient({
   timeZone?: string;
 }) {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const label = (key: FormLabelKey) => formLabel(locale, key);
   const [p, setP] = useState<Prefs>(initialPrefs);
   const [savedPrefs, setSavedPrefs] = useState<Prefs>(initialPrefs);
   const unsaved = (Object.keys(p) as (keyof Prefs)[]).some((key) => p[key] !== savedPrefs[key]);
@@ -249,7 +251,7 @@ export function NotificationsClient({
             {pushSubscribed ? (
               <>
                 <button type="button" onClick={sendTestPush} className="inline-flex items-center gap-1.5 rounded-xl bg-teal-700 px-4 py-2 text-sm font-semibold text-white">
-                  <Bell className="h-4 w-4" /> Send test alert
+                  <Bell className="h-4 w-4" /> {label('sendTest')}
                 </button>
                 <button type="button" onClick={disablePush} className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium">
                   <BellOff className="h-4 w-4" /> {t('notifications.disablePush')}
@@ -419,11 +421,11 @@ export function NotificationsClient({
               <button type="submit" disabled={busy} className="mnx-btn-primary px-6">
                 {busy ? t('common.working') : t('notifications.savePrefs')}
               </button>
-              {!busy && <span className="text-sm font-medium text-amber-900">You have changes that are not saved yet.</span>}
+              {!busy && <span className="text-sm font-medium text-amber-900">{label('unsaved')}</span>}
             </>
           ) : (
             <span className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-teal-300 bg-[#eefaf7] px-6 text-sm font-semibold text-teal-900">
-              <Check className="h-4 w-4" aria-hidden="true" /> Saved
+              <Check className="h-4 w-4" aria-hidden="true" /> {label('saved')}
             </span>
           )}
         </div>
