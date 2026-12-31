@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { AlertPopup } from '@/components/layout/AlertPopup';
 import { BackButton } from '@/components/layout/BackButton';
+import { ReminderPrompt } from '@/components/layout/ReminderPrompt';
 import { BrandLogo, ServiceWorkerRegistrar } from '@/components/ui/primitives';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
@@ -86,11 +87,13 @@ export function AppShell({
   profiles,
   activeProfile,
   unreadCount,
+  remindersOn,
 }: {
   children: React.ReactNode;
   profiles: ShellProfile[];
   activeProfile: ShellProfile | null;
   unreadCount: number;
+  remindersOn: boolean;
 }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -305,6 +308,7 @@ export function AppShell({
           className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 pb-24 lg:px-8 lg:pb-10"
         >
           <BackButton />
+          <ReminderPrompt remindersOn={remindersOn} />
           {children}
         </main>
       </div>

@@ -9,6 +9,7 @@ import {
 } from '@/lib/actions/notifications';
 import { LIFESTYLE_CATEGORIES } from '@/lib/domain/lifestyle-messages';
 import { PageHeader } from '@/components/ui/primitives';
+import { turnOnReminders } from '@/lib/push/turn-on';
 import { useI18n } from '@/components/i18n/I18nProvider';
 import { formLabel, type FormLabelKey } from '@/lib/i18n/form-labels';
 
@@ -44,16 +45,6 @@ interface InboxItem {
   created_at: string;
 }
 
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = atob(base64);
-  const buffer = new ArrayBuffer(rawData.length);
-  const arr = new Uint8Array(buffer);
-  for (let i = 0; i < rawData.length; i++) arr[i] = rawData.charCodeAt(i);
-  return arr;
-}
-
 interface JobHealth {
   job_name: string;
   status: string;
@@ -87,45 +78,15 @@ export function NotificationsClient({
   async function enablePush() {
     setErr('');
     setMsg('');
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
-      setErr('This browser does not support Web Push notifications.');
-      return;
-    }
-    const vapidKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-    if (!vapidKey) {
-      setErr('Web Push VAPID public key is not configured on the server yet.');
-      return;
-    }
-    const permission = await Notification.requestPermission();
-    if (permission !== 'granted') {
-      setErr('Notification permission was denied. You can allow it anytime in your browser settings.');
-      return;
-    }
-    const reg = await navigator.serviceWorker.ready;
-    // Always start with a fresh registration: an old one can be dead without any error.
-    let sub: PushSubscription;
-    try {
-      await (await reg.pushManager.getSubscription())?.unsubscribe();
-      sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(vapidKey),
-      });
-    } catch {
-      setErr('This browser could not connect to its notification service. Check your internet connection and try again.');
-      return;
-    }
-    const res = await fetch('/api/push/subscribe', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(sub.toJSON()),
-    });
-    if (!res.ok) {
-      setErr('Could not save push subscription.');
+    const problem = await turnOnReminders();
+    if (problem) {
+      setErr(problem);
       return;
     }
     setPushSubscribed(true);
-    setMsg('Web Push notifications enabled on this device.');
     router.refresh();
+    // Prove it works on this device straight away.
+    await sendTestPush();
   }
 
   async function disablePush() {

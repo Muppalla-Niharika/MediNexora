@@ -15,7 +15,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   }
 
   const admin = createAdminClient();
-  const [{ data: account }, { data: profileRows }, { count: unreadCount }] = await Promise.all([
+  const [{ data: account }, { data: profileRows }, { count: unreadCount }, { count: pushCount }] = await Promise.all([
     admin
       .from('accounts')
       .select('active_profile_id, onboarding_completed_at, preferred_language')
@@ -32,6 +32,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       .select('id', { count: 'exact', head: true })
       .eq('user_id', auth.userId)
       .is('read_at', null),
+    admin
+      .from('push_subscriptions')
+      .select('id', { count: 'exact', head: true })
+      .eq('user_id', auth.userId)
+      .eq('device_session_id', auth.deviceSessionId)
+      .eq('is_active', true),
   ]);
 
   if (!account?.onboarding_completed_at || !profileRows || profileRows.length === 0) {
@@ -54,6 +60,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         profiles={profiles}
         activeProfile={activeProfile}
         unreadCount={unreadCount ?? 0}
+        remindersOn={(pushCount ?? 0) > 0}
       >
         {children}
       </AppShell>

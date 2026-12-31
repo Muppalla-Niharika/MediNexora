@@ -153,6 +153,11 @@ export function MedicinesClient({
   const [refillThresholdDays, setRefillThresholdDays] = useState('5');
   const [refillInputMap, setRefillInputMap] = useState<Record<string, string>>({});
   const [snoozeOpenKey, setSnoozeOpenKey] = useState<string | null>(null);
+  const [earlyDose, setEarlyDose] = useState<{
+    medicineId: string;
+    scheduledForIso: string;
+    status: 'taken' | 'missed' | 'skipped';
+  } | null>(null);
   const [deleteMedTarget, setDeleteMedTarget] = useState<MedicineRow | null>(null);
   const [error, setError] = useState('');
   const [msg, setMsg] = useState('');
@@ -316,7 +321,13 @@ export function MedicinesClient({
     scheduledForIso: string,
     status: 'taken' | 'missed' | 'skipped' | 'snoozed',
     snoozeMinutes?: number,
+    confirmedEarly = false,
   ) {
+    // Answering a later dose switches off its reminder, so make sure that is wanted.
+    if (!confirmedEarly && status !== 'snoozed' && new Date(scheduledForIso).getTime() - Date.now() > 60 * 60_000) {
+      setEarlyDose({ medicineId, scheduledForIso, status });
+      return;
+    }
     setError('');
     setMsg('');
     const res = await logDoseAction(profileId, medicineId, status, scheduledForIso, undefined, snoozeMinutes);
@@ -1034,6 +1045,22 @@ export function MedicinesClient({
         )}
       </section>
 
+      <ConfirmDialog
+        open={Boolean(earlyDose)}
+        title="This dose is not due yet"
+        message={
+          earlyDose
+            ? `It is scheduled for ${new Date(earlyDose.scheduledForIso).toLocaleTimeString('en-IN', { timeZone, hour: 'numeric', minute: '2-digit' })}. If you mark it now, you will not get a reminder for it.`
+            : ''
+        }
+        confirmLabel="Mark it now"
+        onCancel={() => setEarlyDose(null)}
+        onConfirm={async () => {
+          const dose = earlyDose;
+          setEarlyDose(null);
+          if (dose) await handleLogDose(dose.medicineId, dose.scheduledForIso, dose.status, undefined, true);
+        }}
+      />
       <ConfirmDialog
         open={Boolean(deleteMedTarget)}
         title="Delete medicine reminder?"
