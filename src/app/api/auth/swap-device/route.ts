@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
+import { rememberBrowserDevice } from '@/lib/security/browser-session';
 import { hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
@@ -127,6 +128,9 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+
+    const newSessionId = (result as { new_session_id?: string }).new_session_id;
+    if (newSessionId) rememberBrowserDevice(cookieStore, newSessionId);
 
     // Clear the pending-swap cookie
     cookieStore.set(PENDING_SWAP_COOKIE, '', { maxAge: 0, path: '/' });

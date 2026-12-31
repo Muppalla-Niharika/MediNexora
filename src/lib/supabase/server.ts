@@ -3,8 +3,6 @@ import { createServerClient, type CookieOptions } from '@supabase/ssr';
 import { cookies } from 'next/headers';
 import { createAdminClient } from './admin';
 
-export const DEVICE_SESSION_COOKIE = 'mnx_device_sid';
-
 export function extractJwtSessionId(accessToken?: string | null): string | null {
   if (!accessToken) return null;
   const parts = accessToken.split('.');

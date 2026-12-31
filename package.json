@@ -22,6 +22,7 @@
     "test:phase2": "node scripts/test-phase2.mjs",
     "test:phase3": "node scripts/test-phase3.mjs",
     "test:phase4-hardening": "node scripts/test-phase4-hardening.mjs",
+    "test:same-browser": "node scripts/test-same-browser-login.mjs",
     "test:boundaries": "node scripts/test-server-client-boundary.mjs",
     "test:rate-limits": "node scripts/test-rate-limits-and-sw.mjs",
     "test:reminders": "node scripts/test-reminders-pg.mjs",

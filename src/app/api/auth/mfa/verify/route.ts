@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { createServerSupabase, extractJwtSessionId, getActiveAuthContext } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
+import { registerBrowserDevice } from '@/lib/security/browser-session';
 import { generateOpaqueToken, hashToken, verifySecret } from '@/lib/security/crypto';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
@@ -157,13 +158,12 @@ export async function POST(request: NextRequest) {
     }
 
     const deviceInfo = parseUserAgent(request.headers.get('user-agent'));
-    const { data: regResult, error: regErr } = await admin.rpc('register_device_session', {
-      p_user_id: user.id,
-      p_auth_session_id: authSessionId,
-      p_device_label: deviceInfo.deviceLabel,
-      p_device_type: deviceInfo.deviceType,
-      p_browser_family: deviceInfo.browserFamily,
-      p_os_family: deviceInfo.osFamily,
+    const { data: regResult, error: regErr } = await registerBrowserDevice({
+      admin,
+      cookieStore,
+      userId: user.id,
+      authSessionId,
+      device: deviceInfo,
     });
 
     if (regErr || !regResult) {

@@ -7,6 +7,7 @@ import { prepareTurnstileForAuth } from '@/lib/security/turnstile';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
 import { beginLoginAttempt, cancelLoginAttempt, clearLoginLockout } from '@/lib/security/login-lockout';
 import { parseUserAgent, PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
+import { registerBrowserDevice } from '@/lib/security/browser-session';
 import { generateOpaqueToken, hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
@@ -203,13 +204,12 @@ export async function POST(request: NextRequest) {
 
     const deviceInfo = parseUserAgent(request.headers.get('user-agent'));
 
-    const { data: regResult, error: regErr } = await admin.rpc('register_device_session', {
-      p_user_id: data.user.id,
-      p_auth_session_id: authSessionId,
-      p_device_label: deviceInfo.deviceLabel,
-      p_device_type: deviceInfo.deviceType,
-      p_browser_family: deviceInfo.browserFamily,
-      p_os_family: deviceInfo.osFamily,
+    const { data: regResult, error: regErr } = await registerBrowserDevice({
+      admin,
+      cookieStore: await cookies(),
+      userId: data.user.id,
+      authSessionId,
+      device: deviceInfo,
     });
 
     if (regErr || !regResult) {
