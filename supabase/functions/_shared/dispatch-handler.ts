@@ -128,6 +128,7 @@ export async function defaultSendUserPush(
   let failed = 0;
   let updateErrors = 0;
   let lastError: string | null = null;
+  let validSubsCount = 0;
   const isCritical = payload.category === 'medicine' || payload.category === 'appointment';
 
   for (const sub of subs) {
@@ -139,6 +140,7 @@ export async function defaultSendUserPush(
       if (disErr) updateErrors += 1;
       continue;
     }
+    validSubsCount += 1;
     try {
       await sendRaw({ endpoint: sub.endpoint, p256dh: sub.p256dh, auth: sub.auth }, payload, isCritical);
       sent += 1;
@@ -161,7 +163,7 @@ export async function defaultSendUserPush(
       }
     }
   }
-  return { sent, failed, readError: false, updateErrors, lastError, hasActiveSubs: true };
+  return { sent, failed, readError: false, updateErrors, lastError, hasActiveSubs: validSubsCount > 0 };
 }
 
 function isObjectNotFoundError(err: unknown): boolean {
@@ -852,26 +854,31 @@ export async function runDispatchJob(
 
         let outageWriteFailed = false;
         for (const missedIso of outage.missedSlots) {
-          const { error: missErr } = await supabase.from('dose_logs').upsert(
-            {
-              owner_user_id: med.owner_user_id,
-              patient_profile_id: med.patient_profile_id,
-              medicine_id: med.id,
-              scheduled_for: missedIso,
-              status: 'unconfirmed',
-              delivery_status: 'outage_missed',
-              delivery_attempts: 0,
-              last_delivery_error: 'Not sent: missed during outage (>4h old)',
-            },
-            { onConflict: 'medicine_id,scheduled_for', ignoreDuplicates: true },
-          );
+          const { data: insertedOutage, error: missErr } = await supabase
+            .from('dose_logs')
+            .upsert(
+              {
+                owner_user_id: med.owner_user_id,
+                patient_profile_id: med.patient_profile_id,
+                medicine_id: med.id,
+                scheduled_for: missedIso,
+                status: 'unconfirmed',
+                delivery_status: 'outage_missed',
+                delivery_attempts: 0,
+                last_delivery_error: 'Not sent: missed during outage (>4h old)',
+              },
+              { onConflict: 'medicine_id,scheduled_for', ignoreDuplicates: true },
+            )
+            .select('id');
           if (missErr) {
             outageWriteFailed = true;
             failureCount += 1;
             errors.push('outage dose_log write failed');
             break;
           }
-          outageMissedCount += 1;
+          if (Array.isArray(insertedOutage) && insertedOutage.length > 0) {
+            outageMissedCount += 1;
+          }
         }
 
         if (outageWriteFailed) {

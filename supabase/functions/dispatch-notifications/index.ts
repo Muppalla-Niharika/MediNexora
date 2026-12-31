@@ -35,7 +35,6 @@ Deno.serve(async (req) => {
 
   const body = await req.json().catch(() => ({ mode: 'dispatch' }));
   const mode = body?.mode === 'purge' ? 'purge' : 'dispatch';
-  const now = new Date();
 
   const result = await runDispatchJob(
     {
@@ -55,7 +54,7 @@ Deno.serve(async (req) => {
               { TTL: isCritical ? 14400 : 1800, urgency: isCritical ? 'high' : 'normal' },
             );
           },
-          now.toISOString(),
+          new Date().toISOString(),
           vapidConfigured,
         ),
     },

@@ -63,6 +63,7 @@ function makePgSupabaseAdapter(pool, hooks = {}) {
   function makeBuilder(table) {
     let op = 'select';
     let selectCols = '*';
+    let selectCalled = false;
     let payload = null;
     let conflictCols = null;
     let ignoreDup = false;
@@ -124,7 +125,7 @@ function makePgSupabaseAdapter(pool, hooks = {}) {
           op === 'upsert' && ignoreDup && conflictCols
             ? `on conflict (${conflictCols}) do nothing`
             : '';
-        const retSql = singleMode ? 'returning *' : '';
+        const retSql = singleMode ? 'returning *' : selectCalled ? `returning ${selectCols}` : '';
         const r = await pool.query(
           `insert into public.${table} (${cols.join(',')}) values (${vals.join(',')}) ${conflictSql} ${retSql}`,
           params,
@@ -153,6 +154,7 @@ function makePgSupabaseAdapter(pool, hooks = {}) {
     const b = {
       select(cols = '*', opts = {}) {
         selectCols = cols;
+        selectCalled = true;
         if (opts.count === 'exact') wantCount = true;
         if (opts.head) headOnly = true;
         return b;
@@ -696,6 +698,85 @@ async function main() {
         assert.equal(res.body.permanentlyFailedItems, 1, 'L6: permanently failed item must be reported');
         assert.equal(res.body.remainingQueueItems, 0);
         assert.equal(res.body.status, 'partial_failure', 'L6: permanent failure must NEVER report succeeded');
+      });
+
+      // Test 13: defaultSendUserPush returns hasActiveSubs: false when all subscriptions are revoked or invalid
+      await test('Revoked or invalid push subscriptions return hasActiveSubs: false', async () => {
+        const revSessionId = 'e0000000-0000-0000-0000-000000000001';
+        const liveSessionId = 'e0000000-0000-0000-0000-000000000002';
+        await pool.query(`
+          insert into public.device_sessions (id, user_id, auth_session_id, device_label, revoked_at, expires_at)
+          values
+            ('${revSessionId}', 'a0000000-0000-0000-0000-000000000001', 'auth-rev-1', 'Old Phone', now() - interval '5 minutes', now() + interval '10 days'),
+            ('${liveSessionId}', 'a0000000-0000-0000-0000-000000000001', 'auth-live-1', 'Laptop', null, now() + interval '10 days');
+          insert into public.push_subscriptions (user_id, device_session_id, endpoint, p256dh, auth, is_active)
+          values
+            ('a0000000-0000-0000-0000-000000000001', '${revSessionId}', 'https://fcm.googleapis.com/fcm/send/revoked-1', 'p256dh-key-1', 'auth-key-1', true),
+            ('a0000000-0000-0000-0000-000000000001', '${liveSessionId}', 'https://evil.example.invalid/push', 'p256dh-key-2', 'auth-key-2', true);
+        `);
+
+        let rawSent = 0;
+        const res = await defaultSendUserPush(
+          makePgSupabaseAdapter(pool),
+          'a0000000-0000-0000-0000-000000000001',
+          { title: 'T', body: 'B', tag: 'tag', url: '/medicines', category: 'medicine' },
+          async () => { rawSent += 1; },
+          new Date().toISOString(),
+          true,
+        );
+        assert.equal(rawSent, 0, 'Must not send to revoked session or disallowed endpoint');
+        assert.equal(res.hasActiveSubs, false, 'Must report hasActiveSubs: false when every sub is revoked/invalid');
+        assert.equal(res.sent, 0);
+        assert.equal(res.failed, 0);
+      });
+
+      // Test 14: dispatch-notifications wrapper uses current time (not request start time) for device session expiry check
+      await test('dispatch-notifications passes current time (not captured start time) to defaultSendUserPush', async () => {
+        const idxSrc = fs.readFileSync(path.join(REPO_ROOT, 'supabase/functions/dispatch-notifications/index.ts'), 'utf8');
+        assert.equal(
+          /\bconst\s+now\s*=\s*new\s+Date\s*\(\)/.test(idxSrc),
+          false,
+          'index.ts must not capture a single request-start now timestamp',
+        );
+        assert.equal(
+          /defaultSendUserPush\([\s\S]*?new\s+Date\(\)\.toISOString\(\)/.test(idxSrc),
+          true,
+          'index.ts must pass new Date().toISOString() per push call',
+        );
+      });
+
+      // Test 15: outageMissedCount counts ONLY newly inserted outage_missed rows (skips existing duplicates)
+      await test('Outage > 4h: outageMissedCount counts only newly inserted rows', async () => {
+        const medId = 'c0000000-0000-0000-0000-000000000015';
+        const slot1 = fromZonedTime('2026-12-23T08:00:00', 'Asia/Kolkata');
+        const slot2 = fromZonedTime('2026-12-24T08:00:00', 'Asia/Kolkata');
+        const fakeNow = fromZonedTime('2026-12-25T10:00:00', 'Asia/Kolkata');
+        await pool.query(
+          `insert into public.medicines (id, owner_user_id, patient_profile_id, name, dosage, times_of_day, days_of_week, start_date, status, next_run_at)
+           values ($1, 'a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', 'Outage Dup Med', '1 tab', array['08:00'], array[0,1,2,3,4,5,6]::smallint[], '2026-01-01', 'active', $2);`,
+          [medId, slot1.toISOString()],
+        );
+        // Pre-insert slot1 as already recorded (Taken)
+        await pool.query(
+          `insert into public.dose_logs (owner_user_id, patient_profile_id, medicine_id, scheduled_for, status, delivery_status, responded_at)
+           values ('a0000000-0000-0000-0000-000000000001', 'b0000000-0000-0000-0000-000000000001', $1, $2, 'taken', 'in_app_only', now())`,
+          [medId, slot1.toISOString()],
+        );
+        const res = await runDispatchJob(
+          {
+            supabase: makePgSupabaseAdapter(pool),
+            zonedToUtc: (localIso, tz) => fromZonedTime(localIso, tz),
+            now: () => fakeNow,
+            sendUserPush: async () => ({ sent: 0, failed: 0, readError: false, updateErrors: 0, lastError: null, hasActiveSubs: false }),
+          },
+          'dispatch',
+        );
+        assert.equal(res.body.outageMissedCount, 1, 'Only slot2 was inserted; existing slot1 must not be counted');
+        const rows = (await pool.query(`select scheduled_for, status, delivery_status from public.dose_logs where medicine_id = $1 order by scheduled_for asc`, [medId])).rows;
+        assert.equal(rows.length, 2);
+        assert.equal(rows[0].status, 'taken', 'Existing taken row must remain untouched');
+        assert.equal(new Date(rows[1].scheduled_for).toISOString(), slot2.toISOString());
+        assert.equal(rows[1].delivery_status, 'outage_missed');
       });
     } finally {
       await pool.end();
