@@ -10,7 +10,7 @@ import { useI18n } from '@/components/i18n/I18nProvider';
 function LoginForm() {
   const router = useRouter();
   const params = useSearchParams();
-  const { t } = useI18n();
+  const { t, tx, txMessage } = useI18n();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -151,27 +151,14 @@ function LoginForm() {
     return (
       <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
         <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">
-          {lock.blocked ? 'Password login is turned off' : 'Password login is locked'}
+          {tx('Password login is locked')}
         </h1>
         <div role="alert" className="mt-4 space-y-2 text-base leading-relaxed text-[#334e68]">
-          <p>There were too many wrong passwords for this email.</p>
-          {lock.blocked ? (
-            <p>Reset your password by email to open password login again.</p>
-          ) : (
-            <p>
-              Reset your password by email to log in now
-              {opensAt ? (
-                <>
-                  , or try again after <strong>{opensAt}</strong>
-                </>
-              ) : null}
-              .
-            </p>
-          )}
-          <p>Devices that are already signed in still work.</p>
+          <p>{tx('There were too many wrong passwords for this email. Reset your password by email to log in again.')}</p>
+          {!lock.blocked && opensAt && <p>{tx('You can try again after: {time}', { time: opensAt })}</p>}
         </div>
         <Link href="/forgot-password" className="mnx-btn-primary mt-6 w-full text-base">
-          Reset password by email
+          {tx('Reset password by email')}
         </Link>
         <button
           type="button"
@@ -181,7 +168,7 @@ function LoginForm() {
           }}
           className="mt-4 w-full text-center text-sm font-semibold text-teal-800 hover:underline"
         >
-          Use a different email
+          {tx('Use a different email')}
         </button>
         <p className="mt-6 text-center text-sm text-[#486581]">
           Medical emergency?{' '}
@@ -242,7 +229,7 @@ function LoginForm() {
 
         {error && (
           <div className="mt-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-            {error}
+            {txMessage(error)}
           </div>
         )}
 
@@ -307,28 +294,27 @@ function LoginForm() {
 
       {notice && (
         <div className="mt-4 rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm text-teal-950">
-          {notice}
+          {txMessage(notice)}
         </div>
       )}
 
       {(error || linkError) && (
         <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
-          {error || linkError}
+          {txMessage(error || linkError)}
         </div>
       )}
 
       {wrongLogin && (
         <div className="mt-3 rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm leading-relaxed text-[#243b53]">
           <p>
-            <strong>First time here?</strong>{' '}
+            <strong>{tx('First time here?')}</strong>{' '}
             <Link href="/signup" className="font-semibold text-teal-800 underline">
-              Create an account
-            </Link>{' '}
-            first, then open the link we email you.
+              {tx('Create an account first, then open the link we email you.')}
+            </Link>
           </p>
           <p className="mt-1.5">
-            <strong>Already have an account?</strong> Use the password you made for MediNexora, not your
-            Gmail password. Or press Forgot password.
+            <strong>{t('auth.alreadyHaveAccount')}</strong>{' '}
+            {tx('Use the password you made for MediNexora, not your Gmail password. Or press Forgot password.')}
           </p>
         </div>
       )}

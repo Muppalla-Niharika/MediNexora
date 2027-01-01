@@ -6,7 +6,7 @@ import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function ForgotPasswordPage() {
-  const { t } = useI18n();
+  const { t, txMessage } = useI18n();
   const [email, setEmail] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [turnstileReset, setTurnstileReset] = useState(0);
@@ -70,7 +70,7 @@ export default function ForgotPasswordPage() {
       )}
       {error && (
         <div className="mt-4 rounded-xl border border-red-200 bg-[#fef3f2] p-4 text-sm text-[#b42318]">
-          {error}
+          {txMessage(error)}
         </div>
       )}
 

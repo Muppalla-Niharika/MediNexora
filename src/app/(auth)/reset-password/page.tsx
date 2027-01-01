@@ -7,7 +7,7 @@ import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function ResetPasswordPage() {
-  const { t } = useI18n();
+  const { t, txMessage } = useI18n();
   const [currentPassword, setCurrentPassword] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -91,7 +91,7 @@ export default function ResetPasswordPage() {
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {error && (
             <div className="rounded-xl border border-red-200 bg-[#fef3f2] p-4 text-sm text-[#b42318]">
-              {error}
+              {txMessage(error)}
             </div>
           )}
           <div>

@@ -25,6 +25,7 @@ import {
   type MessageDictionary,
   type TranslationKey,
 } from '@/lib/i18n/messages';
+import { translateMessage, translatePhrase, type Phrases } from '@/lib/i18n/phrases/translate';
 
 interface I18nContextValue {
   locale: LocaleCode;
@@ -33,6 +34,10 @@ interface I18nContextValue {
   messages: MessageDictionary;
   switching: boolean;
   t: (key: TranslationKey, vars?: Record<string, string | number>) => string;
+  /** Translates an English sentence from `src/lib/i18n/phrases`. */
+  tx: (english: string, vars?: Record<string, string | number>) => string;
+  /** Translates a message sent by the server. */
+  txMessage: (message: string) => string;
   formatDate: (input: Date | string | number, timeZone?: string, options?: Intl.DateTimeFormatOptions) => string;
   formatDateTime: (input: Date | string | number, timeZone?: string) => string;
   formatNumber: (value: number) => string;
@@ -41,11 +46,15 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue | null>(null);
 
+const NO_PHRASES: Phrases = {};
+
 export function I18nProvider({
   initialLocale,
+  phrases = NO_PHRASES,
   children,
 }: {
   initialLocale?: string | null;
+  phrases?: Phrases;
   children: React.ReactNode;
 }) {
   const router = useRouter();
@@ -105,12 +114,14 @@ export function I18nProvider({
       messages,
       switching,
       t: (key, vars) => translate(messages, key, vars),
+      tx: (english, vars) => translatePhrase(phrases, english, vars),
+      txMessage: (message) => translateMessage(phrases, message),
       formatDate: (input, timeZone, options) => formatLocaleDate(input, locale, timeZone, options),
       formatDateTime: (input, timeZone) => formatLocaleDateTime(input, locale, timeZone),
       formatNumber: (v) => formatLocaleNumber(v, locale),
       setLocale,
     }),
-    [locale, meta, messages, switching, setLocale],
+    [locale, meta, messages, phrases, switching, setLocale],
   );
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
@@ -128,6 +139,8 @@ export function useI18n(): I18nContextValue {
       messages: fallbackMessages,
       switching: false,
       t: (key, vars) => translate(fallbackMessages, key, vars),
+      tx: (english, vars) => translatePhrase(NO_PHRASES, english, vars),
+      txMessage: (message) => message,
       formatDate: (input, timeZone, options) =>
         formatLocaleDate(input, DEFAULT_LOCALE, timeZone, options),
       formatDateTime: (input, timeZone) => formatLocaleDateTime(input, DEFAULT_LOCALE, timeZone),

@@ -19,7 +19,7 @@ function inboxFor(email: string): { name: string; url: string } | null {
 }
 
 export default function SignupPage() {
-  const { t } = useI18n();
+  const { t, tx, txMessage } = useI18n();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -92,11 +92,11 @@ export default function SignupPage() {
       {success ? (
         <div className="mt-6 space-y-4">
           <div role="status" className="rounded-xl border border-teal-200 bg-[#eefaf7] p-4 text-sm leading-relaxed text-teal-950">
-            {success}
+            {txMessage(success)}
           </div>
           {inbox && (
             <a href={inbox.url} target="_blank" rel="noopener noreferrer" className="mnx-btn-primary w-full text-base">
-              Open {inbox.name}
+              {tx('Open {name}', { name: inbox.name })}
             </a>
           )}
           <Link href="/login" className={`${inbox ? 'mnx-btn-secondary' : 'mnx-btn-primary'} w-full text-base`}>
@@ -107,13 +107,13 @@ export default function SignupPage() {
         <form onSubmit={onSubmit} className="mt-6 space-y-4">
           {error && (
             <div className="rounded-xl border border-red-200 bg-[#fef3f2] px-4 py-3 text-sm text-[#b42318]">
-              {error}
+              {txMessage(error)}
             </div>
           )}
 
           <div>
             <label htmlFor="name" className="mnx-label">
-              Your name
+              {tx('Your name')}
             </label>
             <input
               id="name"
@@ -202,8 +202,9 @@ export default function SignupPage() {
               className="mt-0.5 h-4 w-4 rounded accent-teal-700"
             />
             <span>
-              I confirm that I am <strong>18 years of age or older</strong>. Parents/guardians may
-              add separate dependent profiles for children aged 0–17 inside their account.
+              {tx(
+                'I confirm that I am 18 years of age or older. Parents/guardians may add separate dependent profiles for children aged 0–17 inside their account.',
+              )}
             </span>
           </label>
 
@@ -215,16 +216,16 @@ export default function SignupPage() {
               className="mt-0.5 h-4 w-4 rounded accent-teal-700"
             />
             <span>
-              I consent to MediNexora processing my entered health records strictly to operate my
-              private record locker as described in the{' '}
+              {tx(
+                'I consent to MediNexora processing my entered health records strictly to operate my private record locker, as described in these documents:',
+              )}{' '}
               <Link href="/legal/privacy" className="font-semibold text-teal-800 underline">
-                Privacy &amp; Data Protection Notice
-              </Link>{' '}
-              and{' '}
-              <Link href="/legal/terms" className="font-semibold text-teal-800 underline">
-                Terms &amp; Medical Disclaimer
+                {tx('Privacy & Data Protection Notice')}
               </Link>
-              .
+              {', '}
+              <Link href="/legal/terms" className="font-semibold text-teal-800 underline">
+                {tx('Terms & Medical Disclaimer')}
+              </Link>
             </span>
           </label>
 

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { headers } from 'next/headers';
 import { Inter, Lora } from 'next/font/google';
 import { getServerI18n } from '@/lib/i18n/server';
+import { getPhrases } from '@/lib/i18n/phrases';
 import { I18nProvider } from '@/components/i18n/I18nProvider';
 import { ActivityIndicator } from '@/components/layout/ActivityIndicator';
 import './globals.css';
@@ -74,7 +75,7 @@ export default async function RootLayout({
         >
           Skip to main content
         </a>
-        <I18nProvider initialLocale={locale}>
+        <I18nProvider initialLocale={locale} phrases={getPhrases(locale)}>
           <ActivityIndicator />
           {children}
         </I18nProvider>
