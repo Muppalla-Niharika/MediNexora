@@ -9,7 +9,7 @@ import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { logAuditEvent } from '@/lib/security/audit';
 
 const SIGNUP_MESSAGE =
-  'Almost done. If this is a new account, we sent a confirmation link to your email. Check your inbox and spam folder, then open the link in this same browser. Already have an account? Log in or reset your password.';
+  'Almost done. If this is a new account, we sent a confirmation link to your email. Check your inbox and spam folder, then press “Yes, it’s me”. Already have an account? Log in or reset your password.';
 
 export async function POST(request: NextRequest) {
   try {
@@ -57,6 +57,7 @@ export async function POST(request: NextRequest) {
       password: parsed.data.password,
       options: {
         emailRedirectTo: `${appUrl}/api/auth/callback?next=/login?verified=1`,
+        data: { name: parsed.data.name || 'there' },
         ...(captcha.supabaseCaptchaToken ? { captchaToken: captcha.supabaseCaptchaToken } : {}),
       },
     });

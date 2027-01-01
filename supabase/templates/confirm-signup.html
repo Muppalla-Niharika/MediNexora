@@ -1,0 +1,10 @@
+<div style="font-family:Arial,Helvetica,sans-serif;max-width:520px;margin:0 auto;padding:24px;color:#102a43;font-size:16px;line-height:1.55">
+  <h1 style="font-size:22px;margin:0 0 14px">Hi {{ .Data.name }}, is this you?</h1>
+  <p>Someone used this email address ({{ .Email }}) to create a MediNexora account.</p>
+  <p>
+    <a href="https://medinexora.xyz/api/auth/confirm?token_hash={{ .TokenHash }}" style="display:inline-block;margin:6px 8px 6px 0;padding:13px 22px;border-radius:12px;background:#0f766e;color:#ffffff;font-weight:600;text-decoration:none">Yes, it’s me</a>
+    <a href="https://medinexora.xyz/not-me" style="display:inline-block;margin:6px 8px 6px 0;padding:13px 22px;border-radius:12px;background:#b42318;color:#ffffff;font-weight:600;text-decoration:none">No, it’s not me</a>
+  </p>
+  <p>If it was you, press <strong>Yes</strong> and then log in. If it was not you, press <strong>No</strong> or ignore this email. The account cannot be used until someone presses Yes.</p>
+  <p style="font-size:14px;color:#486581">MediNexora will never ask for your password by email.</p>
+</div>

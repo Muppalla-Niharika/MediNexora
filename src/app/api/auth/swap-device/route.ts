@@ -4,7 +4,8 @@ import { z } from 'zod';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createServerSupabase } from '@/lib/supabase/server';
 import { PENDING_SWAP_COOKIE } from '@/lib/security/device-session';
-import { rememberBrowserDevice } from '@/lib/security/browser-session';
+import { isKnownBrowser, rememberBrowserDevice } from '@/lib/security/browser-session';
+import { alertOwnerOfNewLogin } from '@/lib/security/login-alert';
 import { hashToken } from '@/lib/security/crypto';
 import { rejectCrossOriginIfInvalid } from '@/lib/security/origin';
 import { checkRateLimit, getClientIpFromHeaders } from '@/lib/security/rate-limit';
@@ -130,7 +131,12 @@ export async function POST(request: NextRequest) {
     }
 
     const newSessionId = (result as { new_session_id?: string }).new_session_id;
-    if (newSessionId) rememberBrowserDevice(cookieStore, newSessionId);
+    if (newSessionId) {
+      const { data: newDevice } = await admin.from('device_sessions').select('user_id').eq('id', newSessionId).maybeSingle();
+      const known = newDevice ? await isKnownBrowser(admin, cookieStore, newDevice.user_id) : true;
+      rememberBrowserDevice(cookieStore, newSessionId);
+      if (newDevice && !known) await alertOwnerOfNewLogin(newDevice.user_id, newSessionId);
+    }
 
     // Clear the pending-swap cookie
     cookieStore.set(PENDING_SWAP_COOKIE, '', { maxAge: 0, path: '/' });

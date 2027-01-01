@@ -227,6 +227,8 @@ try {
       }
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
       const selSetter = Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, 'value').set;
+      setter.call(document.querySelector('#name'), 'Test Person');
+      document.querySelector('#name').dispatchEvent(new Event('input', { bubbles: true }));
       setter.call(document.querySelector('#email'), 'tz-browser@example.invalid');
       document.querySelector('#email').dispatchEvent(new Event('input', { bubbles: true }));
       setter.call(document.querySelector('#password'), 'ValidPass1234');

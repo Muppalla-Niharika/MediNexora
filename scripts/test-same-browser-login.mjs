@@ -21,7 +21,12 @@ fs.writeFileSync(path.join(OUT, 'tsconfig.json'), JSON.stringify({
 }));
 execSync(`npx tsc -p "${path.join(OUT, 'tsconfig.json')}"`, { stdio: 'inherit', cwd: ROOT });
 const originalLoad = Module._load;
-Module._load = (request, ...rest) => (request === 'server-only' ? {} : originalLoad(request, ...rest));
+const alerted = [];
+Module._load = (request, ...rest) => {
+  if (request === 'server-only') return {};
+  if (request === '@/lib/security/login-alert') return { alertOwnerOfNewLogin: async (userId, id) => alerted.push(`${userId}:${id}`) };
+  return originalLoad(request, ...rest);
+};
 const { registerBrowserDevice, BROWSER_DEVICE_COOKIE } = Module.createRequire(import.meta.url)(path.join(OUT, 'src/lib/security/browser-session.js'));
 
 const server = await startLocalPostgres();
@@ -47,6 +52,7 @@ try {
         neq: (k, v) => { vals.push(v); where.push(`${k} <> $${vals.length}`); return q; },
         in: (k, v) => { vals.push(v); where.push(`${k} = any($${vals.length}::uuid[])`); return q; },
         is: (k) => { where.push(`${k} is null`); return q; },
+        maybeSingle: async () => { const { data } = await q; return { data: data[0] ?? null, error: null }; },
         then: async (resolve) => {
           const assign = set && Object.entries(set).map(([k, v]) => { vals.push(v); return `${k} = $${vals.length}`; }).join(', ');
           const r = await c.query(set
@@ -87,6 +93,13 @@ try {
     assert.equal(ids.length, 2);
     assert.ok(ids.includes(phoneId), 'the phone must stay signed in');
     console.log('PASS: logging in again on the same browser keeps two devices and leaves the phone signed in');
+    assert.equal(alerted.length, 2, 'one alert per new browser, none for repeat logins');
+    const copied = browser();
+    copied.set(BROWSER_DEVICE_COOKIE, crypto.randomUUID());
+    const c2 = await addUser('c@example.invalid');
+    assert.equal(await login(copied, c2), 'registered');
+    assert.equal(alerted.length, 3, 'an invented browser id must not silence the alert');
+    console.log('PASS: the owner is alerted for every new browser, and an invented browser id cannot silence it');
 
     assert.equal(await login(browser(), a), 'limit_reached');
     console.log('PASS: a real third device still has to choose which device to remove');

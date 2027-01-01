@@ -16,8 +16,17 @@ export const emailSchema = z
   .email('Enter a valid email address.')
   .max(160);
 
+/** Shown in the signup email, so links, numbers and code are refused. */
+export const displayNameSchema = z
+  .string()
+  .trim()
+  .max(60, 'Name is too long.')
+  .regex(/^[\p{L}\p{M}' ’.-]*$/u, 'Use only letters in your name.')
+  .refine((name) => !/\.\S/.test(name), 'Use only letters in your name.');
+
 export const signupSchema = z
   .object({
+    name: displayNameSchema.optional(),
     email: emailSchema,
     password: passwordSchema,
     confirmPassword: z.string(),

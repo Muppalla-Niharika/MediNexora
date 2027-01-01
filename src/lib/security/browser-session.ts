@@ -1,3 +1,4 @@
+import { alertOwnerOfNewLogin } from '@/lib/security/login-alert';
 import 'server-only';
 import type { cookies } from 'next/headers';
 import type { createAdminClient } from '@/lib/supabase/admin';
@@ -21,6 +22,14 @@ export function rememberBrowserDevice(cookieStore: CookieStore, deviceSessionId:
   });
 }
 
+/** True when this browser has logged in to this same account before. The id is unguessable. */
+export async function isKnownBrowser(admin: AdminClient, cookieStore: CookieStore, userId: string): Promise<boolean> {
+  const id = cookieStore.get(BROWSER_DEVICE_COOKIE)?.value ?? '';
+  if (!UUID_RE.test(id)) return false;
+  const { data } = await admin.from('device_sessions').select('id').eq('id', id).eq('user_id', userId).maybeSingle();
+  return Boolean(data);
+}
+
 /**
  * Registers a login after the password (and 2FA, if on) was accepted.
  * Logging in again on the same browser replaces its earlier entry, so it never
@@ -36,6 +45,7 @@ export async function registerBrowserDevice(params: {
 }) {
   const { admin, cookieStore, userId, authSessionId, device } = params;
   const previousId = cookieStore.get(BROWSER_DEVICE_COOKIE)?.value ?? '';
+  const knownBrowser = await isKnownBrowser(admin, cookieStore, userId);
   let pushIds: string[] = [];
 
   if (UUID_RE.test(previousId)) {
@@ -76,6 +86,7 @@ export async function registerBrowserDevice(params: {
         .in('id', pushIds)
         .eq('user_id', userId);
     }
+    if (!knownBrowser) await alertOwnerOfNewLogin(userId, newId);
   }
   return result;
 }

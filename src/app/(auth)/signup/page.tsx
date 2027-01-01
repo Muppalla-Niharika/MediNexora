@@ -8,8 +8,19 @@ import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
+/** The website where this address reads its mail, so people can go straight to our email. */
+function inboxFor(email: string): { name: string; url: string } | null {
+  const domain = email.trim().toLowerCase().split('@')[1] ?? '';
+  if (domain === 'gmail.com' || domain === 'googlemail.com') return { name: 'Gmail', url: 'https://mail.google.com/mail/' };
+  if (/^(outlook|hotmail|live|msn)\./.test(domain)) return { name: 'Outlook', url: 'https://outlook.live.com/mail/' };
+  if (/^(yahoo|ymail|rocketmail)\./.test(domain)) return { name: 'Yahoo Mail', url: 'https://mail.yahoo.com/' };
+  if (domain === 'icloud.com' || domain === 'me.com') return { name: 'iCloud Mail', url: 'https://www.icloud.com/mail/' };
+  return null;
+}
+
 export default function SignupPage() {
   const { t } = useI18n();
+  const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -44,6 +55,7 @@ export default function SignupPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          name,
           email,
           password,
           confirmPassword,
@@ -68,6 +80,8 @@ export default function SignupPage() {
     }
   }
 
+  const inbox = inboxFor(email);
+
   return (
     <div className="w-full max-w-md rounded-2xl border border-[#e4dfd5] bg-white p-7 shadow-[0_8px_28px_rgba(16,42,67,0.06)]">
       <h1 className="text-2xl font-bold tracking-tight text-[#102a43]">{t('auth.signupTitle')}</h1>
@@ -77,10 +91,15 @@ export default function SignupPage() {
 
       {success ? (
         <div className="mt-6 space-y-4">
-          <div className="rounded-xl border border-teal-200 bg-[#eefaf7] p-4 text-sm leading-relaxed text-teal-950">
+          <div role="status" className="rounded-xl border border-teal-200 bg-[#eefaf7] p-4 text-sm leading-relaxed text-teal-950">
             {success}
           </div>
-          <Link href="/login" className="mnx-btn-primary w-full text-base">
+          {inbox && (
+            <a href={inbox.url} target="_blank" rel="noopener noreferrer" className="mnx-btn-primary w-full text-base">
+              Open {inbox.name}
+            </a>
+          )}
+          <Link href="/login" className={`${inbox ? 'mnx-btn-secondary' : 'mnx-btn-primary'} w-full text-base`}>
             {t('auth.backToLogin')}
           </Link>
         </div>
@@ -91,6 +110,21 @@ export default function SignupPage() {
               {error}
             </div>
           )}
+
+          <div>
+            <label htmlFor="name" className="mnx-label">
+              Your name
+            </label>
+            <input
+              id="name"
+              autoComplete="name"
+              required
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="mnx-input mt-1.5"
+            />
+          </div>
 
           <div>
             <label htmlFor="email" className="mnx-label">
