@@ -55,5 +55,3 @@ export function formLabel(locale: LocaleCode, key: FormLabelKey): string {
   return TRANSLATED[locale]?.[KEYS.indexOf(key)] || ENGLISH[key];
 }
 
-export const FORM_LABEL_COUNT = KEYS.length;
-export const FORM_LABEL_TRANSLATIONS = TRANSLATED;

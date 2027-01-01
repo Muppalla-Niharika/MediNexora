@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
 import { useI18n } from '@/components/i18n/I18nProvider';
 
 export default function ResetPasswordPage() {
@@ -99,40 +101,45 @@ export default function ResetPasswordPage() {
                 (leave blank if opened from email reset link)
               </span>
             </label>
-            <input
+            <PasswordInput
               id="currentPassword"
-              type="password"
+              autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="mnx-input mt-1.5"
+              wrapperClassName="mt-1.5"
+              className="mnx-input"
             />
           </div>
           <div>
             <label htmlFor="password" className="mnx-label">
               {t('auth.newPasswordLabel')}
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
+              autoComplete="new-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mnx-input mt-1.5"
+              wrapperClassName="mt-1.5"
+              className="mnx-input"
             />
           </div>
           <div>
             <label htmlFor="confirmPassword" className="mnx-label">
               {t('auth.confirmPasswordLabel')}
             </label>
-            <input
+            <PasswordInput
               id="confirmPassword"
-              type="password"
+              autoComplete="new-password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mnx-input mt-1.5"
+              wrapperClassName="mt-1.5"
+              className="mnx-input"
             />
           </div>
+
+          <PasswordChecklist password={password} confirm={confirmPassword} />
 
           {mfaRequired && (
             <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5">

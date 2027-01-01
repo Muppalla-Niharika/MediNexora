@@ -2,6 +2,7 @@
 
 import { Suspense, useCallback, useState } from 'react';
 import Link from 'next/link';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { useI18n } from '@/components/i18n/I18nProvider';
@@ -16,6 +17,7 @@ function LoginForm() {
   const [turnstileReset, setTurnstileReset] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [wrongLogin, setWrongLogin] = useState(false);
   const [lock, setLock] = useState<{ blocked: boolean; lockedUntil: string | null } | null>(null);
 
   // F4 / F7: Second-step TOTP or recovery code challenge
@@ -51,6 +53,7 @@ function LoginForm() {
     if (loading) return;
     setLoading(true);
     setError('');
+    setWrongLogin(false);
     try {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
@@ -66,6 +69,7 @@ function LoginForm() {
           return;
         }
         setError(data.error || 'Could not log in right now. Please try again.');
+        setWrongLogin(res.status === 401);
         setTurnstileReset((n) => n + 1);
         return;
       }
@@ -313,6 +317,22 @@ function LoginForm() {
         </div>
       )}
 
+      {wrongLogin && (
+        <div className="mt-3 rounded-xl border border-teal-200 bg-[#eefaf7] px-4 py-3 text-sm leading-relaxed text-[#243b53]">
+          <p>
+            <strong>First time here?</strong>{' '}
+            <Link href="/signup" className="font-semibold text-teal-800 underline">
+              Create an account
+            </Link>{' '}
+            first, then open the link we email you.
+          </p>
+          <p className="mt-1.5">
+            <strong>Already have an account?</strong> Use the password you made for MediNexora, not your
+            Gmail password. Or press Forgot password.
+          </p>
+        </div>
+      )}
+
       <form onSubmit={onSubmit} className="mt-6 space-y-4">
         <div>
           <label htmlFor="email" className="mnx-label">
@@ -338,14 +358,14 @@ function LoginForm() {
               {t('auth.forgotPassword')}
             </Link>
           </div>
-          <input
+          <PasswordInput
             id="password"
-            type="password"
             autoComplete="current-password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mnx-input mt-1.5"
+            wrapperClassName="mt-1.5"
+            className="mnx-input"
           />
         </div>
 

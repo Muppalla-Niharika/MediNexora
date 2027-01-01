@@ -89,7 +89,7 @@ export async function POST(request: NextRequest) {
       }
       if (/password/i.test(error.message)) {
         return NextResponse.json(
-          { error: 'Password does not meet security requirements. Use at least 10 characters with letters and numbers.' },
+          { error: 'Password does not meet security requirements. Use at least 8 characters with a letter, a number and a symbol.' },
           { status: 400 },
         );
       }

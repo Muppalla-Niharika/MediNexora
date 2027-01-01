@@ -1,3 +1,5 @@
+import { redirect } from 'next/navigation';
+import { getActiveAuthContext } from '@/lib/supabase/server';
 import Link from 'next/link';
 import {
   ArrowRight,
@@ -20,6 +22,8 @@ import { LanguageSwitcherCompact } from '@/components/i18n/LanguageSelector';
 import { getServerI18n } from '@/lib/i18n/server';
 
 export default async function HomePage() {
+  // Already logged in on this device: open the app instead of asking to log in again.
+  if (await getActiveAuthContext()) redirect('/dashboard');
   const { t } = await getServerI18n();
   const coreCapabilities = [
     {

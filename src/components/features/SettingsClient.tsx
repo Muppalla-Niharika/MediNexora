@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { PasswordInput } from '@/components/ui/PasswordInput';
 import { useRouter } from 'next/navigation';
 import { Download, Globe, KeyRound, ShieldCheck, Trash2 } from 'lucide-react';
 import JSZip from 'jszip';
@@ -397,8 +398,7 @@ export function SettingsClient({
                 </div>
                 {removingFactorId === f.id && (
                   <form onSubmit={(e) => disableTotp(e, f.id)} className="flex flex-wrap gap-2 pt-1">
-                    <input
-                      type="password"
+                    <PasswordInput
                       required
                       placeholder="Current password"
                       value={removeMfaPassword}
@@ -489,8 +489,7 @@ export function SettingsClient({
           }}
           className="flex flex-wrap items-center gap-2"
         >
-          <input
-            type="password"
+          <PasswordInput
             required
             placeholder="Current password"
             value={regenPassword}
@@ -659,13 +658,13 @@ export function SettingsClient({
             <label htmlFor="del-password" className="block text-xs font-semibold text-[#7a271a]">
               Confirm your password *
             </label>
-            <input
+            <PasswordInput
               id="del-password"
-              type="password"
               required
               value={delPassword}
               onChange={(e) => setDelPassword(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm text-[#102a43]"
+              wrapperClassName="mt-1"
+              className="min-h-[44px] w-full rounded-xl border border-red-300 bg-white px-3.5 py-2.5 text-sm text-[#102a43]"
             />
           </div>
           <div>

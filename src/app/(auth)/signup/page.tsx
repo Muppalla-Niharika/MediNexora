@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { PasswordChecklist } from '@/components/ui/PasswordChecklist';
 import { TurnstileWidget } from '@/components/features/TurnstileWidget';
 import { COMMON_TIMEZONES } from '@/lib/domain/schedule';
 import { useI18n } from '@/components/i18n/I18nProvider';
@@ -109,34 +111,33 @@ export default function SignupPage() {
             <label htmlFor="password" className="mnx-label">
               {t('auth.passwordLabel')}
             </label>
-            <input
+            <PasswordInput
               id="password"
-              type="password"
               autoComplete="new-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="mnx-input mt-1.5"
+              wrapperClassName="mt-1.5"
+              className="mnx-input"
             />
-            <p className="mt-1 text-xs text-[#486581]">
-              {t('auth.passwordRule')}
-            </p>
           </div>
 
           <div>
             <label htmlFor="confirmPassword" className="mnx-label">
               {t('auth.confirmPasswordLabel')}
             </label>
-            <input
+            <PasswordInput
               id="confirmPassword"
-              type="password"
               autoComplete="new-password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="mnx-input mt-1.5"
+              wrapperClassName="mt-1.5"
+              className="mnx-input"
             />
           </div>
+
+          <PasswordChecklist password={password} confirm={confirmPassword} />
 
           <div className="rounded-xl border border-[#e4dfd5] bg-[#faf8f4] p-3.5">
             <label htmlFor="timezone" className="block text-xs font-semibold text-[#243b53]">

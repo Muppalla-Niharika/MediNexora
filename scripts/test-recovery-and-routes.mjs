@@ -433,8 +433,8 @@ async function run() {
     const res = await signupRoute.POST(
       makeReq('http://localhost:3000/api/auth/signup', {
         email: 'new-user@example.invalid',
-        password: 'ValidPassword1',
-        confirmPassword: 'ValidPassword1',
+        password: 'ValidPassword@1',
+        confirmPassword: 'ValidPassword@1',
         adultConfirmed: true,
         dpdpConsent: true,
         timezone: 'America/New_York',
@@ -446,7 +446,7 @@ async function run() {
 
   // Supabase answers a repeat signup with a placeholder user that has no identities
   await test('Signup with a registered email gives the same answer as a new one and writes nothing', async () => {
-    const body = { email: 'a@example.invalid', password: 'ValidPassword1', confirmPassword: 'ValidPassword1', adultConfirmed: true, dpdpConsent: true };
+    const body = { email: 'a@example.invalid', password: 'ValidPassword@1', confirmPassword: 'ValidPassword@1', adultConfirmed: true, dpdpConsent: true };
     const fresh = await signupRoute.POST(makeReq('http://localhost:3000/api/auth/signup', body));
     mockState.signupUpsertedAccount = null;
     mockState.emailAlreadyRegistered = true;
@@ -513,8 +513,8 @@ async function run() {
     // Interrupt 1: password change fails
     mockState.failNextPwUpdate = true;
     const s1 = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', {
-      password: 'NewStrongPassword1',
-      confirmPassword: 'NewStrongPassword1',
+      password: 'NewStrongPassword@1',
+      confirmPassword: 'NewStrongPassword@1',
       mfaCode: 'GAMMA-11111',
       useRecoveryCode: true,
     }));
@@ -539,8 +539,8 @@ async function run() {
     // Interrupt 2: password succeeds, factor removal fails
     mockState.failNextDeleteFactor = true;
     const s2 = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', {
-      password: 'NewStrongPassword1',
-      confirmPassword: 'NewStrongPassword1',
+      password: 'NewStrongPassword@1',
+      confirmPassword: 'NewStrongPassword@1',
       resumeRecovery: true,
     }));
     assert.equal(s2.status, 503);
@@ -549,8 +549,8 @@ async function run() {
     // Interrupt 3: progress save after factor removal fails
     mockState.failNextMarkStep = 'factors_removed_at';
     const s3 = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', {
-      password: 'NewStrongPassword1',
-      confirmPassword: 'NewStrongPassword1',
+      password: 'NewStrongPassword@1',
+      confirmPassword: 'NewStrongPassword@1',
       resumeRecovery: true,
     }));
     assert.equal(s3.status, 503);
@@ -559,8 +559,8 @@ async function run() {
     // Interrupt 4: session revocation fails
     mockState.failNextSessionRevoke = true;
     const s4 = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', {
-      password: 'NewStrongPassword1',
-      confirmPassword: 'NewStrongPassword1',
+      password: 'NewStrongPassword@1',
+      confirmPassword: 'NewStrongPassword@1',
       resumeRecovery: true,
     }));
     assert.equal(s4.status, 503);
@@ -569,8 +569,8 @@ async function run() {
     // Interrupt 5: final save fails
     mockState.failNextFinalize = true;
     const s5 = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', {
-      password: 'NewStrongPassword1',
-      confirmPassword: 'NewStrongPassword1',
+      password: 'NewStrongPassword@1',
+      confirmPassword: 'NewStrongPassword@1',
       resumeRecovery: true,
     }));
     assert.equal(s5.status, 503);
@@ -578,8 +578,8 @@ async function run() {
 
     // Final resume completes cleanly while STILL signed out!
     const s6 = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', {
-      password: 'NewStrongPassword1',
-      confirmPassword: 'NewStrongPassword1',
+      password: 'NewStrongPassword@1',
+      confirmPassword: 'NewStrongPassword@1',
       resumeRecovery: true,
     }));
     assert.equal(s6.status, 200);
@@ -601,7 +601,7 @@ async function run() {
   await test('F8 & F9: unsigned legacy cookie rejected and share PIN resets on valid PIN', async () => {
     mockState.cookies.clear();
     mockState.cookies.set('mnx_recovery_ok', '1');
-    const r = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', { password: 'NewStrongPassword1', confirmPassword: 'NewStrongPassword1' }));
+    const r = await resetPwRoute.POST(makeReq('http://localhost:3000/api/auth/reset-password', { password: 'NewStrongPassword@1', confirmPassword: 'NewStrongPassword@1' }));
     assert.equal(r.status, 403);
 
     const rawToken = 'share-tok-v3';

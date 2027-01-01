@@ -1,11 +1,13 @@
 import { z } from 'zod';
+import { PASSWORD_RULES } from './password-rules';
 
 export const passwordSchema = z
   .string()
-  .min(10, 'Password must be at least 10 characters long.')
   .max(128, 'Password is too long.')
-  .regex(/[A-Za-z]/, 'Password must include at least one letter.')
-  .regex(/[0-9]/, 'Password must include at least one number.');
+  .superRefine((password, ctx) => {
+    const broken = PASSWORD_RULES.find((rule) => !rule.test(password));
+    if (broken) ctx.addIssue({ code: 'custom', message: broken.error });
+  });
 
 export const emailSchema = z
   .string()

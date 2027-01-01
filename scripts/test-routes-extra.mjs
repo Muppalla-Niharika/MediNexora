@@ -384,8 +384,8 @@ async function main() {
     const res = await signupRoute.POST(
       makeReq('http://localhost:3000/api/auth/signup', {
         email: 'tz-new@example.invalid',
-        password: 'ValidPassword123',
-        confirmPassword: 'ValidPassword123',
+        password: 'ValidPassword@123',
+        confirmPassword: 'ValidPassword@123',
         adultConfirmed: true,
         dpdpConsent: true,
         timezone: 'America/New_York',
